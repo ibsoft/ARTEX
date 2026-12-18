@@ -3,25 +3,37 @@ import type { UITranslate } from "./use-ui-translation";
 
 // These are shipped names, not arbitrary Agent names or prompt content. Match
 // both the reserved key and the original value so user edits remain untouched.
+//
+// The values are the default Agent names seeded by the Go side (db/db.go seeds
+// the built-in agents, server/finding_retests.go seeds the retester). Several
+// spellings are accepted per key so a slightly different seed wording still
+// resolves to the built-in label instead of leaking the raw seed string.
 const shippedNames: Record<string, string[]> = {
-  goals: ["目标拆解", "目标拆解器"],
-  planner: ["规划", "规划者"],
-  mainagent: ["主", "主 Agent"],
-  worker: ["执行", "Work Agent"],
+  goals: ["Goal decomposition", "Goal decomposer"],
+  planner: ["Planning", "Planner"],
+  mainagent: ["Main", "Main Agent"],
+  worker: ["Execution", "Work Agent"],
   auto: ["Auto"],
-  asset_mapper: ["资产梳理"],
-  pentest: ["渗透测试"],
-  retester: ["漏洞复测"],
+  asset_mapper: ["Asset mapping", "Asset mapper"],
+  pentest: ["Pentest", "Penetration test"],
+  retester: ["Finding retest", "Vulnerability retest"],
 };
 
+function normalizeName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
 export function agentDisplayName(agent: { key: string; name: string }, ui: (key: string) => string): string {
-  return shippedNames[agent.key]?.includes(agent.name) ? ui(`builtinAgent.${agent.key}.name`) : agent.name;
+  const aliases = shippedNames[agent.key];
+  if (!aliases) return agent.name;
+  const name = normalizeName(agent.name);
+  return aliases.some((alias) => normalizeName(alias) === name) ? ui(`builtinAgent.${agent.key}.name`) : agent.name;
 }
 
 const shippedDescriptions = new Map(
   Object.entries(catalog)
     .filter(([key]) => key.startsWith("builtinAgentDescription."))
-    .map(([key, pair]) => [pair[0], key]),
+    .map(([key, text]) => [text, key]),
 );
 
 export function agentDisplayDescription(agent: { key: string; description?: string }, ui: UITranslate): string {

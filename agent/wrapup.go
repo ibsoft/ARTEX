@@ -6,12 +6,16 @@ import (
 	"github.com/Autumn-27/norma/harness"
 )
 
-// 收尾提示词(wrap-up / settlement prompt):当 agent 因【步数耗尽(MaxTurns)】或
-// 【超时(run_seconds/MaxDuration)】被终止时,SDK 的 settlement 阶段会注入这段提示,
-// 让 agent 先把已识别但未写回的内容落库、再输出一句总结,避免烂尾。
+// The wrap-up / settlement prompt: when an agent is terminated because its
+// 【step budget ran out (MaxTurns)】 or 【it timed out (run_seconds/MaxDuration)】,
+// the SDK's settlement phase injects this prompt so the agent first writes the
+// content it identified but has not written back, then outputs a one-line summary,
+// avoiding a dangling ending.
 //
-// 每个 agent 的收尾提示词可在后台按需覆盖(存 agents.wrapup_prompt),留空则用这里的
-// 内置默认。仅【提示词正文】可编辑;禁用哪些工具、收尾自身给几轮预算属代码固定策略。
+// Each agent's wrap-up prompt can be overridden in the backend as needed (stored
+// in agents.wrapup_prompt); leaving it empty uses the built-in default here. Only
+// the 【prompt body】 is editable; which tools are disabled and how many rounds
+// the wrap-up itself gets are code-owned policy.
 
 // WrapupOverride, if set, returns the stored wrap-up prompt for an agent key and
 // whether a non-empty one exists. Wired by the server to the agents table (like
@@ -23,16 +27,20 @@ var WrapupOverride func(agentKey string) (string, bool)
 // table. nil / ≤0 → the built-in per-agent default (wrapupTurnDefaults) is used.
 var WrapupMaxTurnsOverride func(agentKey string) (int, bool)
 
-// 内置默认收尾提示词,按 agent key 索引。worker 复用历史上硬编码的 settleWrapUpPrompt
-// (定义在 worker.go),planner/mainagent 各有一版;未命中的(自定义 agent)走通用兜底。
+// The built-in default wrap-up prompts, indexed by agent key. The worker reuses
+// the historically hard-coded settleWrapUpPrompt (defined in worker.go);
+// planner/mainagent each have their own version; anything unmatched (a custom
+// agent) falls back to the generic one.
 var wrapupDefaults = map[string]string{
 	"worker":    settleWrapUpPrompt,
 	"planner":   plannerWrapUpDefault,
 	"mainagent": mainAgentWrapUpDefault,
 }
 
-// wrapupTurnDefaults: 各 agent 收尾阶段【自身】的轮数预算内置默认(可被后台 >0 覆盖)。
-// 均给 10 轮,保证收尾阶段有足够步数落库。未命中走 genericWrapupTurns。
+// wrapupTurnDefaults: the built-in default round budget for each agent's own
+// 【wrap-up phase】 (overridable from the backend with a value >0). All get 10
+// rounds so the wrap-up phase has enough steps to persist its results.
+// Anything unmatched uses genericWrapupTurns.
 var wrapupTurnDefaults = map[string]int{
 	"worker":    10,
 	"planner":   10,
@@ -41,11 +49,11 @@ var wrapupTurnDefaults = map[string]int{
 
 const genericWrapupTurns = 10
 
-const plannerWrapUpDefault = "你本轮规划的步数即将用尽——注意只是【这一轮】结束,系统之后仍会随态势变化再次唤醒你继续规划,并非任务终止,你无需在此收束整个规划。请把本轮已经想清楚的结论落地、别让这一轮白跑,但也【不要为了收尾硬凑意图】(本轮 0 个意图仍是完全正常的结果)：(1) 若已判断出【当前就该派发】的探索方向,用一次 add_intent 批量提交(想好的别憋着不发);(2) 对已被某发现/事实证明达成的目标,调 prove_goal 标记 met(别漏判);(3) 若识别出需要分步的串行利用链,用 TodoWrite 记下,便于下次唤醒接着派。做完直接结束本轮,无需输出总结文本。"
+const plannerWrapUpDefault = "Your planning step budget for this round is about to run out — note that only 【this round】 ends; the system will wake you again later as the situation changes, this is NOT the end of the task, and you do not need to wrap up the entire planning effort here. Land the conclusions you have already reached this round so it is not wasted, but also 【do not pad the wrap-up with forced intents】 (0 intents this round is still a perfectly normal result): (1) if you have already judged that some exploration direction 【should be dispatched now】, submit them with a single batched add_intent call (don't hold back what you have decided); (2) for goals already proven met by some finding/fact, call prove_goal to mark them met (don't miss any); (3) if you identified a serial exploitation chain that needs to be done step by step, note it with TodoWrite so the next wake-up can continue dispatching it. When you are done, just end this round — no summary text is needed."
 
-const mainAgentWrapUpDefault = "你的步数即将用尽,本次交互就要结束。不要再发起新的探索/操作。请**单独用一句话纯文本**向用户总结当前进展、关键结论,以及建议的下一步。"
+const mainAgentWrapUpDefault = "Your step budget is about to run out and this interaction is ending. Do not start any new exploration/operation. Please **summarize the current progress, the key conclusions and the suggested next step for the user in a single plain-text sentence**."
 
-const genericWrapUpDefault = "你即将因预算耗尽被终止。请先把已完成但未落库的结果写回,再**单独用一句话纯文本**总结你做了什么、得到哪些关键结论(这句会作为本次运行的结果展示)。"
+const genericWrapUpDefault = "You are about to be terminated because the budget ran out. First write back the results you have completed but not yet persisted, then **summarize in a single plain-text sentence** what you did and which key conclusions you reached (this sentence is shown as the result of this run)."
 
 // WrapupDefault returns the built-in default wrap-up prompt for an agent key —
 // used by the admin UI as the "restore default" value and empty-field placeholder.
@@ -99,14 +107,18 @@ func wrapupSettlement(agentKey string, disabledTools []string) *harness.Settleme
 	}
 }
 
-// ---------- 任务级超时收尾词（见 docs/任务级超时与收尾设计.md）----------
+// ---------- Task-level timeout wrap-up wording (see the task timeout and wrap-up design doc) ----------
 //
-// 与 per-run 收尾词是【两套】：per-run 是"你这一次 run 的预算用完了"；任务超时是
-// "整个任务到点、即将结束"。语义常相反（尤其 planner：per-run 说"别停继续规划"，
-// 任务超时说"到点停止规划、做最后判定"）。只给 worker/planner 配置。
+// This is a 【separate set】 from the per-run wrap-up wording: the per-run one means
+// "the budget of THIS run is used up", while the task timeout means "the whole task
+// has reached its deadline and is about to end". The semantics are often opposite
+// (especially for the planner: the per-run one says "don't stop, keep planning",
+// the task timeout says "stop planning, make the final judgement"). Configured for
+// worker/planner only.
 
-// WrapupTaskTimeoutOverride / …TurnsOverride：任务超时收尾词与轮数的 DB 覆盖
-// （wire 到 agents.task_timeout_wrapup_prompt / _max_turns，仅 worker/planner）。
+// WrapupTaskTimeoutOverride / …TurnsOverride: the DB overrides for the task
+// timeout wrap-up wording and its round budget (wired to
+// agents.task_timeout_wrapup_prompt / _max_turns, worker/planner only).
 var (
 	WrapupTaskTimeoutOverride      func(agentKey string) (string, bool)
 	WrapupTaskTimeoutTurnsOverride func(agentKey string) (int, bool)
@@ -117,17 +129,20 @@ var taskTimeoutWrapupDefaults = map[string]string{
 	"planner": plannerTaskTimeoutDefault,
 }
 
-const workerTaskTimeoutDefault = "**整个任务已到达超时上限，即将结束**（不是你这次 run 的预算，是整场探索到点了）。这是最后机会：(1) 把你已识别但还没写回的内容【全部】落库——新资产 insert_assets、探索结论/事实 record_fact、确认漏洞 report_finding；(2) 不要再启动任何新命令/探测；(3) **最后单独用一句话纯文本**总结你在本意图上的关键结论。"
+const workerTaskTimeoutDefault = "**The whole task has reached its timeout limit and is about to end** (this is not your run's budget — the entire exploration has reached its deadline). This is the last chance: (1) persist 【all】 the content you identified but have not written back — new assets with insert_assets, exploration conclusions/facts with record_fact, confirmed vulnerabilities with report_finding; (2) do not start any new command/probe; (3) **finally, in a single plain-text sentence**, summarize the key conclusions on this intent."
 
-const plannerTaskTimeoutDefault = "**整个任务已到达超时上限，即将结束**（不是本轮，是整个任务终止）。请基于当前【全部】事实与发现，做最后一次目标判定：对已被证据证明达成的目标调 prove_goal 标记 met（别漏判）。**不要再生成任何新意图**（此时派意图也不会再被执行）。判定完即收束，无需输出总结文本。"
+const plannerTaskTimeoutDefault = "**The whole task has reached its timeout limit and is about to end** (this is not the round, the whole task is terminating). Based on the current 【full】 set of facts and findings, make one final goal judgement: call prove_goal to mark met every goal proven met by the evidence (don't miss any). **Do not generate any new intent** (intents dispatched now would not be executed anyway). Wrap up right after the judgement — no summary text is needed."
 
-// TaskTimeoutWrapupDefault 返回某 agent 的任务超时内置默认收尾词（供后台占位/恢复默认）。
+// TaskTimeoutWrapupDefault returns an agent's built-in default task-timeout
+// wrap-up wording (for the backend placeholder / "restore default" action).
 func TaskTimeoutWrapupDefault(agentKey string) string {
-	return taskTimeoutWrapupDefaults[agentKey] // 未配置(mainagent/chat)返回空串
+	return taskTimeoutWrapupDefaults[agentKey] // not configured (mainagent/chat) returns an empty string
 }
 
-// resolveTaskTimeoutWrapup：DB 覆盖(非空) > 内置默认。空串表示该 agent 无任务超时词
-// （非 worker/planner），此时调用方应回退 per-run 词。
+// resolveTaskTimeoutWrapup: the DB override (when non-empty) wins over the
+// built-in default. An empty string means that agent has no task-timeout wording
+// (i.e. it is not worker/planner), and the caller should fall back to the per-run
+// wording.
 func resolveTaskTimeoutWrapup(agentKey string) string {
 	if WrapupTaskTimeoutOverride != nil {
 		if t, ok := WrapupTaskTimeoutOverride(agentKey); ok && strings.TrimSpace(t) != "" {
@@ -143,28 +158,32 @@ func resolveTaskTimeoutTurns(agentKey string) int {
 			return v
 		}
 	}
-	return resolveWrapupTurns(agentKey) // 默认沿用 per-run 轮数
+	return resolveWrapupTurns(agentKey) // by default the per-run round count is reused
 }
 
 // wrapupSettlementForTask builds settlement for a worker/planner run that is aware
 // of the task deadline. See §5 of the design doc:
-//   - clamped=true  → 本次 run 被任务 deadline 夹逼：因 Timeout 收尾=任务到点→任务超时词；
-//     因 MaxTurns 收尾=夹逼窗口内步数先耗尽、任务还剩几分钟→回落 per-run 词。
-//   - clamped=false → 任务还早：两种 reason 都用 per-run 词（即退化为 wrapupSettlement）。
+//   - clamped=true  → this run is clamped by the task deadline: wrapping up because
+//     of Timeout means the task reached its deadline → use the task-timeout wording;
+//     wrapping up because of MaxTurns means the steps ran out inside the clamped
+//     window while the task still has a few minutes → fall back to the per-run wording.
+//   - clamped=false → the task is still early: both reasons use the per-run wording
+//     (i.e. it degenerates to wrapupSettlement).
 //
-// 交给 harness 的 PromptByReason 在收尾时按【实际】reason 现场挑，无 build 时错配。
+// harness's PromptByReason picks at wrap-up time based on the 【actual】 reason, so
+// there is no mismatch from building it up front.
 func wrapupSettlementForTask(agentKey string, disabledTools []string, clamped bool) *harness.Settlement {
 	perRun := resolveWrapup(agentKey)
 	st := &harness.Settlement{
-		Prompt:        perRun, // 兜底(也是非 clamped 时两种 reason 的取值)
+		Prompt:        perRun, // fallback (also the value used for both reasons when not clamped)
 		DisabledTools: disabledTools,
 		MaxTurns:      resolveWrapupTurns(agentKey),
 	}
 	if clamped {
 		if tt := resolveTaskTimeoutWrapup(agentKey); tt != "" {
 			st.PromptByReason = map[harness.TerminalReason]string{
-				harness.ReasonTimeout:  tt,     // 任务到点
-				harness.ReasonMaxTurns: perRun, // 步数先耗尽、任务还剩时间
+				harness.ReasonTimeout:  tt,     // the task reached its deadline
+				harness.ReasonMaxTurns: perRun, // the steps ran out first, the task still has time
 			}
 			st.MaxTurns = resolveTaskTimeoutTurns(agentKey)
 		}

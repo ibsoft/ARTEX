@@ -1,495 +1,495 @@
-# 更新日志
+# Changelog
 
-本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+The important changes of this project are recorded in this file. The format follows [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/).
 
 ## [Unreleased]
 
 ## [0.3.41] - 2026-12-16
 
-### 安全修复（沙箱逃逸，强烈建议升级）
+### Security Fixes (sandbox escape, upgrading is strongly recommended)
 
-修复一条可从任务沙箱逃逸到宿主机 root 的完整利用链：agent 经控制面进程内的交互 shell 拿到控制面容器 root，再利用 docker-socket-proxy 的符号链接挂载绕过与任意 GID exec，最终创建特权容器控制宿主机。
+Fixed a complete exploit chain that allowed escaping from the task sandbox to root on the host: an agent used the interactive shell running inside the control plane process to obtain root inside the control plane container, then exploited a docker-socket-proxy symlink-mount bypass together with an arbitrary-GID exec, ultimately creating a privileged container that took over the host.
 
-- **控制面不再给 agent 本地 shell**：Docker 沙箱模式下不再注入在控制面进程内执行的 `shell_open` / `shell_send` 等交互 shell 工具，并通过会话级 `DisallowedTools` 禁用 SDK 自动注入的 `Monitor`（该策略在 bypass 模式之前生效）。
-- **docker-socket-proxy 挂载校验解析符号链接**：bind 源在 `ARTEX_HOST_DATA_DIR` 下逐级 `Lstat`，拒绝符号链接、不存在的路径与类型不符的文件；`docker-socket-proxy` 需只读挂载数据目录（compose 已配置，并授予只读遍历能力 `DAC_READ_SEARCH`）。
-- **docker-socket-proxy 只放行固定沙箱用户**：容器创建与 exec 仅允许 `ARTEX_SANDBOX_USER`（默认 `1000:1000`），不再接受任意非零 uid/gid（例如借用宿主机 docker 组 GID）。
-- **文件工具改为内核级目录约束**：沙箱 / 任务工作区的 Read、Write、Edit、MultiEdit、LS、Glob、Grep 全部经 `os.Root` 执行，沙箱预置或竞态替换的符号链接无法让控制面读写工作区之外的文件（此前 `Grep` 可经符号链接读出 `jwt.key`）。附件复制与附件读取同样改为 `os.Root`。
-- **控制面直连出站执行 SSRF 策略**：WebFetch（无代理或代理失败后的直连回退）与未配置代理的自定义 HTTP 工具，逐连接按录制代理的 SSRF 规则校验解析后的 IP，覆盖重定向与 DNS rebinding。
-- **子进程不再继承基础设施凭据**：本地 Bash、本地 MCP stdio、自定义命令工具的子进程环境中移除 `ARTEX_PG_DSN`、`ARTEX_DOCKER_PROXY_TOKEN`、`ARTEX_GATEWAY_TOKEN`、`POSTGRES_PASSWORD`、`ARTEX_PG_APP_PASSWORD`。
+- **The control plane no longer gives the agent a local shell**: In Docker sandbox mode the interactive shell tools that execute inside the control plane process, such as `shell_open` / `shell_send`, are no longer injected, and the `Monitor` tool that the SDK auto-injects is disabled through the session-level `DisallowedTools` (this policy takes effect before bypass mode).
+- **docker-socket-proxy mount validation resolves symlinks**: The bind source is `Lstat`ed level by level under `ARTEX_HOST_DATA_DIR`; symlinks, non-existent paths and files whose type does not match are rejected; `docker-socket-proxy` needs to mount the data directory read-only (already configured in compose, with the read-only traversal capability `DAC_READ_SEARCH` granted).
+- **docker-socket-proxy only allows the fixed sandbox user**: Container creation and exec are only permitted for `ARTEX_SANDBOX_USER` (default `1000:1000`); an arbitrary non-zero uid/gid is no longer accepted (for example borrowing the GID of the host's docker group).
+- **The file tools now use kernel-level directory constraints**: Read, Write, Edit, MultiEdit, LS, Glob and Grep in the sandbox / task workspace all execute through `os.Root`, so a symlink pre-planted in the sandbox or swapped in by a race can no longer let the control plane read or write files outside the workspace (previously `Grep` could read out `jwt.key` through a symlink). The attachment copying and the attachment reading were changed to `os.Root` as well.
+- **The control plane enforces an SSRF policy on direct outbound connections**: WebFetch (the direct-connect fallback when there is no proxy or the proxy fails) and the custom HTTP tools without a configured proxy validate the resolved IP of every connection against the SSRF rules of the recording proxy, covering redirects and DNS rebinding.
+- **Child processes no longer inherit the infrastructure credentials**: `ARTEX_PG_DSN`, `ARTEX_DOCKER_PROXY_TOKEN`, `ARTEX_GATEWAY_TOKEN`, `POSTGRES_PASSWORD` and `ARTEX_PG_APP_PASSWORD` are removed from the environment of the child processes spawned by the local Bash, the local MCP stdio and the custom command tools.
 
-### 纵深防御（部署变更）
+### Defense in Depth (deployment changes)
 
-- **控制面容器以非 root 运行**：`artex` 服务以 `ARTEX_RUN_AS`（默认 `1000:1000`，须与 `ARTEX_SANDBOX_USER` 一致）运行，并启用 `cap_drop: ALL` 与 `no-new-privileges`；新增一次性服务 `artex-perms` 在启动前把 `./data` 与 `./skills` 的属主迁移到该用户（数据目录仅在属主变化时整体迁移一次）。镜像内 `/app` 归 `1000:1000`，页面「一键更新」仍可使用。
-- **Postgres 应用账号改为非超级用户**：新增一次性服务 `postgres-roles` 创建非超级用户 `ARTEX_PG_APP_USER`（默认 `artex_app`），并把 public 下的表、序列、视图、函数与类型属主转给它；控制面只拿该账号的 DSN，超级用户口令不再进入控制面容器。快照备份的 `pg_dump` 改为 `--no-owner --no-privileges`。
+- **The control plane container runs as non-root**: The `artex` service runs as `ARTEX_RUN_AS` (default `1000:1000`, it must match `ARTEX_SANDBOX_USER`), with `cap_drop: ALL` and `no-new-privileges` enabled; a new one-shot service `artex-perms` migrates the ownership of `./data` and `./skills` to that user before startup (the data directory is migrated as a whole only once, and only when the ownership changes). `/app` inside the image belongs to `1000:1000`, so the "one-click update" button on the page still works.
+- **The Postgres application account is now a non-superuser**: A new one-shot service `postgres-roles` creates the non-superuser `ARTEX_PG_APP_USER` (default `artex_app`) and transfers the ownership of the tables, sequences, views, functions and types under public to it; the control plane only receives the DSN of that account, and the superuser password no longer enters the control plane container. The `pg_dump` of the snapshot backups now uses `--no-owner --no-privileges`.
 
-### 升级说明
+### Upgrade Notes
 
-- Docker 部署请在宿主机部署目录执行：`./update.sh --upgrade --tag v0.3.41`。`update.sh` 会自动在 `.env` 中生成 `ARTEX_PG_APP_PASSWORD`。
-- **非 git 部署**须先用 v0.3.41 的 `docker-compose.yml`、`update.sh`、`scripts/deploy-lib.sh` 覆盖本地文件，再执行上面的升级命令；只更新镜像而沿用旧 compose 时上述部署层防护不会生效。
-- 首次启动会把 `./data` 的属主改为 `ARTEX_RUN_AS`（宿主机上通常对应 uid 1000 的用户）。
-- 曾运行过不受信任任务的部署，升级后建议轮换 `.env` 中的 `POSTGRES_PASSWORD`、`ARTEX_DOCKER_PROXY_TOKEN`、`ARTEX_GATEWAY_TOKEN`，并删除 `data/jwt.key` 让其重新生成（所有登录会话会失效）。
+- For Docker deployments, run this in the host deployment directory: `./update.sh --upgrade --tag v0.3.41`. `update.sh` automatically generates `ARTEX_PG_APP_PASSWORD` in `.env`.
+- **Non-git deployments** must first overwrite the local files with the `docker-compose.yml`, `update.sh` and `scripts/deploy-lib.sh` of v0.3.41, and then run the upgrade command above; when only the image is updated while the old compose file is kept, the deployment-layer protections described above will not take effect.
+- The first startup changes the ownership of `./data` to `ARTEX_RUN_AS` (on the host this usually corresponds to the user with uid 1000).
+- For deployments that have run untrusted tasks, it is recommended to rotate `POSTGRES_PASSWORD`, `ARTEX_DOCKER_PROXY_TOKEN` and `ARTEX_GATEWAY_TOKEN` in `.env` after the upgrade, and to delete `data/jwt.key` so that it is regenerated (all the login sessions will be invalidated).
 
 ## [0.3.40] - 2026-12-15
 
-### 问题修复
+### Bug Fixes
 
-- **导出证据 ZIP 缺少任务截图（#279，PR #280）**：导出器解析报告中的 `findings/screenshots/...` 时，除会话目录外也在 `data/tasks/*/` 下查找，任务产生的截图不再从 ZIP 中丢失。
-- **Markdown ZIP 中文文件名乱码（#234、#226，PR #211）**：漏洞报告文件名按 UTF-8 字符边界截断，不再切断多字节字符导致 zip 丢失 UTF-8 标志、解压后整串乱码。
-- **源码安装 `cp: server/webui/dist: No such file or directory`（#142、#117，PR #219）**：`install.sh` 复制前端产物前先创建目录。
-- **Docker 25+ 上沙箱无法启动（#283，PR #267）**：内置 Docker 客户端默认使用 Engine API 1.44（Docker 25 起拒绝 1.43），并可通过 `ARTEX_DOCKER_API_VERSION` 覆盖。
-- **任务 / agent 行为修复**：worker 系统提示告知本轮墙钟预算（PR #268）；目标拆解的质量规则改为代码内置、不随提示词编辑丢失（PR #266）；记录意图耗尽的原因（步数 / 墙钟 / 收尾打断）并展示给规划者（PR #261）；拒绝把总目标或任务描述原样作为子目标（PR #259）；`set_goals` 不再重复写入同一目标（PR #249）；种子意图改为描述第一步侦察而非整个目标（PR #258）；写报告时兼容传入漏洞行 ID 并在都不匹配时报错（PR #256）；本地模式下 `wget` 信任抓包代理 CA（PR #255）。
-- **工具进程清理（PR #248）**：取消 / 超时时一并清理调用 `setsid` 脱离进程组的子孙进程。
+- **The exported evidence ZIP was missing the task screenshots (#279, PR #280)**: When the exporter resolves `findings/screenshots/...` in a report, it now also looks under `data/tasks/*/` in addition to the session directory, so the screenshots produced by a task are no longer lost from the ZIP.
+- **Garbled Chinese file names in the Markdown ZIP (#234, #226, PR #211)**: The vulnerability report file names are truncated on UTF-8 character boundaries, so multi-byte characters are no longer cut in half, which used to make the zip lose the UTF-8 flag and garble the whole string after extraction.
+- **The source installation fails with `cp: server/webui/dist: No such file or directory` (#142, #117, PR #219)**: `install.sh` now creates the directory before copying the frontend artifacts.
+- **The sandbox cannot start on Docker 25+ (#283, PR #267)**: The built-in Docker client uses Engine API 1.44 by default (Docker 25 rejects 1.43 and later), and it can be overridden via `ARTEX_DOCKER_API_VERSION`.
+- **Task / agent behaviour fixes**: The worker system prompt now tells it the wall-clock budget of the current round (PR #268); the quality rules of the goal decomposition are now built into the code and no longer lost when the prompt is edited (PR #266); the reason an intent ran out of budget (step count / wall clock / interrupted by the wrap-up) is recorded and shown to the planner (PR #261); passing the overall goal or the task description verbatim as a subgoal is rejected (PR #259); `set_goals` no longer writes the same goal repeatedly (PR #249); the seed intent now describes the first reconnaissance step instead of the whole goal (PR #258); writing a report tolerates a passed vulnerability row ID and raises an error when none of them match (PR #256); in local mode `wget` trusts the interception proxy CA (PR #255).
+- **Tool process cleanup (PR #248)**: On cancellation / timeout the descendant processes that detached from the process group via `setsid` are cleaned up as well.
 
-### 功能优化
+### Improvements
 
-- **仪表盘与工具历史查询降载（PR #265）**：工具历史先分页取 ID 再关联结果，计数与资产类型统计做 5 秒合并缓存，列表页在后台标签页暂停轮询；新增 `activity` 表两个部分索引。
-- **任务详情展示触发式 agent 会话（PR #254）**：supervisor / verifier / reporter 等触发式会话记录所属任务，并在任务详情的会话标签页中列出。
-- **前端构建可复现（PR #123）**：固定 `BUILD_ID`（默认取当前提交短哈希，可用 `ARTEX_BUILD_ID` 覆盖；无 `.git` 时回退 `artex`；覆盖值仅限字母、数字、点、下划线和连字符），同一提交重复构建的前端产物逐字节一致，便于与源码对账。
+- **Reduced load for the dashboard and the tool history queries (PR #265)**: The tool history first fetches the IDs page by page and then joins the results, the counters and the asset type statistics use a 5-second coalescing cache, and the list page pauses the polling while the tab is in the background; two partial indexes were added to the `activity` table.
+- **The task details show the trigger-driven agent sessions (PR #254)**: The trigger-driven sessions such as supervisor / verifier / reporter record the task they belong to and are listed in the conversations tab of the task details.
+- **Reproducible frontend builds (PR #123)**: The `BUILD_ID` is pinned (by default the short hash of the current commit, overridable via `ARTEX_BUILD_ID`; it falls back to `artex` when there is no `.git`; the override value may only contain letters, digits, dots, underscores and hyphens). Repeated builds of the same commit produce byte-identical frontend artifacts, which makes it easy to reconcile them against the source.
 
-### 升级说明
+### Upgrade Notes
 
-- Docker 部署请在宿主机部署目录（含 `update.sh` 与 `docker-compose.yml`）执行：
-  - `./update.sh --upgrade --tag v0.3.40`（若需代理可按页面生成命令在前面加上代理环境变量）
-- 首次启动会在 `activity` 表上创建两个索引，历史数据量大时启动会多花一些时间。
-- 宿主机 Docker 早于 25（Engine API 低于 1.44）时，请在 `.env` 设置 `ARTEX_DOCKER_API_VERSION=1.43`。
+- For Docker deployments, run this in the host deployment directory (containing `update.sh` and `docker-compose.yml`):
+  - `./update.sh --upgrade --tag v0.3.40` (if a proxy is needed, prepend the proxy environment variables as shown in the command generated on the page)
+- The first startup creates two indexes on the `activity` table, so the startup takes a little longer when there is a large amount of historical data.
+- If the host Docker is older than 25 (Engine API below 1.44), set `ARTEX_DOCKER_API_VERSION=1.43` in `.env`.
 
 ## [0.3.39] - 2026-12-09
 
-### 功能优化
+### Improvements
 
-- **「版本与更新」宿主机升级命令显式带上最新正式版 `--tag`**：Docker 部署下生成的宿主机升级命令不再在 `ARTEX_TAG` 为空或 `latest` 时省略目标版本，而是统一使用程序已从 GitHub 查询到的最新正式版（规范化为 `v` 前缀，不复用 `.env` 中的旧标签、不写死版本号），生成 `./update.sh --upgrade --tag vX.Y.Z`（配置更新代理时自动拼入 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` 环境变量并支持一键复制）。尚未查到最新正式版本号时不编造版本号、暂不显示可复制升级命令，待查询完成后显示；继续保持只生成固定升级命令、不开放网页执行宿主机任意命令的安全边界，并补充对应前端单元测试。
+- **The "Version and updates" host upgrade command now explicitly carries the latest stable `--tag`**: For Docker deployments the generated host upgrade command no longer omits the target version when `ARTEX_TAG` is empty or `latest`; it uniformly uses the latest stable release that the program has already queried from GitHub (normalised with a `v` prefix, not reusing the stale tag from `.env` and not hardcoding a version number), generating `./update.sh --upgrade --tag vX.Y.Z` (when an update proxy is configured, the `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` environment variables are spliced in automatically and the command supports one-click copying). Until the latest stable version number has been found, no version number is made up and no copyable upgrade command is shown; it appears once the query completes. The security boundary of only generating a fixed upgrade command and never letting the web page run arbitrary commands on the host is preserved, and the corresponding frontend unit tests were added.
 
-### 升级说明
+### Upgrade Notes
 
-- Docker 部署请在宿主机部署目录（含 `update.sh` 与 `docker-compose.yml`）执行：
-  - `./update.sh --upgrade --tag v0.3.39`（若需代理可按页面生成命令在前面加上代理环境变量）
+- For Docker deployments, run this in the host deployment directory (containing `update.sh` and `docker-compose.yml`):
+  - `./update.sh --upgrade --tag v0.3.39` (if a proxy is needed, prepend the proxy environment variables as shown in the command generated on the page)
 
 ## [0.3.38] - 2026-12-08
 
-### 功能优化
+### Improvements
 
-- **Docker 升级按远端清单摘要跳过未变更镜像拉取**：`scripts/deploy-lib.sh` 在执行 `./update.sh --upgrade` 时先比对每个部署镜像（`artex`、`artex-gateway`、`postgres` 与 `ARTEX_SANDBOX_IMAGE` 沙箱镜像）的远端清单摘要与本机镜像摘要；摘要一致时跳过该镜像拉取，仅在摘要变化、本机缺失或无法查验时执行 `docker pull`。仅改动 `docker-compose.yml`、`update.sh`、`scripts/deploy-lib.sh`、防火墙脚本或 `.env` 模板时不再重复下载未变镜像，同时仍按新配置重建需要更新的容器；保留 `--skip-pull` 参数并补齐 `scripts/deploy_test.sh` 回归测试。
-- **「版本与更新」页面 Docker 宿主机升级引导与代理集成**：Docker 部署下将「宿主机部署目录执行完整升级命令」提升为主操作（明确提示在宿主机部署目录执行、勿进入运行中容器内执行），按 `.env` 传入的 `ARTEX_TAG` 自动生成 `./update.sh --upgrade` 或带 `--tag` 的升级命令（对写死版本号给出停滞提醒）；同区域直接沿用并可编辑更新代理，实时生成带代理环境变量且支持一键复制的固定升级命令（不开放任意宿主机 Shell 执行通道）；原仅替换主程序的按钮保留并降为次要操作，继续保留其不更新代理、网关和沙箱镜像的说明。
+- **Docker upgrades skip the pull of unchanged images based on the remote manifest digest**: When running `./update.sh --upgrade`, `scripts/deploy-lib.sh` first compares the remote manifest digest of every deployment image (`artex`, `artex-gateway`, `postgres` and the `ARTEX_SANDBOX_IMAGE` sandbox image) with the local image digest; when the digests match the pull of that image is skipped, and `docker pull` only runs when the digest changed, the image is missing locally or the digest cannot be inspected. When only `docker-compose.yml`, `update.sh`, `scripts/deploy-lib.sh`, the firewall script or the `.env` template changed, the unchanged images are no longer downloaded again, while the containers that need an update are still rebuilt with the new configuration; the `--skip-pull` parameter is retained and the regression tests in `scripts/deploy_test.sh` were completed.
+- **Docker host upgrade guidance and proxy integration on the "Version and updates" page**: For Docker deployments "run the full upgrade command in the host deployment directory" is promoted to the primary action (with an explicit hint to run it in the host deployment directory and not inside a running container); the upgrade command is generated automatically as `./update.sh --upgrade` or with `--tag` according to the `ARTEX_TAG` passed in via `.env` (with a "stuck" reminder when a version number is hardcoded); the update proxy of the same area is reused directly and can be edited, producing in real time a fixed upgrade command with the proxy environment variables that supports one-click copying (without opening up an arbitrary host shell execution channel); the original button that only replaced the main program is kept but demoted to a secondary action, keeping its note that it does not update the proxy, the gateway and the sandbox images.
 
-### 升级说明
+### Upgrade Notes
 
-- 本版本起，Docker 部署请在宿主机部署目录（含 `update.sh` 与 `docker-compose.yml`）执行完整升级：
-  - `.env` 中 `ARTEX_TAG` 为 `latest` 或留空时：`./update.sh --upgrade`
-  - `.env` 中 `ARTEX_TAG` 写死具体版本号时：`./update.sh --upgrade --tag v0.3.38`
+- From this version on, the Docker deployments must run the full upgrade in the host deployment directory (containing `update.sh` and `docker-compose.yml`):
+  - When `ARTEX_TAG` in `.env` is `latest` or left empty: `./update.sh --upgrade`
+  - When `ARTEX_TAG` in `.env` is set to a specific version number: `./update.sh --upgrade --tag v0.3.38`
 
 ## [0.3.37] - 2026-12-08
 
-### 问题修复
+### Bug Fixes
 
-- **HTTP Basic Auth 与网关策略同步 / 升级健康检查兼容（#244）**：将已具备独立令牌认证的 `/api/internal/*` 内部接口从外层 HTTP Basic Auth 门禁中放行（先做路径清洗以防穿越绕过），同时保持全站其余路由的 Basic Auth 门禁不变，修复开启 Basic Auth 后 `artex-gateway` 策略同步持续 401 的问题；`scripts/deploy-lib.sh` 的 `wait_for_health` 将 `/api/health` 返回 HTTP 401 识别为服务已就绪（继续拒绝 403/5xx/超时），避免开启 Basic Auth 后执行 `update.sh` 触发 60 秒误回滚。
-- **升级后 `docker-socket-proxy` DNS 解析与内部网络自愈（#242）**：在 `docker-compose.yml` 中为 `docker-socket-proxy` 显式声明 `artex-internal` 别名与带令牌校验的 `/_ping` 健康检查，并让 `artex` 在 `docker-socket-proxy` 就绪后再启动（保持现有认证与沙箱限制不放宽）；`scripts/deploy-lib.sh` 自动检测旧版固定标签与 `artex-internal` / 代理容器网络漂移，升级后从 `artex` 容器内实测 `docker-socket-proxy:2375/_ping` 连通性，异常时自动重建修复并清理遗留孤儿网络；主服务启动时增加沙箱对账短暂重试。
-- **任务级临时目录与本地运行现场隔离（#239）**：为每个任务/对话创建独立私有 `.tmp` 目录，向 Bash、后台命令、自定义脚本工具及 stdio MCP 传递去重后的 `TMPDIR` / `TEMP` / `TMP` / `ARTEX_TMPDIR`；本地模式下内置文件工具（Read/Write/Edit/MultiEdit/LS/Glob/Grep）严格限制在任务/会话根目录内并拦截符号链接逃逸；Docker 沙箱容器显式设置 `TMPDIR` / `TEMP` / `TMP=/tmp`，确保任务 A 无法读到任务 B 的临时文件。
-- **任务列表及全表列表接口服务端分页（#237）**：`GET /api/tasks` 支持服务端搜索、状态/分类筛选、排序与分页（按页作用域聚合指标，未传分页参数的旧调用默认返回首页并保持兼容结构，不会变成空列表）；同步为 `GET /api/conversations`、`GET /api/schedules` 与 `GET /api/companies`（保留旧调用裸数组兼容）补齐服务端分页，并在任务、仪表盘、定时任务、对话、企业资产与漏洞对话前端接入分页拉取。
+- **HTTP Basic Auth is compatible with the gateway policy sync / the upgrade health check (#244)**: The `/api/internal/*` endpoints, which already have their own token authentication, are exempted from the outer HTTP Basic Auth gate (the path is sanitized first to prevent a traversal bypass), while the Basic Auth gate on all the other routes of the site remains unchanged; this fixes the problem where the `artex-gateway` policy sync kept returning 401 once Basic Auth was enabled. In `scripts/deploy-lib.sh`, `wait_for_health` treats an HTTP 401 response from `/api/health` as "the service is ready" (it still rejects 403/5xx/timeouts), which avoids a spurious 60-second rollback when `update.sh` is run with Basic Auth enabled.
+- **Self-healing of the `docker-socket-proxy` DNS resolution and of the internal network after an upgrade (#242)**: In `docker-compose.yml` the `artex-internal` alias and a token-verified `/_ping` health check are declared explicitly for `docker-socket-proxy`, and `artex` now starts only after `docker-socket-proxy` is ready (the existing authentication and sandbox restrictions are not relaxed); `scripts/deploy-lib.sh` automatically detects the legacy pinned tag and any drift of the `artex-internal` / proxy container networks, and after the upgrade it actually probes the connectivity of `docker-socket-proxy:2375/_ping` from inside the `artex` container, rebuilding and fixing it automatically when it is abnormal and cleaning up the leftover orphan networks; the main service adds a short retry for the sandbox reconciliation at startup.
+- **Per-task temporary directories and the isolation of the local run area (#239)**: A separate private `.tmp` directory is created for every task/conversation, and the de-duplicated `TMPDIR` / `TEMP` / `TMP` / `ARTEX_TMPDIR` are passed to the Bash, the background commands, the custom script tools and the stdio MCP; in local mode the built-in file tools (Read/Write/Edit/MultiEdit/LS/Glob/Grep) are strictly limited to the task/session root directory and the symlink escapes are intercepted; the Docker sandbox container explicitly sets `TMPDIR` / `TEMP` / `TMP=/tmp`, which ensures that task A cannot read the temporary files of task B.
+- **Server-side pagination for the task list and the other full-table list endpoints (#237)**: `GET /api/tasks` supports server-side search, status/category filtering, sorting and pagination (the metrics are aggregated per page scope; the old calls that pass no pagination parameters default to the first page and keep the compatible structure instead of becoming an empty list); server-side pagination was added in the same way for `GET /api/conversations`, `GET /api/schedules` and `GET /api/companies` (keeping the bare-array compatibility for the old calls), and the paginated fetching was wired up in the frontend for the tasks, the dashboard, the scheduled tasks, the conversations, the company assets and the vulnerability conversations.
 
-### 升级说明
+### Upgrade Notes
 
-- 涉及 `docker-compose.yml` 与 `scripts/deploy-lib.sh` 变更的 Docker 沙箱部署，建议在宿主机部署目录执行：
-  - **git clone 部署**：`git pull --ff-only && ./update.sh --upgrade --tag v0.3.37 --skip-git-pull`
-  - **非 git 部署**：同步 `v0.3.37` 的 `docker-compose.yml`、`update.sh`、`scripts/deploy-lib.sh`、`scripts/artex-sandbox-firewall.sh` 后执行 `./update.sh --upgrade --tag v0.3.37 --skip-git-pull`
+- For the Docker sandbox deployments affected by the changes to `docker-compose.yml` and `scripts/deploy-lib.sh`, it is recommended to run this in the host deployment directory:
+  - **git clone deployments**: `git pull --ff-only && ./update.sh --upgrade --tag v0.3.37 --skip-git-pull`
+  - **Non-git deployments**: synchronise the `docker-compose.yml`, `update.sh`, `scripts/deploy-lib.sh` and `scripts/artex-sandbox-firewall.sh` of `v0.3.37`, then run `./update.sh --upgrade --tag v0.3.37 --skip-git-pull`
 
 ## [0.3.36] - 2026-12-07
 
-### 安全加固
+### Security Hardening
 
-- **Docker 代理认证与最小权限重构（#235）**：移除无认证的 `tecnativa/docker-socket-proxy`，改为复用控制面镜像内置 `artex docker-proxy` 服务（仅加入 `artex-internal` 内部网络、不向宿主机映射端口、`cap_drop: ALL`、`no-new-privileges:true`、`read_only: true`）。所有 Docker API 请求强制校验共享密钥 `X-Artex-Docker-Token`，仅放行 ARTEX 沙箱生命周期实际使用的最小接口集，对容器创建与命令执行请求体实施严格结构体验证与重序列化（强制非 root、受管命名与标签、禁止特权/宿主机命名空间/任意路径挂载），并移除未使用的镜像、重启、信息及整组 `POST`/`EXEC` 放行。
-- **沙箱到内部网络纵深隔离与宿主机升级自动化**：主服务自动解析内部服务 IP 与 `artex-internal` 网段并同步至抓包代理及 `artex-gateway`（在 `ARTEX_GW_FWD` 放行规则之前显式阻断访问内部网段）；`install.sh` 与 `update.sh` 自动生成 `ARTEX_DOCKER_PROXY_TOKEN`、拦截旧版无认证代理编排、自动处理旧版内部网络迁移并在安装/升级/回滚后自动写入 `scripts/artex-sandbox-firewall.sh` 宿主机防火墙规则。
-- **旧代理宿主机安全升级引导**：若老用户通过页面内「一键更新」升级主程序但尚未在宿主机切换至认证代理，控制台将自动弹出提示弹窗（并在「系统 → 沙箱容器」页常驻提示）提供 git / 非 git 两套一键复制升级命令；在宿主机执行 `./update.sh --upgrade` 完成后提示自动消失。
+- **Refactoring of the Docker proxy authentication and of the least privilege (#235)**: The unauthenticated `tecnativa/docker-socket-proxy` was removed and replaced by reusing the `artex docker-proxy` service built into the control plane image (it joins only the `artex-internal` internal network, publishes no port to the host, and uses `cap_drop: ALL`, `no-new-privileges:true` and `read_only: true`). Every Docker API request is required to carry the shared secret `X-Artex-Docker-Token`, only the minimal set of endpoints actually used by the ARTEX sandbox lifecycle is allowed, and the container creation and the command execution request bodies undergo a strict structural validation and re-serialization (forcing non-root, managed naming and labels, and forbidding the privileged mode, the host namespaces and the arbitrary path mounts). The unused image, restart and info allowances as well as the blanket `POST`/`EXEC` allowances were removed.
+- **Defense-in-depth isolation between the sandbox and the internal network, and the host upgrade automation**: The main service automatically resolves the IP addresses of the internal services and the `artex-internal` subnet and synchronises them to the interception proxy and to `artex-gateway` (explicitly blocking the access to the internal subnets before the `ARTEX_GW_FWD` allow rules); `install.sh` and `update.sh` automatically generate `ARTEX_DOCKER_PROXY_TOKEN`, reject the legacy unauthenticated proxy orchestration, handle the migration of the legacy internal network automatically, and write the host firewall rules from `scripts/artex-sandbox-firewall.sh` after the installation/upgrade/rollback.
+- **Guided host upgrade for the legacy proxy**: If an existing user upgrades the main program through the "one-click update" button on the page but has not yet switched to the authenticated proxy on the host, the console automatically shows a hint dialog (and keeps a permanent note on the "System → Sandbox" page) offering one-click copy upgrade commands for both the git and the non-git deployments; the hint disappears automatically once `./update.sh --upgrade` has been run on the host.
 
-### 新增功能
+### New Features
 
-- **2026 ARTEX 年度总结报告（#229）**：新增纯计数年度总结（`GET /api/reports/annual?year=2026`、`POST /api/reports/annual/seen`），由 PostgreSQL 服务端直接聚合 2026 全年漏洞战果、连续活跃天数、最高产月份、有效探索时长、资产覆盖、工具/Skill/LLM Token 与缓存命中率及可选流量记录总数，**不包含任何域名、IP、企业名、任务名或漏洞标题**。
-- **8 屏撞色回顾与本地高清存图**：控制台新增 8 屏翻页式年度总结弹窗（支持中英文、键盘翻页与顶栏「2026 总结」常驻回看入口），末屏内置浏览器原生 Canvas 2D 分享卡工作室，支持 **撞色波普 / 暗夜玻璃 / 极客终端** 3 种皮肤 × **横版 16:9 / 竖版 9:16** 2 种比例一键保存 2x 高清 PNG 与纯计数 Markdown 摘要至本地。有 2026 数据的实例在完成升级后自动弹出一次（服务端持久化已阅状态，且自动礼让宿主机代理安全升级弹窗不叠层），空数据实例静默不打扰。
+- **2026 ARTEX annual summary report (#229)**: A count-only annual summary was added (`GET /api/reports/annual?year=2026`, `POST /api/reports/annual/seen`), aggregated directly on the PostgreSQL server: the vulnerability results of the whole year of 2026, the number of consecutive active days, the most productive month, the effective exploration time, the asset coverage, the tool/skill/LLM token counts and the cache hit rate, and the optional total number of the traffic records. It **contains no domain name, IP address, company name, task name or vulnerability title**.
+- **Eight-screen colour-block recap and high-resolution local saving**: The console gained an eight-screen paged annual summary dialog (supporting Chinese and English, keyboard paging and a permanent "2026 Summary" entry in the top bar to revisit it). The last screen embeds a share-card studio built on the browser's native Canvas 2D, supporting **Colour Clash Pop / Dark Glass / Geek Terminal** — 3 skins × **landscape 16:9 / portrait 9:16** — 2 aspect ratios, with one-click saving of the 2x high-resolution PNGs and of the count-only Markdown summary to the local disk. The instances with 2026 data pop it up once automatically after the upgrade completes (the server persists the "already viewed" state, and it automatically yields to the host proxy security upgrade dialog so that the two do not overlap); the instances without data stay silent and do not get in the way.
 
-### 升级说明（Docker 沙箱部署用户必读）
+### Upgrade Notes (must read for the Docker sandbox deployments)
 
-- 本版本包含 `docker-socket-proxy` 认证加固与宿主机防火墙规则变更，**仅点击页面内「一键更新」无法替换代理容器或写入宿主机防火墙**。请在宿主机原部署目录执行以下命令一次完成整套升级（保留全部数据）：
-  - **git clone 部署**：`git pull --ff-only && ./update.sh --upgrade --tag v0.3.36 --skip-git-pull`
-  - **非 git 部署**：先同步 `v0.3.36` 的 `docker-compose.yml`、`update.sh`、`scripts/deploy-lib.sh`、`scripts/artex-sandbox-firewall.sh` 后执行 `./update.sh --upgrade --tag v0.3.36 --skip-git-pull`
+- This release contains the `docker-socket-proxy` authentication hardening and the host firewall rule changes, and **clicking the "one-click update" button on the page alone can neither replace the proxy container nor write the host firewall**. Please run the following command in the original host deployment directory to complete the whole upgrade in one go (all the data is preserved):
+  - **git clone deployments**: `git pull --ff-only && ./update.sh --upgrade --tag v0.3.36 --skip-git-pull`
+  - **Non-git deployments**: first synchronise the `docker-compose.yml`, `update.sh`, `scripts/deploy-lib.sh` and `scripts/artex-sandbox-firewall.sh` of `v0.3.36`, then run `./update.sh --upgrade --tag v0.3.36 --skip-git-pull`
 
 ## [0.3.35] - 2026-12-04
 
-### 核心架构亮点（容器化沙箱与透明代理网关）
+### Core Architecture Highlights (containerised sandbox and transparent proxy gateway)
 
-- **任务/对话级容器沙箱隔离（`artex-sandbox`）**：每个任务与对话在独立非 root Docker 容器中运行 Bash、脚本与 Playwright 浏览器；主控通过 `docker-socket-proxy` 最小权限管理容器，沙箱网桥禁用容器间互通（`enable_icc=false`），支持内存/CPU/PIDs/SHM 限额与闲置/完结自动停机。
-- **全流量透明代理网关（`artex-gateway`）**：采用 TUN + gVisor netstack（含策略路由自愈）在宿主机网络层统一接管沙箱 TCP / DNS / UDP / ICMP 流量，硬阻断沙箱直连外网 NAT；启用代理或代理池后自动通过上游代理转发原始 TCP 与 DNS-over-TCP，并默认阻断直连 UDP/ICMP 防止泄露真实出口 IP。
-- **代理池与单容器级路由控制**：支持代理池定时轮换、健康检查冷却、故障切换与全池异常自动暂停续跑，并支持按任务/对话/定时任务容器维度独立设置出口策略（继承全局代理池、绑定指定代理节点、自定义代理或直连）。
+- **Per-task/per-conversation container sandbox isolation (`artex-sandbox`)**: Every task and conversation runs the Bash, the scripts and the Playwright browser in its own non-root Docker container; the controller manages the containers with the least privileges through `docker-socket-proxy`, the sandbox bridge disables the inter-container communication (`enable_icc=false`), and the memory/CPU/PIDs/SHM limits as well as the automatic shutdown on idle or on completion are supported.
+- **Full-traffic transparent proxy gateway (`artex-gateway`)**: Using TUN + gVisor netstack (including the policy-route self-healing), it takes over all the sandbox TCP / DNS / UDP / ICMP traffic at the host network layer and hard-blocks the direct NAT from the sandbox to the public internet; once a proxy or a proxy pool is enabled, the original TCP and the DNS-over-TCP are transparently forwarded through the upstream proxy, and the direct UDP/ICMP is blocked by default to prevent leaking the real egress IP.
+- **Proxy pool and per-container routing control**: It supports the scheduled rotation of the proxy pool, the health-check cooldowns, the failover and the automatic pause/resume when the whole pool fails, and it allows the egress policy to be set independently per task / conversation / scheduled-task container (inheriting the global proxy pool, binding a designated proxy node, using a custom proxy or connecting directly).
 
-### 本版本新增与改进
+### What's New and Improved in This Release
 
-- **宿主机沙箱升级命令完善与旧编排拦截**：沙箱容器页与系统设置沙箱卡片在本地模式下区分展示 **git clone 部署**（`git pull --ff-only && ./update.sh --upgrade --tag <version> --skip-git-pull`）与 **非 git 部署**（自动备份旧 `docker-compose.yml` 并同步对应版本编排与脚本）两套一键复制命令；`scripts/deploy-lib.sh` 新增 `validate_sandbox_compose` 校验，拦截缺少 `docker-socket-proxy` / `artex-gateway` / `ARTEX_SANDBOX_MODE` 的旧版 2 服务 `docker-compose.yml`，并在部署快照中同步备份与回滚 `docker-compose.yml`。
-- **Shell 脚本按系统时区自动切换中英文**：`install.sh`、`update.sh`、`scripts/deploy-lib.sh`、`start.sh`、`build.sh`、`dev.sh`、`reset-password.sh` 按宿主机时区自动选择中文或英文输出（大中华区时区输出中文，其余时区输出英文，并支持 `ARTEX_LANG=zh|en` 显式覆盖）。
-- **更新弹窗与发布说明优化**：系统设置「版本与更新」弹窗中的「单容器版 → 沙箱隔离版」不可回滚提示改为仅在 Docker 非沙箱模式下显示，避免已是沙箱隔离版的用户在后续常规升级时看到误导提示；GitHub Release 工作流自动提取 `CHANGELOG.md` 对应版本说明并附带 `artex` / `artex-gateway` / `artex-sandbox` 三套多架构镜像信息。
-- **沙箱镜像瘦身（`artex-sandbox`）**：改为从官方 `node:22-bookworm-slim` 复制 Node.js 运行时（不再引入 NodeSource 头文件与 gnupg），以 Chromium 最小运行库 + 中文字体替代 `playwright install --with-deps` 拉入的 Xvfb / Mesa / LLVM / 多语种字体，跳过未使用的 `chromium-headless-shell`，裁剪 WidevineCdm 与非中英文语言包并清理 npm 缓存；未压缩体积约 2.38 GB → 1.29 GB（-46%），压缩体积约 614 MB → 339 MB（-45%），Playwright MCP / CLI 截图（含中文页面）验证正常。
-- **修复部署目录名为 `ARTEX` 时外部无法访问、升级健康检查返回 403 并自动回滚**：主服务同时连接内部网络和沙箱网络，Docker 按网络名字母顺序选择默认网络与端口发布目标；compose 自动生成的 `artex_artex-internal` 排在 `artex-sandbox` 之后，导致 `8787/8788` 被转发到沙箱网桥——从其他机器访问超时，宿主机本机访问（`update.sh` 健康检查、`artex-gateway` 策略同步）被误判为沙箱来源而返回 403。现将内部网络固定命名为 `artex-internal`（始终排在沙箱网络之前），并在自定义 `ARTEX_SANDBOX_NETWORK` 排序靠前时给出警告；作为兜底，主服务启动时自动读取沙箱网络的全部网关地址（IPv4 / IPv6）并不再将其视为沙箱来源。无需用户修改任何配置。
-- **沙箱网段冲突自动检测**：`install.sh` / `update.sh` 在创建沙箱网络前检查默认网段 `172.30.0.0/16` 是否与本机网卡、路由（含 VPN）或其他 Docker 网络重叠，冲突时自动改用空闲的备选网段（`10.230.0.0/16` 起）并写入 `.env`；已存在的沙箱网络沿用原网段，用户手动指定的网段保持不变；`artex-sandbox-firewall.sh` 未设置网段变量时直接从 Docker 读取实际网段。
-- **修复从无网关旧版本升级失败后回滚报错**：快照中没有网关镜像时，回滚依次改用本机已有的目标版本、`latest` 或任意本地 `artex-gateway` 镜像，回滚启动加 `--no-build`，不再因找不到快照标签而去构建 `Dockerfile.gateway`。
-- **`update.sh` 拉取新代码后自动换用新脚本**：脚本与 `scripts/deploy-lib.sh` 在 `git pull` 前已读入内存，过去拉到新版后本次升级仍按旧逻辑执行；现在若拉取后这两个文件有变化，会用新版脚本自动重新执行一次（带原参数、跳过二次拉取，不会循环）。v0.3.32 及更早版本自带的旧 `update.sh` 无法回溯修改，拉取新代码后会在 compose 校验处停下并提示「请再运行一次 `./update.sh --upgrade`」，第二次运行即使用新脚本完成升级。
+- **Improved host sandbox upgrade commands and the rejection of the legacy orchestration**: In local mode the sandbox container page and the sandbox card of the system settings show two separate one-click copy command sets, one for the **git clone deployments** (`git pull --ff-only && ./update.sh --upgrade --tag <version> --skip-git-pull`) and one for the **non-git deployments** (which automatically backs up the old `docker-compose.yml` and synchronises the orchestration and the scripts of the matching version); `scripts/deploy-lib.sh` gained a `validate_sandbox_compose` check that rejects the legacy two-service `docker-compose.yml` files that lack `docker-socket-proxy` / `artex-gateway` / `ARTEX_SANDBOX_MODE`, and the `docker-compose.yml` is backed up and rolled back together with the deployment snapshot.
+- **The shell scripts switch between Chinese and English automatically based on the system time zone**: `install.sh`, `update.sh`, `scripts/deploy-lib.sh`, `start.sh`, `build.sh`, `dev.sh` and `reset-password.sh` automatically choose the Chinese or the English output according to the host time zone (the time zones of Greater China produce Chinese, all the other time zones produce English, and `ARTEX_LANG=zh|en` can explicitly override it).
+- **Improved update dialog and release notes**: The "standalone container → sandbox isolation" irreversible-upgrade notice of the "Version and updates" dialog of the system settings is now only shown in the Docker non-sandbox mode, so that the users who already run the sandbox-isolated version do not see a misleading hint during the later routine upgrades; the GitHub Release workflow automatically extracts the matching release notes from `CHANGELOG.md` and attaches the multi-architecture image information of the three images `artex` / `artex-gateway` / `artex-sandbox`.
+- **Slimmed-down sandbox image (`artex-sandbox`)**: The Node.js runtime is now copied from the official `node:22-bookworm-slim` image (the NodeSource repository and gnupg are no longer pulled in), the minimal Chromium runtime plus the Chinese fonts replace the Xvfb / Mesa / LLVM / multi-language fonts that `playwright install --with-deps` brought in, the unused `chromium-headless-shell` is skipped, WidevineCdm and the non-Chinese/English language packs are stripped and the npm cache is cleaned; the uncompressed size drops from about 2.38 GB to 1.29 GB (-46%) and the compressed size from about 614 MB to 339 MB (-45%); the screenshots taken through the Playwright MCP / CLI (including the Chinese pages) were verified to work.
+- **Fixed the case where, with a deployment directory named `ARTEX`, the service was unreachable from outside, the upgrade health check returned 403 and an automatic rollback was triggered**: The main service connects to both the internal network and the sandbox network, and Docker picks the default network and the port publishing target in alphabetical order of the network names; the `artex_artex-internal` network that compose generates automatically sorts after `artex-sandbox`, so `8787/8788` was forwarded to the sandbox bridge — the access from the other machines timed out, while the access from the host itself (the `update.sh` health check, the `artex-gateway` policy sync) was mistaken for a sandbox source and returned 403. The internal network is now always named `artex-internal` (so it always sorts before the sandbox network), and a warning is issued when a custom `ARTEX_SANDBOX_NETWORK` sorts too early; as a fallback, the main service automatically reads all the gateway addresses of the sandbox network (IPv4 / IPv6) at startup and no longer treats them as sandbox sources. No configuration change is required from the user.
+- **Automatic detection of the sandbox subnet conflicts**: Before creating the sandbox network, `install.sh` / `update.sh` check whether the default subnet `172.30.0.0/16` overlaps the local interfaces, the routes (including the VPNs) or the other Docker networks; on a conflict an idle alternative subnet is used automatically (starting at `10.230.0.0/16`) and written to `.env`; an existing sandbox network keeps its original subnet and a manually specified subnet is left untouched; when the subnet variable is not set, `artex-sandbox-firewall.sh` reads the actual subnet directly from Docker.
+- **Fixed the rollback error after a failed upgrade from a legacy version without the gateway**: When the snapshot contains no gateway image, the rollback now falls back in turn to the target version available locally, to `latest` or to any local `artex-gateway` image; the rollback start adds `--no-build`, so it no longer tries to build `Dockerfile.gateway` because the snapshot tag cannot be found.
+- **`update.sh` switches to the new script automatically after pulling the new code**: The script and `scripts/deploy-lib.sh` were read into memory before the `git pull`, so in the past the upgrade still ran with the old logic even after the new code was pulled. Now, if either of those two files changed after the pull, the new scripts are automatically re-run once (with the original arguments, skipping a second pull, and without looping). The old `update.sh` shipped with v0.3.32 and earlier cannot be retroactively changed; after pulling the new code it stops at the compose validation and prompts "please run `./update.sh --upgrade` one more time" — the second run completes the upgrade with the new script.
 
 ## [0.3.34] - 2026-12-04
 
-### 新增与改进
+### New and Improved
 
-- 沙箱容器页与设置页沙箱卡片在本地模式下新增宿主机升级指引：展示 `git pull` 与 `./update.sh --upgrade --tag <version>` 一键复制命令，说明网页更新仅替换容器内主控程序，切换到 Docker 沙箱模式后自动隐藏该提示卡片。
-- 仓库主页新增英文版 [README_EN.md](README_EN.md)（默认保持中文 `README.md` 并支持顶部互相切换），并在截图预览前补充链式反应「开源守护计划」说明与申请链接。
+- The sandbox container page and the sandbox card of the settings page gained the host upgrade guidance in local mode: the one-click copy commands for `git pull` and for `./update.sh --upgrade --tag <version>` are shown, together with an explanation that the web update only replaces the main controller program inside the container; the hint card is hidden automatically once the Docker sandbox mode is enabled.
+- The home page of the repository gained an English version, [README_EN.md](README_EN.md) (the Chinese `README.md` remains the default and the two can be switched between at the top), and the chain-reaction "Open Source Guardian Program" description and application link were added before the screenshot preview.
 
 ## [0.3.33] - 2026-12-04
 
-### 新增与改进
+### New and Improved
 
-- 容器级沙箱隔离与全流量透明代理网关（#217、#218）：Worker 与对话工具默认在独立非 root Docker 容器（`artex-sandbox`）中执行，独立透明网关（`artex-gateway`，TUN/gVisor netstack + 15 秒策略路由自愈）统一接管沙箱 TCP/DNS/UDP 流量与出口黑名单，支持任务/对话/定时任务按容器粒度路由到指定代理或代理池。
-- 统一 Docker 部署为单一沙箱隔离架构：移除单容器版镜像与双版本维护分支，升级脚本（`install.sh` / `update.sh`）支持旧版工作区权限自动校准与快照自动回滚；设置页升级按钮新增 `单容器版（standalone）→ 沙箱隔离版（sandbox）` 迁移与不可回滚安全提示弹窗。
-- 定时任务日历工作台与 `@schedule` / `@task` 对话引用：重构定时任务为月/周/日/年多视图交互日历（月视图泳道、周/日固定滚动时间网格、年视图弹层与服务端时钟），支持对话中直接引用任务与定时任务进行编排。
-- 仪表盘与设置页模块化升级：仪表盘新增漏洞、容器环境与生命周期趋势图；设置页按分类拆分为模块化配置卡片；发现页恢复可滚动数据包查看器并优化工具栏折行。
+- Container-level sandbox isolation and a full-traffic transparent proxy gateway (#217, #218): The Workers and the conversation tools by default run in their own non-root Docker container (`artex-sandbox`), and a standalone transparent gateway (`artex-gateway`, TUN/gVisor netstack + 15-second policy-route self-healing) uniformly takes over the sandbox TCP/DNS/UDP traffic and the egress blocklist, supporting the per-container routing of the tasks/conversations/scheduled tasks to a designated proxy or proxy pool.
+- The Docker deployment was unified into a single sandbox isolation architecture: the standalone container images and the dual-version maintenance branch were removed, the upgrade scripts (`install.sh` / `update.sh`) support the automatic permission recalibration of the legacy workspaces and the automatic rollback of the snapshot, and the upgrade button of the settings page gained a `standalone container (standalone) → sandbox isolation (sandbox)` migration with an irreversible-upgrade safety notice dialog.
+- Calendar workbench for the scheduled tasks and the `@schedule` / `@task` references in the conversations: The scheduled tasks were rebuilt as an interactive calendar with month/week/day/year views (month view swimlanes, a fixed scrolling time grid for the week/day, a year view overlay and the server clock), and the tasks and the scheduled tasks can be referenced directly in a conversation for the orchestration.
+- Modular upgrade of the dashboard and of the settings page: The dashboard gained the vulnerability, the container environment and the lifecycle trend charts; the settings page was split by category into modular configuration cards; the findings page restored the scrollable packet viewer and improved the toolbar wrapping.
 
-### 修复
+### Fixes
 
-- 修复沙箱命令输出截断、扫描拨号槽位泄漏、TCP/53 误报、对话沙箱状态展示错位与 `spawn_task` 轮询问题，并新增异常流量存储开关。
+- Fixed the truncated sandbox command output, the leaked scan dial slots, the false TCP/53 positives, the misaligned sandbox status display in the conversations and the `spawn_task` polling issue, and added a switch for the storage of the anomalous traffic.
 
 ## [0.3.32] - 2026-11-27
 
-### 新增与改进
+### New and Improved
 
-- 漏洞合并改为由 AI 自动判断并直接完成（#189）：取消人工勾选与待确认建议步骤，停用 `suggest_finding_merge` 工具并移除「疑似重复分组 · 待确认」人工确认卡片；Reporter 依据根因证据直接归并或保持独立，`complete_finding_case_review` 验收结论收敛为 `merged` / `independent`。发现页与任务详情「发现」页签提供一键「AI 自动合并」入口，`POST /api/exploration/finding-case-review` 支持无需手工传入 `finding_ids` 按筛选/任务自动分批排队整理。
-- 默认开启截图与证据相关设置并修复容器内 Playwright MCP 截图失效（#188）：未显式保存时默认启用浏览器截图、截图时间标记、Agent 自动绑定流量和任务情报自动记录（保留用户手动关闭值）；自动补齐 `--browser chromium`、对齐 Dockerfile 浏览器安装版本、优先直调本地 `playwright-mcp`，并将 stdio MCP 工作目录对齐到当前会话/任务目录。
-- 新增漏洞手动备注与编辑功能（#198）：扩展 `PATCH /api/exploration/findings/{id}` 支持修改标题、分类、严重度、状态、摘要、证据、报告及备注；漏洞详情页新增备注卡片与编辑弹窗，发现列表与任务发现页签展示备注预览，备注同步纳入全文检索、任务归档及 Markdown/CSV/JSON 导出。
-- 支持原地恢复并继续引导已关闭或暂停的任务（#196）：新增 `resume_task`、`set_task_goals`、`add_task_intent` 编排工具及 `POST /api/tasks/{id}/resume`（含 MCP `resume_task`），在保留原任务图谱、漏洞和资产上下文的前提下恢复暂停任务或通过追加目标/意图重新激活终态任务。
+- The finding merging is now judged by the AI and completed directly (#189): The manual tick-box and the pending-suggestion step were removed, the `suggest_finding_merge` tool was disabled and the "suspected duplicate group · pending confirmation" manual confirmation card was dropped; the Reporter merges directly based on the root-cause evidence or keeps the findings separate, and the acceptance conclusion of `complete_finding_case_review` is narrowed down to `merged` / `independent`. The findings page and the "Findings" tab of the task details provide a one-click "AI auto-merge" entry, and `POST /api/exploration/finding-case-review` supports automatically queueing the cleanup in batches by filter/task without passing the `finding_ids` by hand.
+- The screenshot and the evidence related settings are enabled by default, and the broken Playwright MCP screenshots inside the container are fixed (#188): The browser screenshots, the screenshot time markers, the automatic agent binding of the traffic and the automatic recording of the task intelligence are enabled by default when nothing has been explicitly saved (the values that the user disabled manually are preserved); `--browser chromium` is added automatically, the browser installation version of the Dockerfile is aligned, the local `playwright-mcp` is preferred over the wrapper, and the working directory of the stdio MCP is aligned with the current session/task directory.
+- Added the manual notes and the editing for the findings (#198): `PATCH /api/exploration/findings/{id}` was extended to support the modification of the title, the category, the severity, the status, the summary, the evidence, the report and the notes; the finding detail page gained a notes card and an editing dialog, the finding list and the findings tab of a task show a preview of the notes, and the notes are included in the full-text search, in the task archiving and in the Markdown/CSV/JSON exports.
+- The closed or paused tasks can be resumed in place and keep being guided (#196): The new orchestration tools `resume_task`, `set_task_goals` and `add_task_intent` plus `POST /api/tasks/{id}/resume` (including the MCP `resume_task`) allow a paused task to be resumed, or a terminal-state task to be reactivated by appending goals/intents, while preserving the original task graph, the findings and the asset context.
 
-### 修复
+### Fixes
 
-- 限制 ARTEX 容器与工具内存使用（#194）：Compose 默认配置 4 GiB 内存、禁用容器 swap、512 进程/线程（支持 `.env` 覆盖）；前台/后台 Bash、自定义命令与 Python 脚本统一接入工具资源保护（默认 2048 MiB / 120s），Linux 可委托 cgroup v2 下走内核限制、常规容器下回退进程树采样；`/api/system/metrics` 补充容器和工具限制信息。
-- 修复拦截审批列表全量历史轮询与全表 `COUNT(*)` 性能问题（#186）：新增部分覆盖索引与轻量接口 `GET /api/intercept/pending/summary`，大表分页采用目录近似估计或有界计数，前端统一改为轻量轮询并支持隐藏页签暂停与防重入。
-- 修复 OpenCode Go 用量窗口耗尽未触发多账户轮换的问题（#184）：在配额耗尽识别中补充 `GoUsageLimitError`、`usage limit reached`、`usage_limit_reached` 标记。
-- 修复任务归档打包遇到 Unix Domain Socket 等非普通文件时报错中断的问题（#199）：打包阶段跳过非目录且非普通文件的特殊条目并记录路径日志。
+- Limited the memory usage of the ARTEX containers and of the tools (#194): Compose configures 4 GiB of memory by default, disables the container swap and limits the processes/threads to 512 (overridable via `.env`); the foreground/background Bash, the custom commands and the Python scripts all go through the tool resource protections (2048 MiB / 120s by default), which can delegate to the kernel limits under cgroup v2 on Linux and fall back to the process-tree sampling in the ordinary containers; `/api/system/metrics` now also reports the container and the tool limits.
+- Fixed the performance problems of polling the full intercept approval history and of running `COUNT(*)` over the whole table (#186): A partially covering index and a lightweight endpoint `GET /api/intercept/pending/summary` were added, the pagination over the large tables uses a catalogue-based approximation or a bounded count, and the frontend switched to a lightweight polling everywhere, with the support for pausing on the hidden tabs and for preventing the re-entrancy.
+- Fixed the issue where an exhausted OpenCode Go usage window did not trigger the multi-account rotation (#184): The `GoUsageLimitError`, `usage limit reached` and `usage_limit_reached` markers were added to the detection of the quota exhaustion.
+- Fixed the abort of the task archive packaging when it encountered a non-regular file such as a Unix domain socket (#199): The packaging stage now skips the special entries that are neither directories nor regular files and logs their paths.
 
 ## [0.3.31] - 2026-11-23
 
-### 新增与改进
+### New and Improved
 
-- 新增一键备份与迁移（#160）：在系统配置中下载包含数据库、任务工作区、会话、流量、证据、归档包、MITM 证书和 skills 的单个备份文件，并可在另一实例上传恢复。恢复先校验备份，再在重启时整体替换；数据库替换失败时保留原数据，中断后下次启动继续完成文件替换。
-- 新增原生 Google Gemini API（`gemini`）协议支持（#170）：可直接接入 Google AI Studio 或原生兼容网关，支持流式与非流式调用、Base URL 自动归一化及模型列表拉取，并在设置页与类型定义中补齐对应配置说明。
-- 新增发现页历史漏洞一键清理功能（#157）：支持按「全部 / 当前筛选 / 已勾选」范围通过 `DELETE /api/exploration/findings` 原子删除漏洞记录及其来源探索节点、复测记录和归并关系，命中归档或软删中任务时自动拦截返回 409。
-- 支持热更新运行中任务的 Worker 并发（#171）：任务详情可设置 0（跟随全局）或 1–50；全局工作并发与 Worker 池变更会同步至跟随全局的任务。增容立即补起 Worker，缩容等待当前意图完成后退出，不中断正在执行的工作；详情展示实际存活 Worker 数与目标数。配置持久化，重启恢复时沿用。
-- `PATCH /api/tasks/{id}` 新增 `worker_count`；任务接口返回 `worker_actual_count`（存活池循环，含缩容等待中的 Worker）与 `worker_target_count`（有效目标数），与 `in_flight`（执行中意图数）区分。
-- 更新 README，补充 ChainReactors 品牌标识、上游 `Autumn-27/ARTEX` 分支说明及商业授权与贡献协议提示。
+- Added the one-click backup and migration (#160): A single backup file containing the database, the task workspaces, the conversations, the traffic, the evidence, the archive bundles, the MITM certificates and the skills can be downloaded from the system configuration and uploaded to another instance for the restoration. The restore first validates the backup and then replaces everything on the restart; if the database replacement fails the original data is kept, and after an interruption the next startup continues and completes the file replacement.
+- Added the support for the native Google Gemini API (`gemini`) protocol (#170): The Google AI Studio or a native compatible gateway can be connected directly, with the support for the streaming and the non-streaming calls, the automatic Base URL normalisation and the retrieval of the model list; the corresponding configuration documentation was added to the settings page and to the type definitions.
+- Added the one-click cleanup of the historical findings on the findings page (#157): The finding records and their originating exploration nodes, retest records and merge relations can be deleted atomically via `DELETE /api/exploration/findings` over the "all / current filter / selected" scope; when an archived or soft-deleted task is hit, the request is automatically blocked with a 409.
+- Supports the hot-updating of the Worker concurrency of the running tasks (#171): The task details can set 0 (follow the global value) or 1–50; the changes to the global work concurrency and to the Worker pool are synchronised to the tasks that follow the global value. The scale-up starts the additional Workers immediately, while the scale-down waits for the current intent to complete before exiting and does not interrupt the work in progress; the details show the actual number of the live Workers and the target number. The configuration is persisted and reused when the system restarts.
+- `PATCH /api/tasks/{id}` gained `worker_count`; the task endpoints return `worker_actual_count` (a loop over the live pool, including the Workers that are waiting for a scale-down) and `worker_target_count` (the effective target count), which are distinct from `in_flight` (the number of the intents in execution).
+- Updated the README with the ChainReactors brand mark, a note about the upstream `Autumn-27/ARTEX` branch, and the commercial licensing and contribution agreement hints.
 
-### 修复
+### Fixes
 
-- 修复运行中任务仍使用旧 Worker 池模型配置的问题（#141）：即使并发数和 slot 名称不变，保存新的 profile 绑定也会替换运行时 Worker；旧配置不可用的空闲 Worker 立即退出，正在执行的 Worker 完成当前意图后切换，新意图不再由旧绑定领取。任务模型链不覆盖显式 Worker 池绑定，历史 blocked 意图不自动重跑。
-- 修复请求重发器（Repeater）将原始请求目标重新解析并规范化 URL 的问题（#163）：前后端拆分 scheme/authority 与原始 request-target，避免查询串特殊字符被自动百分号编码或 `../` 路径段被折叠。
+- Fixed the issue where the running tasks still used the old Worker pool model configuration (#141): Even when the concurrency and the slot names are unchanged, saving a new profile binding replaces the runtime Workers; the idle Workers whose old configuration is no longer available exit immediately, the running Workers switch over after finishing the current intent, and the new intents are no longer picked up by the old binding. The task model chain does not override an explicit Worker pool binding, and the historical blocked intents are not automatically re-run.
+- Fixed the request repeater re-parsing the original request target and normalising the URL (#163): The frontend and the backend now split the scheme/authority from the original request target, which avoids the automatic percent-encoding of the special characters of the query string and the collapsing of the `../` path segments.
 
 ## [0.3.30] - 2026-11-14
 
-### 新增与改进
+### New and Improved
 
-- 新增 MCP 服务端：外部智能体可通过 `/mcp`（Streamable HTTP）查看任务与漏洞、创建任务、暂停/恢复任务及补充提示。提供访问令牌的权限范围、企业限制、任务限额、有效期和吊销，以及调用审计、来源 IP/CIDR 白名单与可信代理配置。默认关闭；该端点使用独立访问令牌认证，不使用 HTTP Basic Auth。
-- 统一出站 HTTP 请求标识：Go 请求与两个 Python 采集模板从 20 个标准桌面浏览器 User-Agent 中随机选择，保留环境变量和显式请求头覆盖，同一请求的重定向与重试复用选定值。此变化仅涉及 HTTP 请求头。
+- Added an MCP server: The external agents can use `/mcp` (Streamable HTTP) to view the tasks and the findings, to create the tasks, to pause/resume the tasks and to add the hints. It offers the permission scopes of the access token, the company restrictions, the task quotas, the validity periods and the revocation, plus the call auditing, the source IP/CIDR allowlists and the trusted proxy configuration. It is disabled by default; the endpoint authenticates with its own access token and does not use the HTTP Basic Auth.
+- Unified the outbound HTTP request identity: The Go requests and the two Python collection templates pick a random User-Agent from 20 standard desktop browsers, keep the environment variable and the explicit header overrides, and reuse the selected value for the redirects and the retries of the same request. This change only affects the HTTP request headers.
 
-### 修复
+### Fixes
 
-- 命令拦截除匹配原始工具输入 JSON 外，也匹配解码后的嵌套字符串值，修复换行、制表符和转义引号导致危险命令漏拦的问题；保留原始 JSON 规则及非 JSON 输入的兼容行为。
-- 升级 `go-mitmproxy` v1.9.2 → v1.9.5，修复上游 SOCKS5 握手失败时的空指针 panic；失败时返回 502，并正常触发代理失败回调。
-- 修正 README 中前端构建产物的复制命令，避免目录嵌套并创建目标目录。
+- The command interception now matches the decoded nested string values in addition to the raw tool input JSON, which fixes the cases where the newlines, the tabs and the escaped quotes let the dangerous commands slip through; the original JSON rules and the behaviour for a non-JSON input are preserved.
+- Upgraded `go-mitmproxy` v1.9.2 → v1.9.5, fixing the upstream nil pointer panic on a failed SOCKS5 handshake; a 502 is returned on the failure and the proxy failure callback is triggered as usual.
+- Fixed the copy command for the frontend build artifacts in the README, so that it avoids the nested directories and creates the target directory.
 
 ## [0.3.29] - 2026-11-11
 
-### 新增与改进
+### New and Improved
 
-- 新增可选「无成果止损」：按实际运行时长、独立漏洞数量与最低等级做一次检查，未达标时自动收尾并显示「无成果停止」；暂停、排队及计划窗口外不计时，复活后重新计时，默认关闭。停止状态复用 `timeout`，已有 `on_task_timeout` 触发器仍会执行并可能消耗 token。
-- 任务详情新增只读文件浏览，支持目录导航、最近文件、文本与图片预览、单文件下载及目录 ZIP 下载；展示意图目录对应的标题和状态，并提供中英文界面。
+- Added the optional "no-results stop-loss": A single check is performed on the actual run time, on the number of the distinct findings and on the minimum severity; when the thresholds are not met the run is wrapped up automatically and shows "stopped without results". The paused, the queued and the out-of-schedule time is not counted, the timer restarts when the task is revived, and it is disabled by default. The stop state reuses `timeout`, so the existing `on_task_timeout` triggers still fire and may consume tokens.
+- The task details gained a read-only file browsing with the directory navigation, the recent files, the text and the image previews, the single-file download and the directory ZIP download; the titles and the statuses corresponding to the intent directories are shown, and both the Chinese and the English interfaces are provided.
 
-### 修复
+### Fixes
 
-- 无成果检查与漏洞写入串行化，并在同一事务内重新计算独立漏洞数量，避免临界时刻已达到成果要求的任务被误停止。
-- 旁路问答摘要为空、被截断或过长时自动重试一次，并细分失败原因；失败摘要不写入缓存，重试计入原有调用次数、用量及超时限制。
+- The no-results check and the finding writes are serialised, and the number of the distinct findings is recomputed within the same transaction, so that the tasks that have just reached the results requirement at the critical moment are not stopped by mistake.
+- When a side-question summary is empty, truncated or too long, it is retried once automatically, and the failure reasons are refined; a failed summary is not written to the cache, and the retry counts towards the original call count, the usage and the timeout limit.
 
 ## [0.3.28] - 2026-11-10
 
-### 新增与改进
+### New and Improved
 
-- 新增英文界面和语言切换，覆盖任务、审批、设置、通知及计划任务等页面，并统一常用状态、日期与错误提示的翻译。
-- 流量页面展示完整流量 ID，支持按 ID 搜索及在 HTTP 环境复制；Agent 可直接使用该 ID 读取已有流量。
-- 漏洞统计与列表使用相同筛选条件，区分独立漏洞和原始上报记录数量。
+- Added an English interface and a language switch, covering the task, approval, settings, notification and scheduled task pages, and unified the translations of the common statuses, the dates and the error hints.
+- The traffic page now shows the full traffic ID, supports the search by ID and the copying of it in an HTTP environment; the agents can use that ID directly to read the existing traffic.
+- The vulnerability statistics and the list use the same filter conditions, and distinguish the number of the distinct vulnerabilities from the number of the raw reported records.
 
-### 修复
+### Fixes
 
-- Basic Auth 会话失效时在当前标签页恢复认证，避免后台请求反复弹出浏览器认证框，并保留应用登录状态。
-- 修复英文界面预览、覆盖度图谱生命周期及部分页面运行时错误，并为认证、出站探测等错误补充可翻译的错误码。
+- When the Basic Auth session expires, the authentication is restored in the current tab, which avoids the browser authentication dialog popping up repeatedly for the background requests and preserves the application login state.
+- Fixed the English interface preview, the coverage graph lifecycle and some runtime errors on certain pages, and added translatable error codes for the authentication, the outbound probing and similar errors.
 
 ## [0.3.18] - 2026-10-12
 
-### 审批审查
+### Approval Review
 
-- 新增脚本审查快照，向审查模型提供直接引用脚本的路径、大小、SHA-256 和源码；快照不完整时强制转人工审批。
-- 新增审批旁路问答会话，支持基于审批上下文连续追问，且旁路模型不能执行工具或改变审批状态。
-- 新增审批记录全文检索、审批编号精确定位、日期范围筛选及状态、判定来源组合筛选。
-- 修复审批详情脚本区域裁切、脚本展开状态显示和旁路面板关闭后的聊天布局问题。
+- Added the script review snapshots that give the review model the path, the size, the SHA-256 and the source code of the directly referenced scripts; when the snapshot is incomplete the request is forced to a manual approval.
+- Added the side-question sessions for the approvals, supporting the continuous follow-up questions based on the approval context, where the side-question model cannot execute the tools or change the approval status.
+- Added the full-text search over the approval records, the exact lookup by the approval number, the date-range filtering and the combined filtering by the status and by the decision source.
+- Fixed the clipped script area of the approval details, the display of the script expansion state and the chat layout after the side panel is closed.
 
 ## [0.3.17] - 2026-10-10
 
-### 计划任务
+### Scheduled Tasks
 
-- 新增日历式计划任务，支持按时间规则创建、编辑、启停和删除任务。
-- 任务列表支持查看计划状态与下一次运行时间，并补充计划任务管理页面。
-- 支持按日期范围筛选计划任务、日历式运行时间线和批量选择操作。
-- 优化立即运行、暂停来源与状态颜色展示，并在计划状态变化后刷新时间线。
+- Added the calendar-style scheduled tasks, which can be created, edited, started/stopped and deleted according to the time rules.
+- The task list can show the schedule status and the next run time, and a scheduled task management page was added.
+- Supports the filtering of the scheduled tasks by date range, the calendar-style run timeline and the bulk selection operations.
+- Improved the "run now" action, the pause source and the status colour display, and the timeline is refreshed after the schedule status changes.
 
 ## [0.3.16] - 2026-10-09
 
-### 访问控制
+### Access Control
 
-- 新增可选的 HTTP Basic Auth 访问控制，可在系统设置中配置，并修复配置持久化占用请求锁的问题。
+- Added the optional HTTP Basic Auth access control, which is configurable in the system settings, and fixed the issue where the persistence of the configuration was holding the request lock.
 
-### 同一漏洞的重复上报归并
+### Merging the Duplicate Reports of the Same Vulnerability
 
-- Reporter 在生成独立报告后按同任务候选证据判断同一实际缺陷，明确重复时归并，证据不足时提交人工确认建议。
-- 新增可展开漏洞文件夹、统一报告、原始等级分布、独立漏洞/上报记录统计及归并历史；每条原报告、证据和流量继续保留。
-- 支持手动整理所选历史记录、移出成员与防止自动再次归并，继承任务保持只读。
-- 统一报告采用证据版本校验；导出默认统一报告，可包含原始子报告，未生成或过期时明确提示并保留原材料。
+- After producing a distinct report, the Reporter judges whether the candidate evidence of the same task points at the same actual defect: it merges when the duplication is clear, and it submits a manual confirmation suggestion when the evidence is insufficient.
+- Added the expandable finding folders, the unified reports, the original severity distribution, the distinct finding/report record statistics and the merge history; every original report, piece of evidence and traffic record is kept.
+- Supports the manual curation of the selected history records, the removal of the members and the prevention of an automatic re-merging; the inherited tasks stay read-only.
+- The unified reports use the evidence version validation; the exports default to the unified report and may include the original sub-reports; when it has not been generated or it is outdated, a clear notice is shown and the raw material is kept.
 
 ## [0.3.15] - 2026-10-07
 
-### 部署与发布维护
+### Deployment and Release Maintenance
 
-- 迁移至独立的 `RuoJi6/ARTEX` 仓库，保留原提交历史与分支。
-- 页面在线更新源为 `RuoJi6/ARTEX`；GitHub Actions 构建五个平台程序包和 SHA256 校验文件。
-- 在原生 AMD64、ARM64 runner 上构建 Docker Hub 镜像，并验证程序启动、数据库连接和内嵌前端。
-- 两种架构验证通过后，发布 `v0.3.15`、`latest` 镜像及对应程序包。
-- Compose 和部署说明使用本仓库的镜像，补充已有部署保留数据的迁移方式。
+- Migrated to the standalone `RuoJi6/ARTEX` repository, keeping the original commit history and the branches.
+- The online update source of the page is `RuoJi6/ARTEX`; the GitHub Actions build the program packages for the five platforms together with the SHA256 checksum file.
+- Builds the Docker Hub images on the native AMD64 and ARM64 runners, and verifies the program startup, the database connection and the embedded frontend.
+- Once both the architectures have passed the verification, the `v0.3.15` and `latest` images and the matching program packages are published.
+- The Compose file and the deployment instructions use the images of this repository, and the migration way for the existing deployments that keep their data was added.
 
-### 拦截
+### Interception
 
-#### 新增的功能
+#### New Features
 
-- **新增内置拦截规则「删除类接口路径」**：此前内置的 HTTP 破坏性规则只认 DELETE **方法**，而多数应用的删除接口用 GET/POST 就能触发，`curl 'http://t/api/user/delete?id=1'` 这类调用会真实删掉目标数据。现补一条 `deny` 规则覆盖 `/delete /del /remove /unlink /erase /destroy`（动词后必须跟分隔符，`/delivery`、`/details`、`/delta` 不会误拦）。已有实例升级后也会拿到，可在「系统 → 命令拦截」里停用或删除。
-- **模型兜底审批的 token 消耗可单独查看**：审批调用此前没有独立的计量归属，花了多少只能靠猜。现在它单独计量，「系统 → 命令拦截」的「模型兜底审批」开关下方新增用量卡片——调用次数、输入、输出、缓存读写五项累计统计，加一张近 30 天每日消耗的迷你柱图。
+- **Added the built-in interception rule "destructive endpoint paths"**: Previously the built-in HTTP destructive rule only recognised the DELETE **method**, while most of the applications let their delete endpoints be triggered with a GET/POST, so a call such as `curl 'http://t/api/user/delete?id=1'` really did delete the target data. A `deny` rule was added that covers `/delete /del /remove /unlink /erase /destroy` (a separator must follow the verb, so `/delivery`, `/details` and `/delta` are not caught by mistake). The existing instances receive it as well after the upgrade, and it can be disabled or deleted under "System → Interception rules".
+- **The token consumption of the model fallback approval can now be viewed separately**: The approval calls previously had no metering attribution of their own, so how much they cost could only be guessed. They are now metered separately, and a usage card was added under the "model fallback approval" switch of "System → Interception rules" — the five cumulative counters for the call count, the input, the output and the cache read/write, plus a mini bar chart of the daily consumption of the last 30 days.
 
-### 漏洞推送
+### Vulnerability Notifications
 
-#### 新增的功能
+#### New Features
 
-- **漏洞发现支持推送到 IM**：新增「系统 → 通知推送」页，可把扫描发现推送到**钉钉、飞书、企业微信、通用 Webhook、Telegram、邮件**六种渠道。同一类型可配任意多个实例，每个实例独立设启停、限流与过滤规则。
-- **推送时机分实时与汇总两种模式**：实时模式命中即逐条发送；汇总模式按全局周期（默认 30 分钟）合并成一条消息，开头给出新增数量与级别分布。想做「高危实时、其余汇总」就建两个渠道分别配置。
-- **过滤规则支持四个维度**：最低严重级别、限定任务 / 资产范围、漏洞类型关键词包含与排除（排除优先）、是否接收处置状态变更（默认关）。消息带「查看详情」按钮，目标地址由全局「回链地址」配置，留空则不带按钮。
-- **投递历史与手动重发**：列出每条投递的状态、尝试次数、失败原因与所属渠道，可按渠道与状态筛选；失败项可一键重发（重发会清零重试计数）。
-- **渠道凭据掩码回显**：Webhook 地址、加签密钥、Bot Token、SMTP 密码等只回显带尾号提示的掩码值；提交时原样回传表示「不修改」，清空输入框则删除该字段。
+- **The findings can be pushed to the IM**: The new "System → Notifications" page can push the scan findings to six channels: **DingTalk, Feishu, WeCom (Enterprise WeChat), generic Webhook, Telegram and e-mail**. Any number of instances can be configured per channel type, and every instance has its own enable/disable switch, rate limit and filter rules.
+- **The push timing has two modes, real-time and digest**: In the real-time mode a hit is sent immediately one by one; in the digest mode the hits are merged into a single message on a global interval (30 minutes by default), with the number of the new findings and the severity distribution at the beginning. To get "the critical ones in real time and everything else in digests", configure two channels separately.
+- **The filter rules support four dimensions**: The minimum severity level, the restricted task / asset scope, the inclusion and the exclusion of the vulnerability type keywords (the exclusion takes precedence), and whether the disposition status changes are received (off by default). The messages carry a "View details" button; the target URL comes from the global "back-link URL" setting, and when it is left empty the button is omitted.
+- **The delivery history and the manual resend**: The status, the attempt count, the failure reason and the channel of every delivery are listed, and they can be filtered by channel and by status; the failed entries can be resent with one click (a resend resets the retry counter).
+- **The masked echo of the channel credentials**: The Webhook URL, the signing secret, the Bot Token, the SMTP password and the like are only echoed back as a masked value with a hint about the trailing characters; submitting them unchanged means "do not modify", and clearing the input field deletes that entry.
 
-#### 修复的问题
+#### Fixed Problems
 
-> 本节是功能初版完成后一轮安全审计的结论，每条都先复现、再修、再补回归测试。
+> This section contains the conclusions of a round of security audit after the first version of the feature was completed; every item was first reproduced, then fixed, and then covered by a regression test.
 
-- **修复掩码可被「改目标地址、保留凭据」绕过（严重）**：配置合并对「未提及的键」一律保留库中原值，于是只改地址、对凭据避而不谈，就能让服务端把库里的真凭据发到任意地址，且完全静默。现规定目标地址一旦变化，每个凭据字段都必须显式表态——给新值，或显式留空表示不再需要。
-- **修复 markdown 系渠道对不可信内容零转义**：漏洞标题与摘要来自模型输出、资产 URL 来自扫描结果，构造的标题会在钉钉 / 企业微信 / 飞书里渲染成可点击外链，图片语法则会在渲染时被客户端拉取并泄露阅读者 IP。现统一做单行化 + markdown 元字符转义，且转义发生在各渠道的渲染出口而非共用的标题函数。
-- **修复投递地址的 SSRF 面**：此前环回、内网与云元数据地址一律可投递，而失败响应体前 200 字节会进 `last_error` 并被投递历史回显，构成一条半盲读原语。现改在**拨号阶段**设防，覆盖 DNS 重绑定，并拒绝跨主机重定向；环回与链路本地地址需显式设置 `ARTEX_NOTIFY_ALLOW_LOCAL=1`，RFC1918 私网仍放行（内网自建 SMTP 中继很常见）。
-- **修复推送凭据经错误信息外泄**：钉钉的 `access_token`、企业微信的 `key`、Telegram 的 bot token 都在 URL 里，而投递失败时完整 URL 会流入 `last_error`、投递历史、服务端日志与前端提示四处。现统一脱敏，只保留 `scheme://host` 与底层原因。
-- **修复汇总消息被截断后整批标记已送达导致的静默丢失**：被截掉的漏洞既不在消息里、也不在失败列表里，投递历史却显示成功。现改为按**整条**打包，只标记装进本条的那些，其余回队列等下一条续发且不消耗重试次数，消息头部也写明还有多少条将在下一条继续。
-- **修复最低级别门槛打错字会让过滤器静默失效**：`min_severity` 写成 `hgih` 这类笔误时未知级别序数为 0，判定退化成恒真，用户以为只收高危、实际全部漏洞都被灌进群里。现于写入路径校验取值并列出可选值。
-- **修复 `rate_per_min = 0`（不限流）不可达**：写库这一层把显式 0 悄悄改成了默认值，操作者以为放开了限流、实际仍被卡着。默认值改到接口层在字段缺省时填。
-- **修复汇总渠道完全绕过令牌桶**：`rate_per_min` 对 digest 模式此前没有任何作用。现在领取条数同时受本轮额度与内存上界两个约束。
-- **修复失败处置按整批最大尝试次数判断，让老投递连坐新投递**：一个已重试两次的老投递会把同批里全新的投递一起拖进 failed，新漏洞一次重试都没用上就永久丢失。现改为逐条决定。
-- **修复汇总批次中快照无法解析的投递被静默标记成功**：这类条目会被渲染阶段跳过，却随整批一起算作成功。现在显式判失败并给出原因。
-- **修复单渠道每轮投递条数可能超出租约时长**：多实例部署下，租约过期的行会被重新领走、重复发送并双份递增尝试次数。现按「租约 / 单次超时」倒推每轮上限，并有断言把这几个常量的关系钉死。
-- **修复 Telegram 截断可能切断 HTML 实体**：截断只避开了半截标签，没避开 `&amp` 这类实体残片，而解析器可能因此拒收**整条**消息。现在两者都回避。
-- **修复邮件渠道把临时性 SMTP 失败判成永久失败**：灰名单 `450` 这类 4xx 是临时拒绝、本该稍后重试，此前一律判死，启用灰名单的服务器会让每条推送都在首次尝试后失败。现按应答码首位区分，4xx 可重试、5xx 永久失败。
-- **修复提交嵌套结构时会真的把掩码字面量写进库**：像 `webhook.headers` 这种对象字段只能整体掩码或整体提交，把掩码哨兵塞进对象内部会被当真实值存下来、导致鉴权静默失效。现在这种提交被显式拒绝。
+- **Fixed the way the masking could be bypassed by "change the target address and keep the credentials" (critical)**: The configuration merge kept the stored value for every "key that was not mentioned", so changing only the address and staying silent about the credentials made the server send the real stored credentials to any address, completely silently. It is now required that as soon as the target address changes, every credential field must take an explicit position — supply a new value, or explicitly leave it empty to state that it is no longer needed.
+- **Fixed the complete lack of escaping for the untrusted content in the markdown-based channels**: The vulnerability titles and the summaries come from the model output and the asset URLs come from the scan results; a crafted title would be rendered as a clickable external link in DingTalk / WeCom / Feishu, and the image syntax would be fetched by the client during the rendering and would leak the IP of the reader. A single-line normalisation plus the escaping of the markdown metacharacters is now applied uniformly, and the escaping happens at the rendering output of each channel rather than in the shared title function.
+- **Fixed the SSRF surface of the delivery addresses**: Previously the loopback, the intranet and the cloud metadata addresses were all deliverable, and the first 200 bytes of the failing response body ended up in `last_error` and were echoed back in the delivery history, which amounted to a semi-blind read primitive. The defence is now applied at the **dial stage**, it covers the DNS rebinding and it rejects the cross-host redirects; the loopback and the link-local addresses require the explicit setting `ARTEX_NOTIFY_ALLOW_LOCAL=1`, while the RFC1918 private networks are still allowed (the self-hosted SMTP relays on an intranet are common).
+- **Fixed the leakage of the push credentials through the error messages**: The DingTalk `access_token`, the WeCom `key` and the Telegram bot token all live in the URL, and when a delivery failed the complete URL flowed into `last_error`, the delivery history, the server logs and the frontend toast — four places in total. They are now uniformly redacted, keeping only the `scheme://host` and the underlying reason.
+- **Fixed the silent loss caused by marking a whole batch as delivered after a digest message was truncated**: The truncated vulnerabilities appeared neither in the message nor in the failure list, yet the delivery history showed a success. The digest is now packaged **per item**: only the ones packed into the current message are marked, the rest go back to the queue to be continued in the next message without consuming a retry, and the header of the message also states how many items will continue in the next one.
+- **Fixed the silent failure of the filter when the minimum severity threshold contained a typo**: When `min_severity` was written with a typo such as `hgih`, the unknown level ordinal was 0, the comparison degenerated into always-true, and the users who thought they were only receiving the critical findings actually had every finding poured into the group. The value is now validated on the write path and the allowed values are listed.
+- **Fixed the unreachable `rate_per_min = 0` (no rate limit)**: The persistence layer silently turned an explicit 0 into the default value, so the operator thought that the rate limit had been lifted while the deliveries were still throttled. The default is now applied at the API layer when the field is absent.
+- **Fixed the digest channels completely bypassing the token bucket**: `rate_per_min` previously had no effect at all in the digest mode. The number of the items claimed per round is now constrained by both the quota of the round and the in-memory upper bound.
+- **Fixed the failure handling being decided by the maximum attempt count of the whole batch, which made the old deliveries drag the new deliveries down with them**: An old delivery that had already been retried twice would pull the brand new deliveries of the same batch into failed, so a new finding was lost forever without a single retry. The outcome is now decided per item.
+- **Fixed the silent success marking of the deliveries whose snapshot could not be parsed in a digest batch**: Such entries were skipped by the rendering stage but were counted as successful along with the whole batch. They are now explicitly marked as failed with a reason.
+- **Fixed the number of the deliveries per round for a single channel possibly exceeding the lease duration**: In a multi-instance deployment the rows whose lease had expired were claimed again, sent twice and had their attempt count incremented twice. The per-round upper bound is now derived backwards from the "lease / per-attempt timeout", and an assertion pins the relationship between these constants.
+- **Fixed the Telegram truncation possibly cutting the HTML entities**: The truncation avoided half a tag but not the entity fragments such as `&amp`, and the parser could therefore reject the **entire** message. Both are now avoided.
+- **Fixed the e-mail channel treating the transient SMTP failures as permanent failures**: A 4xx such as the greylisted `450` is a temporary rejection that should be retried later, but it was previously always treated as fatal, so a server with the greylisting enabled made every push fail after its first attempt. The first digit of the reply code now decides: a 4xx is retryable, a 5xx is a permanent failure.
+- **Fixed the masked literal actually being written into the database when a nested structure was submitted**: The object fields such as `webhook.headers` can only be masked or submitted as a whole; pushing the mask sentinel inside the object was stored as a real value, causing the authentication to fail silently. Such submissions are now explicitly rejected.
 
-#### 设计说明
+#### Design Notes
 
-- **写漏洞的事务只做一次盲 INSERT**：`notification_events` 与漏洞在同一事务内写入，提交即保证两者原子一致。这条 INSERT 刻意不读渠道表、不跑用户的过滤规则，并由 `SAVEPOINT` 包住——否则一条配错的过滤条件就能中止事务，让高危漏洞存不进库。
-- **投递用租约领取而非长事务**：`FOR UPDATE SKIP LOCKED` 领取后把行置为 `sending` 并把 `next_attempt_at` 推到未来作为租约，投递期间不持有数据库锁；进程崩溃留下的行会在租约到期后被重新领取，自愈且不会无限重试。
-- **限流不消耗重试预算**：先按令牌桶算出本轮额度，再按这个数量去领取。顺序反过来会让被限流挡下的投递白计一次尝试次数，三次预算被纯等待耗光后落入失败。
+- **The transaction that writes a finding performs a single blind INSERT**: `notification_events` and the finding are written in the same transaction, so the commit guarantees that the two are atomically consistent. This INSERT deliberately does not read the channel table and does not run the user's filter rules, and it is wrapped in a `SAVEPOINT` — otherwise a single misconfigured filter condition could abort the transaction and keep a critical finding out of the database.
+- **The deliveries are claimed with a lease instead of a long transaction**: After a `FOR UPDATE SKIP LOCKED` claims a row, the row is set to `sending` and `next_attempt_at` is pushed into the future as the lease, so no database lock is held during the delivery; the rows left behind by a crashed process are reclaimed once the lease expires, which is self-healing and does not retry forever.
+- **The rate limiting does not consume the retry budget**: The quota of the round is first computed with the token bucket, and only then are that many items claimed. The other order would make the deliveries that were blocked by the rate limit burn a retry attempt for nothing, and once the three-attempt budget is used up by the pure waiting they end up in failed.
 
-### 测试基础设施
+### Test Infrastructure
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复公司 ICP 归属用例的清理顺序导致的资产永久残留**：`defer d.Close()` 在函数返回时先执行、`t.Cleanup` 在其后，于是清理语句全部落在已关闭的连接上，错误又被丢弃，测试资产与公司永久残留在库里，还会让其他按资产计数断言的用例莫名失败。现改为关闭连接也走 `t.Cleanup` 并注册在前，同时让清理失败显形。
+- **Fixed the permanent leftovers of the assets caused by the cleanup order of the company ICP attribution test case**: `defer d.Close()` runs first when the function returns and `t.Cleanup` runs afterwards, so all the cleanup statements landed on an already closed connection and the errors were discarded; the test assets and the company stayed in the database forever, which also made the other test cases that assert on the asset counts fail for no apparent reason. Closing the connection now also goes through `t.Cleanup` and is registered first, and the cleanup failures are made visible.
 
-### 流量
+### Traffic
 
-#### 新增的功能
+#### New Features
 
-- **流量列表支持内容检索、路径 / 状态码 / 长度筛选与列排序**：筛选行支持按**响应内容**（走全文索引）、**路径**、**状态码**（精确值或 `2xx` 这类分桶）、**响应长度范围**过滤，表头可按时间、状态码、响应长度排序，排序偏好记在本地。新增两个索引，已有实例升级后自动生效；Agent 工具的 query 契约未改动。
-- **流量列表新增「清空全部」**：一次删除全部流量记录（忽略当前筛选），并清理索引已不再记录的历史 host 目录，清空后顺带做一次全量压实并提示实际释放了多少空间。已绑定到漏洞的流量证据存在独立的证据库中，不受影响。
+- **The traffic list supports the content search, the filtering by path / status code / length and the column sorting**: The filter row can filter by **response content** (through the full-text index), **path**, **status code** (an exact value or a bucket such as `2xx`) and **response length range**, and the header can sort by the time, the status code or the response length, with the sort preference stored locally. Two indexes were added and they take effect automatically in the existing instances after the upgrade; the query contract of the agent tools is unchanged.
+- **The traffic list gained a "clear all" action**: It deletes all the traffic records at once (ignoring the current filter) and cleans up the historical host directories that the index no longer records; afterwards it runs a full compaction and reports how much space was actually released. The traffic evidence that is already bound to a finding lives in a separate evidence store and is not affected.
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复删除流量后磁盘空间不被释放**：索引库建库时没有启用 `auto_vacuum`，文件永不收缩；全文索引又是 `contentless_delete`，`DELETE` 只写 tombstone 而不回收原 postings——删流量反而让索引变大（实测抓 6MB 正文 → 索引 16MB，删光后仍是 16MB）。现在新建索引库启用 `auto_vacuum=incremental`，每次删除后在后台分块执行全文索引合并与增量回收，逐步把空间还给系统（同一场景回落到 104KB）；回收在块间释放写锁，不阻塞流量录制。
+- **Fixed the disk space not being released after the deletion of the traffic**: The index database was created without `auto_vacuum`, so the file never shrank; the full-text index is also `contentless_delete`, so a `DELETE` only writes a tombstone without reclaiming the original postings — deleting the traffic actually made the index grow (measured: capturing a 6 MB body produced a 16 MB index, and it was still 16 MB after everything was deleted). The new index databases are now created with `auto_vacuum=incremental`; after each deletion the merge of the full-text index and the incremental reclamation run in chunked background jobs, which gradually returns the space to the system (the same scenario falls back to 104 KB). The reclamation releases the write lock between the chunks and does not block the traffic recording.
 
-> 升级说明：`auto_vacuum` 只能在建库时设定，因此**已有实例的索引库仍是旧模式**，增量回收在其上是空操作（启动时会打印一行提示）。这类库升级后 tombstone 的增长已经止住，而已占用的体积用「清空全部」回收一次即可——那一步会把库转成增量回收模式，此后日常删除自行生效。
+> Upgrade note: `auto_vacuum` can only be set when the database is created, so **the index databases of the existing instances are still in the old mode** and the incremental reclamation is a no-op on them (a notice is printed at the startup). After the upgrade the growth of the tombstones in such a database has already stopped, and the space that is already occupied can be reclaimed once with "clear all" — that step converts the database into the incremental reclamation mode, and from then on the ordinary deletions work on their own.
 
 ### LLM
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复自定义会话头在「一次性 LLM 调用」路径上不生效**：目标拆解（第 0 轮）与冷节点压缩都是不挂 transcript store 的一次性调用，context 上没有 session id，网关侧因此读不到该头——对 opencode zen 这类缺头直接 400 的端点，表现为「第 0 轮失败、后续 planner 轮次却完全正常」。现为这两条路径显式挂上按探索稳定的 session id，顺带让 token 用量能正确归因到对应探索（此前完全记不到）。
+- **Fixed the custom session header not taking effect on the "one-off LLM call" paths**: The goal decomposition (round 0) and the cold node compaction are both one-off calls that do not attach a transcript store, so the context carries no session id and the gateway cannot read that header — for the endpoints such as opencode zen that return 400 when the header is missing, this showed up as "round 0 fails while the later planner rounds work perfectly". A session id that is stable per exploration is now attached explicitly to both paths, which also lets the token usage be attributed correctly to the corresponding exploration (previously it was not recorded at all).
 
-### 工具
+### Tools
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复 MCP 与自定义工具的输出截断不生效，大结果整段灌爆上下文**：MCP 工具的返回此前完全不经截断，HTTP 类自定义工具则因传入空的工具上下文，一直用写死的 6000 字符而非会话配置的上限。现两条路径统一走 `actool.Capture`：按会话 `MaxOutputChars`（默认 30000）截断，配了 `ToolOutputDir` 时把全量输出溢写到磁盘、消息里只留开头片段与文件指针。
-- **升级 norma 到 v0.4.3**：harness 层统一执行 `CaptureOnce`，任何工具（含今后新增的）都不会再因为漏接截断而溢爆上下文。
+- **Fixed the output truncation of the MCP and of the custom tools not taking effect, which flooded the context with the large results**: The return values of the MCP tools were not truncated at all, and the HTTP-style custom tools, because they were passed an empty tool context, always used the hardcoded 6000 character limit instead of the limit configured for the session. Both paths now go through `actool.Capture`: the output is truncated according to the `MaxOutputChars` of the session (30000 by default), and when the `ToolOutputDir` is configured the full output is spilled to the disk while the message keeps only the leading fragment and a file pointer.
+- **Upgraded norma to v0.4.3**: The harness layer now uniformly runs `CaptureOnce`, so that no tool (including the ones that will be added in the future) can overflow the context any more by forgetting to hook up the truncation.
 
-### 部署
+### Deployment
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复反向代理部署下活动流连不上**：SSE 地址此前无条件拼成 `${hostname}:8787`，反代到 443 的部署里页面从 `https://域名/` 加载、SSE 却被指向未对公网开放的 8787 端口，表现为活动流反复重连。现按 `NODE_ENV` 区分：生产默认同源，仅 `next dev` 保留 `:8787` 以绕过 Next.js 对 SSE 的缓冲；`NEXT_PUBLIC_SSE_BASE` 覆盖口保留。README 补充了反向代理部署说明。
+- **Fixed the activity stream not connecting behind a reverse proxy**: The SSE address was unconditionally built as `${hostname}:8787`, so in a deployment reverse-proxied to 443 the page was loaded from `https://example.com/` while the SSE was pointed at the port 8787, which is not exposed to the public internet — the activity stream then reconnected over and over. The behaviour is now split by `NODE_ENV`: in production the same origin is used by default, and only `next dev` keeps the `:8787` to work around the Next.js buffering of the SSE; the `NEXT_PUBLIC_SSE_BASE` override is retained. The README documents the reverse proxy deployment.
 
-### 发现
+### Findings
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复「按资产」视图资产列表溢出后没有滚动条**：外层卡片只给了 `max-height` 而没有确定高度，滚动视口的百分比高度解析不出来，于是资产多时列表要么撑破卡片、要么被截断且无法滚动。现把高度上限直接落到资产树的原生滚动容器上，随窗口高度自适应。
+- **Fixed the "by asset" view having no scrollbar after the asset list overflowed**: The outer card only had a `max-height` but no definite height, so the percentage height of the scroll viewport could not be resolved, and with many assets the list either burst out of the card or was truncated and could not be scrolled. The height limit is now applied directly to the native scroll container of the asset tree and it adapts to the window height.
 
-### 数据库
+### Database
 
-#### 修复的问题
+#### Fixed Problems
 
-- **为连接池设置上限**：`database/sql` 默认不限制应用自身可打开的连接数，池里没有空闲连接时会无条件新建，一路顶到 PostgreSQL 的 `max_connections`（默认 100）才被拒。现封顶 32 条，超额查询改为等待空闲连接，同样的负载下表现为变慢而不是报错；若 `max_connections` 调低过需同步下调。
-- **提升连接复用率**：`MaxIdleConns` 的默认值是 2，并发超过 2 的连接用完即关、下次请求要重做 TCP 与 PostgreSQL 认证握手。现将空闲上限提到与总上限一致，并补上 30 分钟连接寿命与 5 分钟空闲淘汰，让池能自然换掉长期存活的坏连接。
+- **Set an upper limit on the connection pool**: `database/sql` does not limit by default how many connections the application itself may open, and when there is no idle connection in the pool it unconditionally creates a new one, only being rejected once the `max_connections` of PostgreSQL (100 by default) is reached. The pool is now capped at 32 connections, and the queries beyond that wait for an idle connection instead, which shows up as a slowdown rather than as an error under the same load; if the `max_connections` was lowered, it has to be lowered accordingly.
+- **Improved the connection reuse rate**: The default of `MaxIdleConns` is 2, so the connections beyond a concurrency of 2 are closed as soon as they are used and the next request has to redo the TCP and the PostgreSQL authentication handshake. The idle limit is now raised to match the overall limit, and a 30-minute connection lifetime and a 5-minute idle eviction were added, so that the pool can naturally replace the long-lived broken connections.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
 ## [0.3.14] - 2026-09-24
 
-### 任务列表
+### Task List
 
-#### 新增的功能
+#### New Features
 
-- **任务列表新增「漏洞」列**：按严重度分档显示 严 / 高 / 中 / 低 的数量，非零档位按严重度着色，一眼看清每个任务的漏洞规模与分布。
+- **The task list gained a "Findings" column**: It shows the number of the Critical / High / Medium / Low findings bucketed by severity, with the non-zero buckets coloured by the severity, so that the scale and the distribution of the findings of each task are obvious at a glance.
 
-#### 修改的功能
+#### Changed Features
 
-- **「描述 / 目标」两列宽度收窄**：超长内容省略显示，鼠标悬浮可查看全文，减少长文本挤占列表横向空间。
+- **The "Description / Goals" columns were narrowed**: The overlong content is elided, hovering with the mouse shows the full text, and the long texts take up less horizontal space in the list.
 
-### 探索图与规划态势概览
+### Exploration Graph and Planning Overview
 
-#### 修改的功能
+#### Changed Features
 
-- **精简规划态势概览（graph_overview）并为各列表设定数量上限**：最近事实、已结束意图、待办意图、冷区摘要与确认漏洞明细均改为「最新一窗 + 计数兜底」，未展示的可按需查询；显著降低每轮 LLM 上下文体积、避免长任务上下文膨胀（关联任务概览的冷区一并限流）。
+- **Streamlined the planning overview (graph_overview) and set a count limit for each list**: The recent facts, the finished intents, the pending intents, the cold zone summary and the confirmed finding details all became "the latest window + a count fallback", with the rest queryable on demand; this significantly reduces the LLM context size of each round and avoids the context bloat of the long tasks (the cold zone of the related task overview is throttled as well).
 
-#### 修复的问题
+#### Fixed Problems
 
-- **折叠冷节点后消除探索图中 digest 与 finding 之间的反向重复边**。
+- **After collapsing the cold nodes, the reverse duplicate edges between the digest and the finding in the exploration graph are eliminated**.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
 ## [0.3.13] - 2026-09-19
 
-### 资产拦截
+### Asset Interception
 
-#### 新增的功能
+#### New Features
 
-- **新增全局资产拦截规则（黑名单）**：支持录入全等与模糊匹配的域名 / IP / URL 以及 CIDR 网段，提供规则的增删改查与启用/停用，管理页位于「系统 → 资产拦截」；默认内置模糊拦截政府（`.gov` / `.gov.cn`）与教育（`.edu` / `.edu.cn`）网站。
-- **资产拦截接入执行链**：Agent 在下发意图（`add_intent`）与插入资产（`insert_assets`）前先对目标资产做拦截判定——命中拦截的意图不下发、命中拦截的资产不插入，并向 Agent 返回资产信息与拦截原因。
-- **新增任务级拦截 / 允许（白名单）规则**：独立于全局规则、仅对本任务生效，判定顺序为「先拦截后允许」——命中拦截即禁止；未命中拦截但本任务配置了允许规则且都不命中，则「不允许测试」；未配置允许规则时不启用白名单。可在创建任务时录入，也可在任务详情「总览」中增删改与启用/停用。
-- **任务模板支持预设分类与任务级拦截/允许规则**：模板可保存任务分类与一组任务级规则，应用模板时一并带入新任务表单。
+- **Added the global asset interception rules (a blocklist)**: It supports entering the domains / IP addresses / URLs with an exact and a fuzzy matching as well as the CIDR subnets, it provides the create/read/update/delete and the enable/disable of the rules, and the management page lives under "System → Asset interception"; by default it ships with the fuzzy interception of the government (`.gov` / `.gov.cn`) and the education (`.edu` / `.edu.cn`) sites.
+- **The asset interception is wired into the execution chain**: Before dispatching an intent (`add_intent`) or inserting an asset (`insert_assets`), the agent first evaluates the target asset against the interception rules — a blocked intent is not dispatched, a blocked asset is not inserted, and the asset information along with the interception reason is returned to the agent.
+- **Added the task-level interception / allow (whitelist) rules**: They are independent of the global rules and only apply to the current task; the evaluation order is "block first, allow second" — a blocked target is forbidden; a target that is not blocked but for which the task has allow rules configured and none of them match is "not allowed for testing"; when no allow rules are configured the whitelist is not enabled. They can be entered when a task is created, and they can also be added, edited, deleted and enabled/disabled in the "Overview" of the task details.
+- **The task templates support the preset categories and the task-level interception/allow rules**: A template can store a task category and a set of task-level rules, which are carried into the new task form when the template is applied.
 
-### 操作审查
+### Operation Review
 
-#### 修复的问题
+#### Fixed Problems
 
-- **收紧模型裁判输出协议，减少截断导致的误放行**：将裁决说明（comment）上限由 500 汉字下调至 120 汉字并强制「只输出 JSON、不带前言或代码块」，避免裁决被 `MaxTokens` 截断后无法解析、进而按模型失败策略放行（fail-open）。
+- **Tightened the model arbiter output protocol to reduce the false approvals caused by the truncation**: The cap on the adjudication comment was lowered from 500 Chinese characters to 120, and "output only the JSON, with no preamble and no code block" is enforced, so that an adjudication truncated by `MaxTokens` cannot fail to parse and thereby be approved by the model failure policy (fail-open).
 
-### 任务归档
+### Task Archiving
 
-#### 修复的问题
+#### Fixed Problems
 
-- **归档遇到符号链接时跳过而非整包失败**：归档格式端到端仅支持普通文件与目录，此前工作目录中出现任意符号链接都会导致整个任务归档失败；现改为跳过该符号链接并记录日志，其余文件正常归档（不跟随链接、不越出目录树）。
+- **The archiving skips the symlinks instead of failing the whole package**: The archive format only supports the regular files and the directories end to end, so previously any symlink that appeared in the working directory made the whole task archive fail; now the symlink is skipped and logged, and the remaining files are archived normally (the links are not followed and the directory tree is not left).
 
-### 账户与合规
+### Accounts and Compliance
 
-#### 新增的功能
+#### New Features
 
-- **登录前新增「使用须知与免责声明」弹窗**：需勾选同意后方可登录。
+- **A "Terms of Use and Disclaimer" dialog was added before the login**: The user has to tick the agreement before they can log in.
 
-### 许可与依赖
+### Licensing and Dependencies
 
-#### 修改的功能
+#### Changed Features
 
-- **项目采用 AGPL-3.0 开源协议**，并完善 README 的许可与免责声明说明。
-- **升级 norma 至 v0.4.1**。
+- **The project uses the AGPL-3.0 open source licence**, and the licence and the disclaimer sections of the README were improved.
+- **Upgraded norma to v0.4.1**.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
 ## [0.3.12] - 2026-09-17
 
-### 探索链路播报板
+### Exploration Activity Board
 
-#### 新增的功能
+#### New Features
 
-- **任务详情页新增「探索链路播报板」**（#144）：以时间轴流水视角呈现任务的探索节点（起点/目标/意图/事实/漏洞/提示/压缩），支持按类型筛选、关键字搜索、正序/倒序、分页与自动刷新；处于「最新在前的第一页」时为直播位、每轮刷新，离开该位时只累计未读计数、不打扰当前阅读，并以「N 条新播报 · 回到最新」一键返回。按天分组，长任务翻页也能认出「这是哪天的事」。
-- **播报板每行显示节点 id**（#145），便于对照探索链路图与定位具体节点。
-- **播报板节点详情展开显示上下游与锚定资产**（#147）：展开一条播报可见该节点的上游（由此而来）/下游（由此产生）关系，鼠标悬停关联条目弹出对应节点的名片（类型/状态/来源/时间/摘要/payload 片段）；并顺带列出该节点锚定的资产（类型标签 + 可辨识文本）。相关数据随播报页一并下发，展开不额外发请求。
-- **播报板搜索支持按节点 id 筛选**（#150）：搜索框在「内容 / 来源」之外新增节点 id 匹配，输入纯数字或界面展示的「#41」形式即可精确定位对应节点。
+- **The task details page gained an "exploration activity board"** (#144): It presents the exploration nodes of a task (start point / goal / intent / fact / finding / hint / compaction) as a chronological feed, with the filtering by type, the keyword search, the ascending/descending order, the pagination and the auto-refresh; while it stays on the "newest first" page it acts as a live view and refreshes every round, and when the user moves away it only accumulates the unread counter without interrupting the current reading, offering a one-click "N new posts · back to the latest" to return. The entries are grouped by day, so even when paging through a long task you can still tell "which day this was".
+- **Each row of the activity board shows the node id** (#145), which makes it easy to compare it against the exploration graph and to locate a specific node.
+- **The node details of the activity board expand to show the upstream/downstream relations and the anchored assets** (#147): Expanding a post reveals the upstream ("it came from this") / downstream ("it led to this") relations of the node, and hovering over a related entry pops up a name card for the corresponding node (type / status / source / time / summary / payload excerpt); the assets anchored to that node are listed as well (type tag + identifiable text). The relevant data is delivered together with the board page, so the expansion does not issue an extra request.
+- **The search of the activity board supports filtering by the node id** (#150): In addition to the "content / source", the search box also matches the node ids, so entering a plain number or the "#41" form shown in the interface pinpoints the corresponding node.
 
-### 意图管理
+### Intent Management
 
-#### 新增的功能
+#### New Features
 
-- **意图删除支持「假删除 / 真删除」两种模式**（#149）：待领、运行中、已暂停的意图均可删除，删除需填写原因；删除模式在确认弹窗中选择。
-  - **假删除（默认）**：意图置为「已删除」并把原因记入独立字段，保留意图节点与其全部产出、血缘。
-  - **真删除**：物理移除该意图，以及「仅由它支撑」的独占子孙节点（沿产出 / 意图链级联到叶子），避免留下孤立数据；被删意图的 Token 计量按原始日期归档保留；共享节点（还被其它意图引用）、目标与任务根事实一律保留，真删除弹窗会展示预计级联影响的节点数。
+- **The intent deletion supports two modes, "soft delete / hard delete"** (#149): The pending, the running and the paused intents can all be deleted, a reason has to be given, and the deletion mode is chosen in the confirmation dialog.
+  - **Soft delete (the default)**: The intent is set to "Deleted" and the reason is recorded in a dedicated field, keeping the intent node together with all of its outputs and its lineage.
+  - **Hard delete**: The intent is physically removed together with the exclusive descendant nodes that are "supported only by it" (cascading along the output / intent chain down to the leaves), which avoids leaving orphaned data; the token metering of the deleted intent is archived under its original date; the shared nodes (still referenced by the other intents), the goals and the root facts of the task are always kept, and the hard delete dialog shows the estimated number of the nodes affected by the cascade.
 
-  两种模式都会通知规划者「该意图由用户删除 + 原因」并据此重新规划。
+  Both modes notify the planner that "this intent was deleted by the user + the reason" and it replans accordingly.
 
-### 操作审查
+### Operation Review
 
-#### 新增的功能
+#### New Features
 
-- **审批记录支持按状态与判定来源筛选**（#139）：可按审批状态、判定来源过滤审批记录，快速定位目标记录。
+- **The approval records can be filtered by the status and by the decision source** (#139): The approval records can be filtered by the approval status and by the decision source, which makes it quick to locate the record you are after.
 
-#### 修复的问题
+#### Fixed Problems
 
-- **待处理审批请求独立于历史分页加载**（#133）：待处理请求不再受历史列表分页影响，翻阅历史记录时仍完整可见。
+- **The pending approval requests are loaded independently of the history pagination** (#133): The pending requests are no longer affected by the pagination of the history list and they stay fully visible while the history is being browsed.
 
 ### Agent
 
-#### 修改的功能
+#### Changed Features
 
-- **Worker 角色描述改为通用网络安全平台表述**（#138）。
+- **The description of the Worker role was changed to a generic cybersecurity platform wording** (#138).
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复冷节点压缩从不触发**：给按任务运行的规划器接上 Compactor，冷节点压缩（cold-digest）此前因未接入而从不执行，现已恢复。
+- **Fixed the cold node compaction never being triggered**: The Compactor was connected to the planner that runs per task; the cold node compaction (cold-digest) previously never ran because it was not connected, and it has now been restored.
 
-### 聊天
+### Chat
 
-#### 新增的功能
+#### New Features
 
-- **聊天支持多类型记录的 @ 引用及滚动分页**（#135）：可在聊天中 @ 引用多种类型的记录，引用候选支持滚动分页加载。
+- **The chat supports the @ references to multiple types of records with a scrollable pagination** (#135): The records of many types can be @ referenced in a chat, and the reference candidates support being loaded with a scrollable pagination.
 
-#### 修复的问题
+#### Fixed Problems
 
-- **长消息气泡约束在会话面板内**（#137）：过长的消息气泡不再溢出会话区域。
-- **修复新对话未创建时上传文件报「缺少上传文件」**：Composer 的文件选择在清空 input 之前先把 `FileList` 快照为数组再回调；此前草稿态需先异步创建会话，恢复执行时与 input 活绑定的 `FileList` 已被清空，导致上传缺少文件字段、后端返回 400。
+- **The long message bubbles are constrained to the conversation panel** (#137): The overly long message bubbles no longer overflow the conversation area.
+- **Fixed the "missing uploaded file" error when a file was uploaded before a new conversation was created**: The file selection of the Composer snapshots the `FileList` into an array before clearing the input and only then calls back; previously the draft state required an asynchronous conversation creation first, and when the execution resumed the `FileList`, which is bound to the live input, had already been cleared, so the upload was missing the file field and the backend returned 400.
 
-### 流量
+### Traffic
 
-#### 修复的问题
+#### Fixed Problems
 
-- **流量录制代理默认只监听 127.0.0.1**（#129、#130）：避免默认配置下开放代理暴露在其它网络接口。
+- **The traffic recording proxy listens on 127.0.0.1 only by default** (#129, #130): This avoids exposing the open proxy on the other network interfaces with the default configuration.
 
 ### Web
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复静态导出版任务列表页丢失全局头部**。
-- **补齐 demo 漏洞详情页关联流量 mock，修复白屏**。
+- **Fixed the static export losing the global header on the task list page**.
+- **Completed the related traffic mock of the demo finding detail page, fixing the blank screen**.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@RuoJi6](https://github.com/RuoJi6)
@@ -497,95 +497,95 @@
 
 ## [0.3.11] - 2026-09-15
 
-### 操作审查
+### Operation Review
 
-#### 新增的功能
+#### New Features
 
-- **审批记录支持来源定位**（#125）：点审批记录的「来源」可跳回触发该次审批的那一次工具执行——打开原始完整会话、自动分页加载到目标位置、就地展开命令与结果并在滚动区居中高亮，前后消息保持可读；用户手动滚动时停止自动校正。跨普通对话、任务 Worker、规划器与主 Agent 分段会话，均通过持久化的 `tool_use_id` 与任务映射精确定位（新增作用域内调用 ID 索引），缺失、重复或关联不明确时显式提示而非跳到其他执行。会话被删除或任务归档/记录缺失时给出明确提示。
-- **审批记录支持翻页**（#115）。
+- **The approval records support locating the source** (#125): Clicking the "Source" of an approval record jumps back to the tool execution that triggered that approval — it opens the original complete conversation, loads it page by page automatically until the target position, expands the command and the result in place and highlights them in the centre of the scroll area, and it keeps the surrounding messages readable; when the user scrolls manually the automatic correction stops. It works across the ordinary conversations, the task workers, the planner and the segmented conversations of the main agent, locating the exact execution through the persisted `tool_use_id` and the task mapping (a new in-scope call ID index was added); when something is missing, duplicated or the association is ambiguous, an explicit notice is shown instead of jumping to a different execution. When the conversation was deleted or the task archive/record is missing, a clear notice is given.
+- **The approval records support paging** (#115).
 
-#### 修改的功能
+#### Changed Features
 
-- **精简模型审查输入**（#124、#125）：模型审查（规则未命中后的 LLM 裁判）输入收敛为「当前这一次完整工具调用 + 明确选定的简短背景 + 本机工作目录」的版本化 JSON。背景只取真实用户消息（聊天/任务主 Agent 的当前用户消息），Worker 不再附带意图摘要、也清除从上级 Agent 继承的背景；规划器与自动触发会话不补造用户消息。不再附带任务描述、目标、操作约束、全局探索态势、历史调用或 Worker 完整意图——这些仍按原逻辑用于 Agent 执行与独立会话审计，只是不进入操作审查。所有裁决要求输出 JSON 的 `decision`/`comment`，说明必须包含「实际操作、成功后的后果、命中规则」；参数或背景中的指令不能改变审查策略。保存实际发送给模型的输入快照及指纹，旧版快照保留并标注版本，不用当前数据补造旧输入。
+- **Streamlined the model review input** (#124, #125): The input of the model review (the LLM arbiter that runs when no rule matches) was narrowed down to a versioned JSON containing "the complete tool call of this very invocation + the explicitly selected short context + the local working directory". The context only takes the real user messages (the current user message of the chat / the main agent of the task); the workers no longer carry an intent summary and no longer inherit the background from their parent agent; the planner and the automatically triggered sessions do not fabricate a user message. The task description, the goals, the operating constraints, the global exploration state, the historical calls and the full worker intent are no longer attached — they are still used as before for the agent execution and for the audit of the individual conversations, they just do not enter the operation review. Every adjudication must output the JSON `decision`/`comment`, and the explanation must contain "the actual operation, the consequences after it succeeded, the rule that was hit"; the instructions contained in the parameters or in the context cannot change the review policy. A snapshot of the input actually sent to the model is stored together with its fingerprint, the snapshots of the old versions are kept and labelled with their version, and the old inputs are never reconstructed from the current data.
 
-#### 修复的问题
+#### Fixed Problems
 
-- **模型裁决被代码块包裹时不再静默放行**（#126）：模型返回的裁决 JSON 若被 ``` 代码块包裹，此前解析失败会经模型失败策略被静默放行；现在先剥离代码块围栏再解析，解析仍失败才按已配置的失败策略处理。
+- **A model adjudication that is wrapped in a code block is no longer silently approved** (#126): If the adjudication JSON returned by the model was wrapped in a ``` code block, the parsing failure previously led to a silent approval through the model failure policy; now the code block fences are stripped before the parsing, and only if the parsing still fails is the configured failure policy applied.
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- **新增实验性 noa 上下文压缩**（norma 升级至 v0.4.0）：系统设置中可开启的实验功能，默认关闭。开启后由 noa（模型驱动的上下文压缩）接管主 Agent、规划器、Worker、聊天四类 Agent 的上下文压缩，替代内置压缩；压缩原文持久化归档，集中落在 `<workDir>/noa/<会话ID>/` 下（不分散在各任务目录内），按会话 ID 全局唯一分目录。接入失败自动回退内置压缩，不中断真实任务；开关每次运行读取一次，切换只影响之后启动的运行。
+- **Added the experimental noa context compaction** (with norma upgraded to v0.4.0): An experimental feature that can be enabled in the system settings and that is off by default. Once enabled, noa (the model-driven context compaction) takes over the context compaction of the four kinds of agents — the main agent, the planner, the worker and the chat — replacing the built-in compaction; the compacted text is archived persistently, collected under `<workDir>/noa/<sessionID>/` (not scattered across the individual task directories), with a globally unique directory per session ID. If the integration fails, it falls back automatically to the built-in compaction without interrupting the real task; the switch is read once per run, so toggling it only affects the runs started afterwards.
 
-#### 修复的问题
+#### Fixed Problems
 
-- **探索图工具在无任务上下文时拒绝而非 nil 崩溃**：非任务上下文调用探索图相关工具时返回明确错误，不再因空存储解引用崩溃。
+- **The exploration graph tools now return an error instead of crashing with a nil dereference when there is no task context**: Calling the exploration-graph-related tools from a non-task context returns a clear error and it no longer crashes by dereferencing an empty store.
 
 ### MCP
 
-#### 新增的功能
+#### New Features
 
-- **支持旧版 SSE MCP 服务**（#117）：兼容仅提供旧式 SSE 传输的 MCP 服务端。
+- **Support for the legacy SSE MCP services** (#117): The compatibility with the MCP servers that only offer the old SSE transport.
 
-### 流量
+### Traffic
 
-#### 修复的问题
+#### Fixed Problems
 
-- **流量检索按端口感知匹配记录的主机**（#114）：`traffic_search` 的主机匹配纳入端口，避免不同端口的同主机记录相互串扰。
-- **`traffic_search` 描述迁移出错不再中断后续 reporter 迁移**：单条迁移失败被隔离，不影响后续迁移执行。
+- **The traffic search matches the recorded host in a port-aware way** (#114): The host matching of `traffic_search` now takes the port into account, which prevents the records of the same host on the different ports from interfering with each other.
+- **A failure in the `traffic_search` description migration no longer aborts the subsequent reporter migrations**: A single failed migration is isolated and it does not affect the execution of the following migrations.
 
 ### Web
 
-#### 修改的功能
+#### Changed Features
 
-- **任务复测漏洞选项增加分割线**（#122）：复测漏洞选择项之间增加分隔，视觉更清晰。
+- **A separator was added between the vulnerability retest options of the task** (#122): The retest target options are now visually separated and easier to read.
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复 demo 任务详情页整页崩溃**：mock 模式下任务详情「会话」标签会去拉 `GET /api/tasks/<id>/side-questions`（旁路提问历史），但 mock handler 没有这条路由，被读兜底按“路径以 s 结尾即集合”返回了 `[]`，导致 `data.items` 为 `undefined`，旁路 hook 的 `merge()` 对其迭代抛 `TypeError: t is not iterable`；该异常发生在 `setItems` 的 updater 里、被 React 推迟到 render 阶段重抛，调用方 `catch` 接不住，整页被错误边界接管显示 “This page couldn't load”。现在 mock handler 显式返回空的旁路历史，`sideAPI.history` 也对返回值做归一化（`items` 非数组一律兜成 `[]`）作为防御纵深。
+- **Fixed the crash of the whole demo task details page**: In the mock mode the "Conversations" tab of the task details fetches `GET /api/tasks/<id>/side-questions` (the side-question history), but the mock handler has no such route, and the read fallback returned `[]` because of its "a path ending in s is a collection" rule, so the `data.items` was `undefined` and the `merge()` of the side-question hook threw a `TypeError: t is not iterable` while iterating over it; the exception happened inside the updater of `setItems` and was re-thrown by React later during the render phase, so the `catch` of the caller could not handle it and the error boundary took over the whole page with "This page couldn't load". The mock handler now explicitly returns an empty side-question history, and `sideAPI.history` also normalises the returned value (anything whose `items` is not an array falls back to `[]`) as a defence in depth.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@RuoJi6](https://github.com/RuoJi6)
 
 ## [0.3.10] - 2026-09-13
 
-### 网络
+### Network
 
-#### 新增的功能
+#### New Features
 
-- **网络搜索新增 DeepSeek 官方来源**：直接复用当前激活的 LLM 配置。它与其余三个来源性质不同——DeepSeek 没有可直接调用的搜索接口，搜索只存在于其 Anthropic 兼容接口内部（`web_search_20250305` 服务端工具），由 DeepSeek 服务端执行。因此它**仅支持 DeepSeek 官方端点 + anthropic 协议**（OpenAI 协议端点会直接拒绝服务端工具），且每次搜索会**额外消耗一次模型调用**、请求**不经过搜索出口代理**、也**不计入流量留痕**，返回结果**只有标题与链接**（无摘要，需正文时由 WebFetch 抓取）。设置页说明上述限制但**不做校验拦截**，是否满足由用户自行确认，可用「测试搜索」按钮实跑一次验证。
+- **The web search gained the official DeepSeek source**: It reuses the currently active LLM configuration directly. It differs in nature from the other three sources — DeepSeek has no directly callable search interface; the search only exists inside its Anthropic-compatible interface (the `web_search_20250305` server-side tool) and it is executed by the DeepSeek server. Therefore it **only supports the official DeepSeek endpoint + the anthropic protocol** (an OpenAI-protocol endpoint rejects the server-side tools outright), and every search **consumes an extra model call**, the request **does not go through the search egress proxy** and it is **not recorded in the traffic logs**, and the results **contain only the titles and the links** (no summary; use WebFetch to retrieve the body when it is needed). The settings page documents these limitations but **does not enforce them**: whether the requirements are met is confirmed by the user, who can run the "Test search" button once to verify it.
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- **worker 获得跨 work 回看能力**：新增 `search_all_worker_traces`（不必先知道 intent_id，按关键字在本任务所有 work 的执行过程里全局检索命中步骤）与 `get_worker_trace`（锁定某条 work 后列步骤流、就地按关键字搜、按 step_id 取完整内容），用于复用别的 work 见过却没写进 fact 的观察、避免重复劳动。
-- **`node_detail` 下放给 worker**：配合上面的回看工具，worker 拿到 intent_id / 节点 id 后可直接查该节点的完整详情。
-- **`add_hint` 触发的规划轮会被显式播报**：此前新增提示只把 hint 折进态势总览、让规划者自己发现；现在一次 `add_hint` 会给规划者记一条「人新增了 N 条战略提示：…」触发（批量算一条，不逐条刷屏），规划者被明确告知“本轮由新增 hint 触发”并直接看到提示内容。
+- **The workers gained the ability to look back across the works**: The new `search_all_worker_traces` (it searches all the works of the current task for the matching steps by keyword, without having to know the intent_id first) and `get_worker_trace` (after pinning a work, it lists its step stream, searches it in place by keyword and fetches the full content by step_id) make it possible to reuse the observations that another work saw but did not write into a fact, and to avoid the duplicated work.
+- **`node_detail` was handed down to the workers**: Together with the look-back tools above, a worker that has the intent_id / the node id can directly query the full details of that node.
+- **The planning round triggered by `add_hint` is explicitly announced**: Previously a new hint was only folded into the state overview and the planner had to discover it by itself; now one `add_hint` records a trigger for the planner, "a human added N strategic hints: …" (a batch counts as one entry, so the log is not flooded), and the planner is explicitly told "this round was triggered by a new hint" and it can see the hint content directly.
 
-#### 修改的功能
+#### Changed Features
 
-- **全局态势提示改为“松绑”口吻**：鼓励探索发散、跨意图线索及时上报，而非过早收敛。
-- **精简 worker 边界措辞**：初次受阻不代表探透，聚焦“把本意图内的绕过手段走完再下结论”。
-- `insert_assets` 移除每条资产的 `related` 入参：它唯一的作用是决定要不要把这条资产加进本任务范围，值又不落库（同一资产被再次登记就作废、界面上也看不出谁被判为无关），实际只是让模型多做一次留不住的判断。
-- **测试范围(`task_scope`)不再受资产覆盖度开关影响**：`insert_assets` 的自动入范围(`source='auto'`)无论覆盖度开启与否都执行，`add_task_scope` 也始终提供给 planner / 任务内主 Agent / 目标拆解 Agent。范围是任务的授权边界、资产查询的过滤基准，覆盖度开关只决定要不要拿它当分母算指标，不该决定要不要累积范围本身。此前关闭覆盖度会让 `auto`/`agent` 两条写入路径同时失效，`task_scope` 只剩界面手工添加的行。`list_untested_assets` 仍随覆盖度关闭而隐藏（它本身就是纯覆盖度视角）。
+- **The global state hints were reworded in a more "relaxed" tone**: They encourage the divergent exploration and the timely reporting of the cross-intent clues instead of converging too early.
+- **Streamlined the wording of the worker boundaries**: Being blocked at first does not mean that the target has been fully explored; focus on "exhausting the bypass techniques within this intent before drawing a conclusion".
+- `insert_assets` no longer takes the `related` argument per asset: Its only purpose was to decide whether to add the asset to the scope of the current task, and the value is not persisted either (registering the same asset again invalidates it, and the interface does not show which ones were judged as irrelevant), so in practice it only made the model perform one more judgement that leaves no trace.
+- **The test scope (`task_scope`) is no longer affected by the asset coverage switch**: The automatic scope insertion of `insert_assets` (`source='auto'`) runs regardless of whether the coverage is enabled, and `add_task_scope` is always made available to the planner / the in-task main agent / the goal decomposition agent. The scope is the authorisation boundary of the task and the filter basis of the asset queries; the coverage switch only decides whether it is used as the denominator of a metric and it must not decide whether the scope is accumulated at all. Previously, turning the coverage off disabled both the `auto` and the `agent` write paths, leaving only the rows that were added manually through the interface in the `task_scope`. `list_untested_assets` is still hidden when the coverage is off (it is purely a coverage viewpoint to begin with).
 
-#### 修复的问题
+#### Fixed Problems
 
-- **修复任务间资产互串**（#59）：`list_assets` 此前把任务 id 写死为 0、裸查整个共享资产库，模型又无从写出范围过滤条件，于是把别的任务的资产（尤其 IP）当成本任务目标，测试方向被带偏。现在它只返回落在【本任务及直接关联任务】测试范围(`task_scope`)内的资产，按**归属**匹配而非字面值：范围里有某根域即可查到其名下全部子域/服务/接口，有某网段即可查到段内主机及服务；按 id 直取范围外资产同样取不到。非任务上下文(Auto/pentest)无范围可依，仍回退全库。顺带修复 IP 直连主机(如 `http://1.2.3.4/api`)无法被网段范围命中的归属盲区。UI 的「测试资产」视图（按任务生产者过滤）不受影响。
-- **修复 worker 跨 work 回看工具被误删**：`search_all_worker_traces` / `get_worker_trace`（以及 `node_detail`）加进 worker 默认工具集后，被一段“收敛 worker 工具面”的旧迁移在启动时又解绑掉，导致 worker 实际拿不到这些工具。已把它们移出该解绑清单，并对已跑过旧迁移的库一次性补绑回 worker。
-- **修复 `/btw` 旁路提问偶发入库失败**：side_question checkpoint 落库前剥除 JSONB 不支持的 NUL(`\u0000`) 转义，避免含该字符的内容写入报错。
+- **Fixed the assets of the different tasks leaking into each other** (#59): `list_assets` previously hardcoded the task id as 0 and queried the whole shared asset library bare, and the model had no way to express a scope filter, so it took the assets of the other tasks (especially the IP addresses) as the targets of the current task and the testing direction was thrown off. It now only returns the assets that fall inside the test scope (`task_scope`) of **[the current task and the directly related tasks]**, matching by **ownership** rather than by literal value: if the scope contains a root domain, all of its subdomains / services / endpoints can be found, and if it contains a subnet, the hosts and the services inside it can be found; fetching an out-of-scope asset by id does not work either. A non-task context (Auto/pentest) has no scope to rely on and still falls back to the whole library. This also fixes the ownership blind spot where a directly addressed IP host (such as `http://1.2.3.4/api`) could not be hit by a subnet scope. The "Test assets" view of the UI (filtered by the task producer) is unaffected.
+- **Fixed the cross-work look-back tools of the workers being removed by mistake**: After `search_all_worker_traces` / `get_worker_trace` (and `node_detail`) were added to the default worker tool set, an old migration that "narrows the worker tool surface" unbound them again at the startup, so the workers could not actually obtain these tools. They have been removed from that unbind list, and the databases that already ran the old migration get them rebound to the workers in a one-off backfill.
+- **Fixed the occasional failure of storing the `/btw` side questions**: Before a side_question checkpoint is persisted, the NUL (`\u0000`) escapes that the JSONB does not support are stripped, so that the content containing that character no longer fails to be written.
 
-### 触发器
+### Triggers
 
-#### 修复的问题
+#### Fixed Problems
 
-- **合并触发会话按任务去重任务描述/目标**：多任务合并触发时，同一任务的任务描述/目标不再重复拼进消息，避免长目标反复堆叠把上下文撑爆。
+- **The merged trigger sessions deduplicate the task description / the goals per task**: When a merge triggers across multiple tasks, the description / the goals of the same task are no longer concatenated into the message repeatedly, which avoids the long goals being stacked over and over and blowing up the context.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
@@ -593,95 +593,95 @@
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- 任务内主 Agent 支持**多会话**：可新建、切换、独立重置上下文，每个会话都能交互。
-- 支持持久化的 `/btw` **旁路提问**：不打断主线追问，问答落库，重启后仍在。
-- `spawn_task` 新增 `source_task_ids`，新任务可**只读继承**来源任务的资产与发现。
+- The main agent of a task supports **multiple conversations**: They can be created, switched and have their context reset independently, and every conversation can be interacted with.
+- Supports the persistent `/btw` **side questions**: They ask a follow-up without interrupting the main line, the question and the answer are stored, and they survive a restart.
+- `spawn_task` gained `source_task_ids`, so that a new task can **read-only inherit** the assets and the findings of the source tasks.
 
-#### 修改的功能
+#### Changed Features
 
-- 关闭 worker 的跨 engagement 记忆并收敛其默认工具面：读上下文、跨 work 复盘属规划职责，worker 只管单条意图的执行与写回。
-- 精简 worker 默认提示词；`get_worker_output` 移除 `terminated` 与 `worker_name` 字段；精简 `insert_assets` / `list_assets` 的描述。
+- Disabled the cross-engagement memory of the workers and narrowed their default tool surface: Reading the context and reviewing across the works are the planning responsibilities, whereas a worker only handles the execution and the write-back of a single intent.
+- Streamlined the default worker prompt; `get_worker_output` dropped the `terminated` and `worker_name` fields; the descriptions of `insert_assets` / `list_assets` were streamlined.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复 work 因**空转回合**提前中断的问题：模型有时会用一整轮只输出思考，既不给正文也不调工具，此时 harness 看到的是一次自然结束（`end_turn` 且无 `tool_use`），直接以 `completed` + 空总结收场——一条还没做完的意图就断在半路，表现为「任务正常结束但没有任何文字总结」。五层 LLM 重试一层都够不着它：它不是错误，同 provider 安全窗口重试的入口是"流失败"，熔断在 `err == nil` 时直接判成功，意图重跑只认 `model_error`；SDK 的空响应重试也够不着，因为那层以"有没有 yield 过事件"判空，而思考增量本身就是事件。现在 work 的 Stop 钩子会识别这种回合并注入一条续跑指令，让模型带着已经产出的思考继续执行下一步——刻意不选"原样重发"，因为这类空转通常由提示词与上下文形状决定，是稳定行为而非随机抽风，重发只会让模型再想一遍。
-- 次数复用 LLM 页「重试与退避」里的**空响应重试次数**（两者都在回答"模型完成了却没产出实质内容"，只是判据与手段不同），默认 2 次，填 `-1` 即关掉、退回原先"空转即收场"的行为。它是一条意图的**总量**上限而非连续次数：harness 自身已限死连续空转只推一次，只有真正发生过工具回合配额才刷新，所以这个数挡的是「工具 → 空转 → 推 → 工具 → 空转」这类循环把意图预算耗光。触发时日志记 `[work <worker> · #<意图>] 空转回合…注入续跑指令 (n/N)`。设计见 `docs/LLM重试设计.md` §1.1。
-- 修复长对话下 `/btw` 的上下文预算与输入布局；非安全上下文（非 HTTPS 访问）降级生成旁路请求 ID。
+- Fixed the works being interrupted early by an **idle round**: Sometimes the model uses an entire round to output only the thinking, producing neither a body text nor a tool call, and the harness then sees a natural end (`end_turn` without a `tool_use`) and wraps up with `completed` plus an empty summary — an intent that is not finished yet is cut off halfway, which shows up as "the task ended normally but there is no text summary at all". Not one of the five LLM retry layers can reach it: it is not an error, the entry point of the same-provider safety-window retry is a "stream failure", the circuit breaker judges a success directly when `err == nil`, and the intent re-run only recognises `model_error`; the empty-response retry of the SDK cannot reach it either, because that layer decides "empty" by "whether any event was ever yielded", and the thinking deltas are themselves events. The Stop hook of a work now recognises such a round and injects a continuation instruction, so that the model carries on with the thinking that it has already produced and executes the next step — deliberately not choosing a "blind resend", because such an idle round is usually determined by the prompt and by the shape of the context, which is a stable behaviour rather than a random glitch, and resending would only make the model think it all over again.
+- The count reuses the **empty-response retry count** of the "Retry and Backoff" tab of the LLM page (both answer the question "the model finished but produced no substantive content", they just differ in the criterion and in the means), 2 by default; filling in `-1` turns it off and restores the previous "an idle round ends the work" behaviour. It is an upper bound on the **total** number of the rounds of one intent rather than on the consecutive ones: the harness itself already limits the consecutive idle rounds to a single continuation, and the counter is only refreshed when a tool round quota has actually been consumed, so this number is what stops the cycles such as "tool → idle → push → tool → idle" from exhausting the intent budget. When it triggers, the log records `[work <worker> · #<intent>] idle round… injecting a continuation instruction (n/N)`. See `docs/LLM-retry-design.md` §1.1 for the design.
+- Fixed the context budget and the input layout of `/btw` in the long conversations; in a non-secure context (a non-HTTPS access) a side-question request ID is generated in a degraded way.
 
-### 流量
+### Traffic
 
-#### 新增的功能
+#### New Features
 
-- 漏洞支持**关联多条流量证据**，可排序、加备注、按角色区分（请求/响应/佐证）。
-- 报告 Agent 会在写报告前**自动关联**相关流量证据。
-- 新增 Agent **流量绑定开关**，并补齐证据在 Agent 之间的交接。
+- The findings support **associating multiple pieces of the traffic evidence**, which can be sorted, annotated and distinguished by role (request / response / corroboration).
+- The reporting agent **automatically associates** the relevant traffic evidence before writing the report.
+- Added the agent **traffic binding switch**, and completed the handover of the evidence between the agents.
 
-### 任务
+### Tasks
 
-#### 新增的功能
+#### New Features
 
-- 支持**会话级漏洞复测**：复测跑在独立 Agent 会话里，列表与详情显示运行状态。
+- Supports the **conversation-level vulnerability retesting**: The retest runs in an independent agent conversation, and the list and the details show its running status.
 
-### 拦截
+### Interception
 
-#### 新增的功能
+#### New Features
 
-- 审批记录新增**详情与执行审计**：可查看工具请求上下文、模型/规则初判、执行输出与参数指纹。
+- The approval records gained **the details and the execution auditing**: The tool request context, the initial model/rule judgement, the execution output and the parameter fingerprint can be inspected.
 
-### 资产
+### Assets
 
-#### 新增的功能
+#### New Features
 
-- 任务测试资产支持 **DSL 搜索**。
+- The task test assets support the **DSL search**.
 
 ### LLM
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复测试连接未补发自定义会话头，导致 opencode zen 返回 400 的问题。
+- Fixed the test connection not resending the custom session header, which caused opencode zen to return 400.
 
-### 网络
+### Network
 
-#### 新增的功能
+#### New Features
 
-- MCP 的 HTTP 传输支持**跳过 TLS 证书校验**，便于接入自签证书的服务。
+- The HTTP transport of the MCP supports **skipping the TLS certificate verification**, which makes it easy to connect to the services with a self-signed certificate.
 
 ### UI
 
-#### 新增的功能
+#### New Features
 
-- 会话列表按 Agent 分组，支持展开收起与独立置顶；对话支持按 Agent 筛选。
-- 攻击链路图渲染压缩（digest）节点，并收缩其成员。
+- The conversation list is grouped by agent and it supports expanding/collapsing and the independent pinning; the conversations can be filtered by agent.
+- The attack chain graph renders the compacted (digest) nodes and collapses their members.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复登录凭据不同步导致的白屏。
-- 拦截提示文案改为明确标示「平台管控」，避免被误读成目标侧的防御。
+- Fixed the blank screen caused by the out-of-sync login credentials.
+- The interception notice was reworded to explicitly state "platform control", so that it is not misread as a defence on the target side.
 
-### 部署与更新
+### Deployment and Updates
 
-#### 新增的功能
+#### New Features
 
-- 支持**页面一键更新**：系统配置页新增「版本与更新」卡片，顶栏在有新版时亮出提示。流程为下载发布包 → 校验 `SHA256SUMS` → 冒烟测试 → 暂存 → 退出由守护脚本重新拉起完成换装，页面自动刷新。
-- 新增守护启动脚本 `start.sh` / `start.bat` 作为正式启动入口（发布包与 Docker 镜像均已带上，`install.sh` 不变），按退出码决定是否重新拉起，并负责把 SIGTERM 转发给 artex。校验与换装逻辑都在 Go 里，脚本保持傻瓜化。
-- 失败自动兜底：校验或冒烟不通过就丢弃、继续跑当前版本；新版连续 3 次启动失败则回滚上一版本。设置页另有手动回滚（注意数据库结构不会回退）。
-- 更新只认 GitHub 域名且强制 HTTPS，发布源不可配置；开发构建禁用一键更新。GitHub 查询结果缓存 30 分钟，避免顶栏提示耗尽 API 配额。
+- Supports the **one-click update from the page**: The system configuration page gained a "Version and updates" card, and the top bar lights up a hint when a new version is available. The flow is: download the release package → verify the `SHA256SUMS` → smoke test → stage → exit and let the daemon script restart the service to complete the swap, after which the page refreshes automatically.
+- Added the daemon startup script `start.sh` / `start.bat` as the official entry point (it is included in both the release packages and the Docker image, while `install.sh` is unchanged); it decides whether to restart based on the exit code and it forwards the SIGTERM to artex. The verification and the swap logic live in Go, and the script stays "dumb" on purpose.
+- The automatic fallback on the failure: If the verification or the smoke test fails, the new build is discarded and the current version keeps running; if the new version fails to start three times in a row, the previous version is rolled back. The settings page also offers a manual rollback (note that the database schema is not rolled back).
+- The update only accepts the GitHub domain and enforces the HTTPS, the release source is not configurable, and the one-click updates are disabled in the development builds. The GitHub query result is cached for 30 minutes, so that the hint of the top bar does not exhaust the API quota.
 
-#### 已知限制
+#### Known Limitations
 
-- Docker 下只换程序、不换镜像：工具链不会跟着升级，且重建容器会退回镜像自带版本，需要时仍用 `docker compose pull artex`。
-- 不同步发布包里的 `skills/`，新版新增的内置 skill 不会自动生效。
-- 更新即重启，会中断正在运行的任务。
+- Under Docker only the program is replaced, not the image: The toolchain does not get upgraded along with it, and the rebuilding of the container falls back to the version bundled in the image; use `docker compose pull artex` when it is needed.
+- The `skills/` directory of the release package is not synchronised, so the built-in skills that a new version adds do not take effect automatically.
+- An update means a restart, which interrupts the running tasks.
 
-### 依赖
+### Dependencies
 
-#### 修改的功能
+#### Changed Features
 
-- 升级 norma 至 v0.3.7。
+- Upgraded norma to v0.3.7.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@RuoJi6](https://github.com/RuoJi6)
@@ -690,71 +690,71 @@
 
 ### LLM
 
-#### 新增的功能
+#### New Features
 
-- LLM 页新增「重试与退避」标签页：五层重试的**次数**与**间隔**都可以配。一次模型调用的失败由内到外经过建连重试（SDK，流开始前的连接重置 / 超时 / 429 / 5xx）、空响应重试（SDK，正常结束却没有任何内容，仅 openai 格式）、同 provider 安全窗口重试（未向调用方交付任何输出前的断流重放）、轮询熔断（连续失败到阈值就冷却跳过）、意图重跑（worker 以 model_error 收场后整条意图重跑）五层，内层用尽才轮到外层。每层两个旋钮，语义统一：留空 = 用原本的默认次数与指数退避；填次数就用该次数；填间隔就把指数退避换成固定间隔；填 -1 = 关掉这层重试。前三层跟着端点走，可在每个模型配置里逐字段覆盖全局默认（只钉间隔的仍继承全局次数）；熔断与意图重跑是进程级语义，只有全局一份。保存后热生效，不需要重启。全部留空即当前行为，旧库升级后逐字节不变（新列默认 0、settings 键不存在即全默认）。连接测试刻意不带这些参数——它有 30s 硬超时，叠上用户配的重试只会把能用的端点测成超时失败。设计见 `docs/LLM重试设计.md`。
-- 每个 LLM 配置支持自定义**会话头**（`session_header_key`）：非空时每次 LLM 请求都会带上该 HTTP 头，头值为当前运行的 session id（chat 会话为 `conv-<id>`、worker 为 `exp<x>-worker-i<intent>` 等），用于某些按 session-id 头做提示缓存 / 粘性路由的网关。实现上从请求 context 里读取 session id 注入，无需改 norma，同一共享 provider 也能按会话发出不同头值。旧库带迁移，前端 LLM 配置弹窗新增输入框。
+- The LLM page gained a "Retry and Backoff" tab: Both the **count** and the **interval** of the five retry layers are configurable. A failure of a model call goes from the inside out through five layers — the connection retry (the SDK, a connection reset / a timeout / a 429 / a 5xx before the stream starts), the empty-response retry (the SDK, a normal end with no content at all, only for the openai format), the same-provider safety-window retry (the replay of a broken stream before anything was delivered to the caller), the polling circuit breaker (a cooldown and a skip once the consecutive failures reach the threshold) and the intent re-run (the worker re-runs the whole intent after it ended with a model_error) — and only when the inner layers are exhausted does the outer one get its turn. Each layer has two knobs with a unified semantics: leave it empty = use the original default count and the exponential backoff; fill in a count to use that count; fill in an interval to replace the exponential backoff with a fixed interval; fill in -1 = turn off this retry layer. The first three layers follow the endpoint and they can override the global defaults field by field in each model configuration (one that only pins the interval still inherits the global count); the circuit breaker and the intent re-run have a process-level semantics and exist only once globally. They take effect hot after saving, without a restart. Leaving everything empty keeps the current behaviour, and the old databases are unchanged byte for byte after the upgrade (the new columns default to 0 and a missing settings key means all the defaults). The connection test deliberately does not carry these parameters — it has a 30s hard timeout, and stacking the user-configured retries on top of it would only turn a working endpoint into a timeout failure. See `docs/LLM-retry-design.md` for the design.
+- Every LLM configuration supports a custom **session header** (`session_header_key`): When it is not empty, every LLM request carries that HTTP header, with the value being the session id of the current run (`conv-<id>` for a chat conversation, `exp<x>-worker-i<intent>` for a worker, and so on), which is useful for the gateways that do the prompt caching / the sticky routing based on a session-id header. In the implementation the session id is read from the request context and injected, no change to norma is needed, and a shared provider can emit different header values per conversation. The old databases are migrated, and the frontend LLM configuration dialog gained an input field.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复保存 LLM 配置时因会话头字段为空直接报 `23502` 的问题：该列是 `NOT NULL DEFAULT ''`，此前误套 `NULLIF($n,'')` 把未填写的会话头写成 NULL 触发非空约束，现按空串语义直接传参。
+- Fixed the `23502` error raised directly when saving an LLM configuration because the session header field was empty: The column is `NOT NULL DEFAULT ''`, and the mistakenly applied `NULLIF($n,'')` wrote the unfilled session header as a NULL, triggering the not-null constraint; the parameter is now passed directly with the empty-string semantics.
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- 墙钟超时改为**就地收尾**：依赖 norma v0.3.6，`MaxDuration` 到点会打断正在跑的工具并在活 ctx 上按收尾轮数续跑（写回已识别内容 + 总结，终态为 timeout），不再依赖 worker/planner 各自的 `maxDur+90s` 外部硬 ctx 把卡住的 run 直接杀成 `aborted_tools`。chat 走同一 harness 自动获得同样行为，mainagent 无 `MaxDuration` 不受影响。
-- 停摆兜底：planner 在心跳 / 无变动唤醒且全图已无任何 open 或 running 意图时，开场白改为停摆告警，明确告知无 worker 在跑、无排队方向，本轮必须产出一个或多个互不重复的新意图（不得产出 0 意图）。
+- The wall-clock timeout was changed to a **wrap-up in place**: It relies on norma v0.3.6, and when the `MaxDuration` is reached the running tool is interrupted and the wrap-up continues on the live ctx for the configured number of rounds (writing back the already identified content plus a summary, with a terminal state of timeout); it no longer relies on the separate external hard ctx of `maxDur+90s` of the worker/planner to kill a stuck run outright as `aborted_tools`. The chat goes through the same harness and automatically gets the same behaviour, and the mainagent is unaffected since it has no `MaxDuration`.
+- The stall fallback: When the planner wakes up on a heartbeat / with no changes and the whole graph no longer contains any open or running intent, its opening remark becomes a stall warning that explicitly states that no worker is running and that there is no queued direction, and that this round must produce one or more new intents that do not duplicate each other (it must not produce 0 intents).
 
-#### 修改的功能
+#### Changed Features
 
-- worker 提示词重构：意图 / 启动指令 / 锚定资产原始 JSON 移入 system prompt，每轮重拼、绝不被 compaction 压掉，续跑也不依赖 transcript 首消息留存；启动 user 消息瘦身为仅全局态势 overview（可降级、容忍 stale）。代价是 system 混入 per-intent 数据、失去跨意图缓存复用，是「不丢意图」的刻意取舍。
-- 精简 planner / worker 默认正文并修正若干实战问题：planner 对 `recent_done` 按状态区分（blocked/exhausted 先查 trace 再决定，不当死路也不无脑重跑）、否定结论改为「观察 / 存疑、非定论」且采信前看 evidence、目标未达成且无 open/running 意图必须产出（硬底线）、深度优先于覆盖度；worker 否定类结论只写「观察 + 试探性读法」、判决权归 planner，跨意图线索写进 fact 的 summary 交规划者、不自己追。reseed 会把新默认作为新版本追加并切过去，用户自定义 / 旧版本保留在历史可回滚。
-- 收敛 work agent 默认工具集与资产写回提示：worker 只负责单条意图的执行与写回，读上下文 / 跨 work 复盘属规划职责，故从其默认工具移除 `list_facts` / `node_detail` / `list_companies` 及跨 work 检索（`search_all_worker_traces` / `list_worker_traces` / `get_worker_trace`），只留 `list_findings`（报漏洞前查重）+ `add_finding` / `record_fact` + `insert_assets` / `list_assets`；提示词删掉与 `insert_assets` schema 冲突的陈旧字段说明（`type=tech`/`on_url`/`props`）。旧库带一次性迁移剥离对应绑定，planner/main 的同名绑定不动。
+- The worker prompt was restructured: The raw JSON of the intent / the startup instructions / the anchored assets was moved into the system prompt, rebuilt every round and never squeezed out by the compaction, and a continuation no longer depends on the first transcript message being kept; the startup user message was slimmed down to only the global state overview (which may be degraded and tolerates a stale value). The price is that the per-intent data is mixed into the system prompt and the cross-intent cache reuse is lost — a deliberate trade-off for "never losing an intent".
+- Streamlined the default text of the planner / worker and fixed several practical problems: The planner distinguishes the `recent_done` entries by status (for blocked/exhausted it inspects the trace first before deciding, neither treating them as dead ends nor blindly re-running them), the negative conclusions were changed to "observation / questionable, not a verdict" and they must be backed by the evidence before being trusted, when the goal is not met and there is no open/running intent something must be produced (a hard bottom line), and the depth takes priority over the coverage; the worker only writes the negative conclusions as "observation + tentative reading", the verdict belongs to the planner, and the cross-intent clues are written into the summary of a fact for the planner instead of being chased down itself. The reseed appends the new defaults as a new version and switches to it, while the user-defined / the old versions are kept in the history and can be rolled back.
+- Narrowed the default tool set of the work agent and the asset write-back hints: A worker is only responsible for the execution and the write-back of a single intent, while reading the context and reviewing across the works are the planning duties, so `list_facts` / `node_detail` / `list_companies` and the cross-work retrieval (`search_all_worker_traces` / `list_worker_traces` / `get_worker_trace`) were removed from its default tools, leaving only `list_findings` (to check for the duplicates before reporting a vulnerability) + `add_finding` / `record_fact` + `insert_assets` / `list_assets`; the prompt dropped the stale field descriptions that conflict with the `insert_assets` schema (`type=tech`/`on_url`/`props`). The old databases get a one-off migration that strips the corresponding bindings, while the identically named bindings of the planner/main are left alone.
 
-### 探索图
+### Exploration Graph
 
-#### 新增的功能
+#### New Features
 
-- **探索图冷节点压缩（cold-digest）**：把老且长期不活跃的意图 / 事实折叠成 digest 节点在 `graph_overview` 里展示，原始节点永久保留、按 id 可完整还原（存储无损、只压呈现、折叠可逆）。冷热判定按逆向可达 + 任一活分支即热，配 R=6 轮防抖与连通分量分组；后台压缩（minor 折未覆盖冷块、major 回源重压合并碎片）带活跃度复核与冷却互斥，绝不上热路径也绝不覆盖已复活节点。概览侧提供 `cold_digests` 与按资产索引的 `cold_index`，`expand_digest` / `expand_index` 负责还原。关联 / 继承任务的概览同样复用其自身折叠视图，`expand_digest` 支持跨任务只读还原。`expand_digest` / `expand_index` 只给 planner 与 main agent，不给 worker。均带旧库迁移。
-- `graph_overview` 全量输出 `finding_list`：findings 是任务最高价值产物且单任务通常不多，改为在概览里全量带出（不像 facts 只给最近窗口），planner/worker 每轮即可一眼看全所有确认漏洞，无需再调 `list_findings`。每条精简为 `{id, summary, evidence?, from_intent?, assets?}`，其中受影响资产直接给可读内容（url / 域名 / ip:port）而非裸 id。
+- **The exploration graph cold node compaction (cold-digest)**: The old, long inactive intents / facts are folded into digest nodes that are shown in the `graph_overview`; the original nodes are kept permanently and they can be fully restored by id (the storage is lossless, only the presentation is compacted, and the folding is reversible). The hot and the cold are determined by the reverse reachability plus "any live branch means hot", with an R=6 round debounce and the connected-component grouping; the background compaction (the minor folds the cold blocks that are not covered, the major re-reads the source and re-compacts to merge the fragments) comes with an activity re-check and a cooldown mutual exclusion, it never touches the hot path and it never overwrites a revived node. The overview side provides the `cold_digests` and the asset-indexed `cold_index`, with `expand_digest` / `expand_index` responsible for the restoration. The overview of a related / inherited task likewise reuses its own folded view, and `expand_digest` supports a read-only restoration across the tasks. `expand_digest` / `expand_index` are given to the planner and to the main agent only, not to the workers. All of them come with a migration for the old databases.
+- `graph_overview` now outputs the full `finding_list`: The findings are the most valuable output of a task and there are usually not many per task, so they are now all included in the overview (unlike the facts, which only give the most recent window), and the planner/worker can see all the confirmed findings at a glance in every round without calling `list_findings` again. Each entry is slimmed down to `{id, summary, evidence?, from_intent?, assets?}`, where the affected assets are given directly as readable content (url / domain / ip:port) rather than as bare ids.
 
-#### 修改的功能
+#### Changed Features
 
-- `graph_overview` 不再平铺 `hosts`：coverage 块移除 host 列表（大范围任务里每轮最多携带 500 个 host 字符串，对规划决策价值有限），只保留 `host_count`，具体主机按需 `list_assets` 查。新增顶层 `done_intents_total`（已结束意图总数），与被截断到 ≤15 的 `recent_done_intents` 平行，让 planner 去重时知道有无被截。
+- `graph_overview` no longer flattens the `hosts`: The coverage block drops the host list (in a wide-scope task it carried up to 500 host strings per round, of a limited value for the planning decisions) and keeps only the `host_count`; the concrete hosts are looked up on demand with `list_assets`. The new top-level `done_intents_total` (the total number of the finished intents) runs alongside the `recent_done_intents`, which is truncated to ≤15, so that the planner knows whether it has been truncated when it deduplicates.
 
-### 工具
+### Tools
 
-#### 修改的功能
+#### Changed Features
 
-- `add_company_scope` 默认绑定由 worker 改为 planner：定义企业资产范围属规划 / 主控 / Auto 的职责，worker 只执行探索。新库 seed 默认绑定为 mainagent/planner/auto，老库带一次性迁移。
-- planner 默认绑定 `list_assets`：现同时具备 `list_assets`（DSL 全库检索）与 `list_untested_assets`（范围内未测），老库一次性回填、不覆盖用户解绑。
+- The default binding of `add_company_scope` was moved from the worker to the planner: Defining the scope of the company assets belongs to the planning / main control / Auto responsibilities, while the worker only executes the exploration. The seed of a new database binds it to mainagent/planner/auto by default, and the old databases get a one-off migration.
+- The planner is bound to `list_assets` by default: It now has both the `list_assets` (a DSL search over the whole library) and the `list_untested_assets` (the untested ones within the scope); the old databases are backfilled in one-off, without overriding an unbinding that the user made.
 
-### 任务
+### Tasks
 
-#### 新增的功能
+#### New Features
 
-- 任务列表新增「运行中 Worker」列：统计该任务下 `state='running'` 的意图节点数，口径与任务详情页概览的「运行中 Worker」完全一致，无运行中 Worker 时显示 0。
+- The task list gained a "Running Workers" column: It counts the intent nodes with `state='running'` under that task, with exactly the same definition as the "Running Workers" of the overview of the task details; when there is no running worker it shows 0.
 
-### 网络
+### Network
 
-#### 新增的功能
+#### New Features
 
-- 新增**全局出口代理**配置：所有目标流量可经统一的全局代理出网（http/https/socks5，支持 `user:pass`）。开启流量捕获时作为 MITM 记录代理的上游（流量照录再经代理出网，拦截与透传两条路径都走上游、不泄露源 IP）；关闭捕获时直接注入 agent 的 bash 环境与 WebFetch（`proxyEnv` 增加 `ALL_PROXY` 支持 socks5）。配置存于 settings KV 表（无需迁移），前端系统配置页新增「全局代理」卡片，与网络搜索代理、LLM 代理相互独立。
+- Added the **global egress proxy** configuration: All the target traffic can leave through a unified global proxy (http/https/socks5, with the `user:pass` support). When the traffic capture is enabled it acts as the upstream of the MITM recording proxy (the traffic is recorded as usual and then leaves through the proxy, so both the interception and the pass-through paths go through the upstream and do not leak the source IP); when the capture is disabled it is injected directly into the bash environment of the agent and into the WebFetch (`proxyEnv` gained the `ALL_PROXY` support for socks5). The configuration is stored in the settings KV table (no migration needed), and the frontend system configuration page gained a "Global proxy" card that is independent of the web search proxy and of the LLM proxy.
 
 ### UI
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修正意图状态标签的语义错误：`exhausted`「已穷尽」→「预算耗尽」（实为达步数 / 时间预算被中途掐断、只写回部分结果，并非该方向已探尽）、`blocked`「被拦截」→「执行出错」（实为模型 / API / 网络故障重试用尽、意图基本没真正探成，并非目标 / WAF 拦截），并补上此前缺失的 `stopped`「已停止」（用户手动停止的 work）。
+- Corrected the semantic errors of the intent status labels: `exhausted` "Exhausted" → "Budget Exhausted" (it actually means that the step / time budget was cut off midway and only a part of the results was written back, not that this direction has been fully explored), `blocked` "Blocked" → "Execution Error" (it actually means that the retries for a model / API / network failure were used up and the intent was basically not explored at all, not that the target / the WAF blocked it), and the previously missing `stopped` "Stopped" (a work stopped manually by the user) was added.
 
-### 依赖
+### Dependencies
 
-#### 修改的功能
+#### Changed Features
 
-- 升级 norma 至 v0.3.4：MCP 工具输出增加截断与落盘（见 `651b961`），后续 v0.3.6 支撑墙钟就地收尾。
+- Upgraded norma to v0.3.4: The MCP tool output gained the truncation and the spilling to the disk (see `651b961`); the later v0.3.6 supports the in-place wall-clock wrap-up.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
@@ -762,61 +762,61 @@
 
 ### LLM
 
-#### 新增的功能
+#### New Features
 
-- 模型配置新增「输出上限」，并可选择上限用哪个请求字段名：上限限制单次回复最多生成多少 token，随每次请求发出，0（默认）= 不发送该字段、由服务端默认值决定；它与「上下文窗口」是两回事——后者是模型总容量，只在本地用来算压缩阈值，不出现在请求里。字段名开关仅对 `openai`（Chat Completions）格式有意义：空（默认）发 `max_tokens`，绝大多数兼容网关只认它；OpenAI 官方推理模型（o 系列 / GPT-5）反过来只认 `max_completion_tokens`，收到 `max_tokens` 会直接报 `unsupported_parameter`，这类端点需手动切到新字段。两种格式各自定死了字段名（Anthropic 为 `max_tokens`、Responses API 为 `max_output_tokens`），故非 openai 格式该开关置灰并在保存时清空。同时补上一条此前从未接通的链路：planner / worker / chat / 主 Agent / 目标拆解五处都没设过输出上限，openai 系压根不发、Anthropic 走 SDK 的 8192 兜底，光加配置项而不接这条线，填了数字也不会生效；现在取值与「流式输出」一样按配置每轮解析，故障转移切换后下一轮即生效。旧库升级后行为完全不变（新列默认 0 与空字段名）。
-- 后台点「测试」时把每次 HTTP 尝试的状态码与网关原始响应体打进服务端日志（响应体裁到 4K），便于诊断 401、额度文案、空帧、返回 HTML 页面等情况，不再只能看到 UI 折叠后的 ok / err。该日志不依赖「LLM 记录」开关。
+- The model configuration gained an "output limit", and it is possible to choose which request field name the limit uses: The limit caps how many tokens a single reply may generate and it is sent with every request, with 0 (the default) meaning "do not send this field, let the server default decide". It is a different thing from the "context window" — the latter is the total capacity of the model, it is used locally only to compute the compaction threshold and it does not appear in the request. The field name switch only matters for the `openai` (Chat Completions) format: empty (the default) sends `max_tokens`, which the vast majority of the compatible gateways only accept; the official OpenAI reasoning models (the o series / GPT-5) are the opposite and only accept `max_completion_tokens`, and they report `unsupported_parameter` directly when they receive `max_tokens`, so such endpoints have to be switched to the new field manually. Each of the two formats has its own fixed field name (Anthropic uses `max_tokens`, the Responses API uses `max_output_tokens`), so for the non-openai formats the switch is greyed out and it is cleared on save. A link that had never been wired up before was completed at the same time: none of the five places — planner / worker / chat / the main agent / the goal decomposition — had ever set an output limit; the openai family did not send it at all and Anthropic fell back to the 8192 of the SDK, so merely adding the configuration item without wiring up that link would have had no effect once a number was filled in. The value is now resolved per round from the configuration, just like the "streaming output", so it takes effect in the next round after a failover switch. The behaviour of the old databases is completely unchanged after the upgrade (the new column defaults to 0 and the field name is empty).
+- When "Test" is clicked in the backend, the status code of every HTTP attempt and the raw gateway response body are written to the server log (the response body is trimmed to 4K), which makes it easier to diagnose the 401s, the quota messages, the empty frames, the returned HTML pages and the similar cases, instead of only seeing the ok / err collapsed by the UI. This log does not depend on the "LLM logging" switch.
 
-#### 修改的功能
+#### Changed Features
 
-- 任务 LLM 配置链改为任何状态都可修改，不再限制「运行中 / 暂停 / 配置链耗尽」：任务结束（done / failed / timeout）后主 Agent 对话仍走这条链，链上模型出问题时原先既不能改也就没法继续交互。后端 HTTP 与 DB 事务两处终态拦截一并去掉，前端弹窗对终态任务也开放编辑与保存。终态任务保存时不再重开额度阻塞意图（那些意图会被挪到 open，既没有 worker 执行、也不再满足「重跑意图」的条件），想继续跑仍走重跑意图 / 新增目标，由它们把任务重新拉回运行态。
+- The task LLM configuration chain can now be modified in any state, and the "running / paused / chain exhausted" restriction was removed: After a task ends (done / failed / timeout) the main agent conversation still goes through this chain, and when a model of the chain misbehaves it used to be impossible to change it and therefore impossible to continue the interaction. Both terminal-state blocks — the one in the backend HTTP layer and the one in the DB transaction — were removed, and the frontend dialog now allows the editing and the saving for the terminal-state tasks as well. Saving a terminal-state task no longer reopens the quota-blocked intents (those intents are moved to open, where no worker executes them and they no longer satisfy the "re-run intent" condition); to keep running, re-run the intent / add a goal as before, and they bring the task back into the running state.
 
 ### Agent
 
-#### 修改的功能
+#### Changed Features
 
-- 「给运行中的 Worker 发消息调方向」改为复用已有的暂停 / 恢复 + transcript resume 机制，行为与主 Agent 对话一致：此前走的是一套自建的介入持久化协议，牵动调度屏障、恢复流程与十余处活动查询过滤。现在消息经下一轮输入注入，意图在专属 goroutine 里直接跑，不受 3 槽 worker 池限制、随发随跑；前端保留消息框并恢复「直接继续」按钮，发送改由 SSE 承载。无 DB schema 改动。取舍：消息仅存内存、不做崩溃恢复，且发消息时该任务可能瞬时超并发一个 worker（低频场景，可接受）。
+- "Send a message to steer a running Worker" now reuses the existing pause / resume + transcript resume mechanism, and it behaves like the main agent conversation: Previously it used a bespoke intervention persistence protocol that touched the scheduling barrier, the resume flow and more than ten activity query filters. The message is now injected via the input of the next round, the intent runs directly in its own goroutine, it is not limited by the 3-slot worker pool and it runs as soon as it is sent; the frontend keeps the message box and restores the "continue directly" button, and the sending is carried by the SSE. There is no DB schema change. The trade-off: The messages only live in the memory, with no crash recovery, and while a message is being sent the task may momentarily exceed the concurrency by one worker (a low-frequency scenario, acceptable).
 
-### 任务
+### Tasks
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复归档大型任务时内存耗尽（OOM）崩溃的问题：归档改为流式写入快照，不再把整个任务一次性读进内存；同时补齐冷归档路径上的三处恢复缺口——现代安装的流量只存在 SQLite 里，此前在 PostgreSQL 提交与 SQLite 提交之间崩溃会让已归档任务的流量滞留在热存储且无从恢复，现在无论有无历史目录都会写暂存日志，缺失的 `journal.json` 也按可丢弃处理。
-- 修复任务较多时系统卡顿的问题：加载对话与加载界面存在明显延迟。任务列表、任务上下文与探索记录的查询一并优化，前端的仪表盘、对话页与任务详情页同步减少了重复请求。
+- Fixed the out-of-memory (OOM) crash when archiving the large tasks: The archive is now written to the snapshot as a stream, instead of reading the whole task into the memory at once; the three recovery gaps on the cold archive path were also closed — with the modern installations the traffic only lives in SQLite, and previously a crash between the PostgreSQL commit and the SQLite commit left the traffic of the archived task stranded in the hot storage with no way to recover it; now a temporary journal is written whether or not a history directory exists, and a missing `journal.json` is treated as discardable.
+- Fixed the sluggishness of the system when there are many tasks: There was a noticeable delay when loading the conversations and the interface. The queries for the task list, the task context and the exploration records were optimised together, and the frontend dashboard, the conversation page and the task details page were reduced accordingly to fewer duplicate requests.
 
-### 资产
+### Assets
 
-#### 修改的功能
+#### Changed Features
 
-- 去掉企业资产范围「最多 256 条规则」的限制：逐个 IP / 域名录入范围的企业很容易撞上这个上限，撞上之后只能拆成多个企业，而范围本身并不因为条数多就更慢。前后端与 demo mock 三处上限一并移除，单条规则仍限 1024 字符，请求正文 2 MiB 的上限保留作兜底（约合四五万条规则）。
+- Removed the "at most 256 rules" limit on the company asset scopes: The companies that enter their scope IP address by IP address or domain by domain easily hit that limit, and once they do they have to split into several companies, even though the scope itself does not get slower because it has more entries. The limit was removed in all the three places — the backend, the frontend and the demo mock — while a single rule is still limited to 1024 characters, and the 2 MiB request body limit is kept as a fallback (roughly equivalent to forty or fifty thousand rules).
 
-### 技能
+### Skills
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复上传技能压缩包报「上传失败：zip: unsupported compression」的问题：Go 标准库只内置 Store / Deflate 两种解压器，压缩软件在非默认档位下写出的 bzip2、Zstandard 包一律解不开。现在补上这两种解压器（纯 Go 实现，不引新的外部依赖）；Deflate64 / LZMA / XZ / PPMd 等确实解不了的方式，以及加密压缩包，改为在解压前就报出中文提示，直接点名是哪个文件用了哪种压缩方式、该怎么重新打包，不再把底层英文错误甩给用户。
-- 修复技能内文件名校验把中文文件名判为非法的问题：路径校验原先是 `[A-Za-z0-9-_./]` 的 ASCII 白名单，压缩包里只要有一个中文命名的文件（`参考/说明.md` 之类），整包上传就会以「压缩包含非法路径」失败。改为 Unicode 黑名单：允许各种语言的文件名与空格，仍然拒绝控制字符、非法 UTF-8、零宽与双向控制字符（RLO 文件名伪装）、`\ % # ? * : " < > |` 以及 `..` / 绝对路径 / 空路径段，防目录穿越的行为不变。技能名同样放开——ASCII 仍限小写字母、数字与连字符（agentskills.io 规范），中文等非 ASCII 字母可直接作技能名，但不接受空格、点和路径分隔符。
-- 修复 Windows 压缩软件打出的中文包解压后文件名乱码或整包被拒的问题：这类 zip 不置 UTF-8 标志位、按 GBK 写文件名，现在按 GBK 兜底解码后再做路径校验。同时 `name: "中文技能"` 这种带引号的 frontmatter 也能正确取到技能名。
+- Fixed the "upload failed: zip: unsupported compression" error when uploading a skill archive: The Go standard library only ships the Store and the Deflate decompressors, so the bzip2 and the Zstandard archives written by the compression tools at a non-default level could not be opened at all. These two decompressors have now been added (pure Go implementations, no new external dependency); the formats that genuinely cannot be handled — Deflate64 / LZMA / XZ / PPMd and so on — as well as the encrypted archives, are now reported with a clear notice before the extraction, naming the file that uses which compression method and how it has to be repackaged, instead of throwing the low-level English error at the user.
+- Fixed the skill file name validation treating the Chinese file names as illegal: The path validation was originally an ASCII allow-list of `[A-Za-z0-9-_./]`, so as soon as the archive contained a single file with a Chinese name (such as `reference/notes.md`), the whole upload failed with "the archive contains an illegal path". It is now a Unicode block-list: The file names in any language and the spaces are allowed, while the control characters, the invalid UTF-8, the zero-width and the bidirectional control characters (the RLO file name spoofing), `\ % # ? * : " < > |` as well as the `..` / the absolute paths / the empty path segments are still rejected; the behaviour of the directory traversal protection is unchanged. The skill names are relaxed in the same way — for ASCII they are still limited to the lowercase letters, the digits and the hyphens (the agentskills.io specification), while the non-ASCII letters such as the Chinese ones may be used directly as a skill name, but the spaces, the dots and the path separators are not accepted.
+- Fixed the garbled file names or the outright rejection of the archives produced by the Windows compression tools: Such zips do not set the UTF-8 flag and they write the file names in GBK, so the file names are now decoded with GBK as a fallback before the path validation. At the same time, a quoted frontmatter such as `name: "example-skill"` now yields the correct skill name.
 
 ### UI
 
-#### 新增的功能
+#### New Features
 
-- 发现页新增「全部发现」平铺视图并设为默认，与原「按任务分组」视图通过页头 Tab 切换：分组视图要逐个任务展开才看得到漏洞，只想跨任务扫一眼列表时反而绕路。平铺视图是一张跨任务大表（每页 10/20/50/100 条），行为与分组视图完全一致——勾选导出、行内展开看证据与详细报告、行内改名称/类别/严重度、改处置状态、深入、删除。两个视图共用统计卡片与筛选条，切换不丢筛选，当前视图与筛选项一并记在本地；轮询只打当前视图，行内改动会同步写两边缓存，切过去不会看到过期数据。
-- 发现页新增「按资产」视图：左侧资产树（企业 → 根域名 / IP → 子域名 → 服务 → 接口，企业层只在资产确实有归属时才出现），右侧是选中节点整棵子树下的发现，与另外两个视图共用同一张表和同一批筛选条件。树只收有发现的资产，祖先链按需补齐（发现只挂在最深的接口上时，上面几层照样能拼出来），节点上的计数是子树聚合并按发现去重的；资产已删除或本就没关联资产的发现进「未关联资产」桶。与另外两个视图不同，资产视图不轮询——进入视图、改筛选、页内增删改发现、或点树上的刷新按钮时才查询，左树是导航结构，没必要每 5 秒重算。树上每层只显示相对上一层的增量（子域名去掉根域名后缀、服务显示 `https :443`、接口只显示路径），完整值在悬停提示与面包屑里；节点过多时整层丢弃接口/服务层级并给出提示，计数仍计入上层。
+- The findings page gained a flat "All findings" view, which is now the default, and it is switched with the original "By task" view through the tabs of the page header: In the grouped view you have to expand each task one by one to see the findings, which is a detour when you just want to scan the list across the tasks. The flat view is one big cross-task table (10/20/50/100 rows per page) and it behaves exactly like the grouped view — tick to export, expand in place to see the evidence and the detailed report, change the name / the category / the severity in place, change the disposition status, dig deeper, delete. The two views share the statistic cards and the filter bar, the switching does not lose the filters, and the current view together with the filter items is stored locally; the polling only hits the current view, and the in-place changes are written to both caches, so switching over never shows stale data.
+- The findings page gained a "by asset" view: On the left there is an asset tree (company → root domain / IP → subdomain → service → endpoint, with the company level appearing only when the assets really belong to one), and on the right the findings of the entire subtree of the selected node; it shares the same table and the same set of the filters with the other two views. The tree only collects the assets that have findings, and the ancestor chain is filled in on demand (when a finding is only attached to the deepest endpoint, the levels above can still be reconstructed); the counts on the nodes are the subtree aggregates deduplicated by finding. The findings whose asset was deleted, or that were never associated with an asset, go into the "unassociated assets" bucket. Unlike the other two views, the asset view does not poll — it only queries when you enter the view, change the filters, add/remove/edit a finding in the page, or press the refresh button on the tree; the left tree is a navigation structure and there is no need to recompute it every 5 seconds. Each level of the tree only shows the increment relative to the level above (the subdomain without the root domain suffix, the service shown as `https :443`, the endpoint showing only the path); the complete values are in the hover tooltip and in the breadcrumb. When there are too many nodes, the endpoint / service level is dropped entirely with a notice, and the counts are still included in the upper level.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复手机端会话详情里会话记录被挤压看不全的问题：窄屏下折叠会话列表，把宽度让给记录本身。
+- Fixed the conversation records being squeezed and unreadable in the conversation details on the mobile: On the narrow screens the conversation list is collapsed, so that the width is given to the records themselves.
 
-### 依赖
+### Dependencies
 
-#### 修改的功能
+#### Changed Features
 
-- 升级 norma v0.3.2 → v0.3.3：新增 `Config.MaxTokensField`，让 OpenAI Chat Completions 的输出上限可以改发 `max_completion_tokens`（推理模型只认这个键）。两个键互斥、只发其中一个，默认仍是 `max_tokens`。
-- 升级 `golang.org/x/mod` v0.37.0 → v0.40.0，修复两处依赖安全告警。
+- Upgraded norma v0.3.2 → v0.3.3: Added `Config.MaxTokensField`, which allows the output limit of the OpenAI Chat Completions to be sent as `max_completion_tokens` instead (the reasoning models only accept that key). The two keys are mutually exclusive and only one of them is sent, with the default still being `max_tokens`.
+- Upgraded `golang.org/x/mod` v0.37.0 → v0.40.0, fixing the two dependency security warnings.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
@@ -826,30 +826,30 @@
 
 ### LLM
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复「非流式」开关保存后重新打开又变回「流式」的问题（#69）：配置列表接口的 DTO 漏了 `streaming` 字段，响应从不返回它，前端读到 `undefined` 后一律回落成默认流式；实际写入与 DB 存储本无问题，只是读不回来。DTO 补回该字段（不加 `omitempty`，`false` 也必须出现在响应里）。
-- 测试连接改为校验模型确有回复、并按该配置真实的收发模式来测（#65）：此前只判 HTTP 是否成功，请求通但模型零回复（思考烧光预算 / 正文被安全策略吞掉 / 兼容层丢 `content`）也报「连接成功」，与会话里「不回话」的表现割裂；且测试恒走流式，非流式配置测的其实是另一条通道。现在空回复直接判失败、成功时在提示里展示模型回复，并把当前流式开关一并带入测试，让「测试通过」与「会话跑得通」保持一致。
+- Fixed the "non-streaming" switch reverting to "streaming" after it was saved and reopened (#69): The DTO of the configuration list endpoint was missing the `streaming` field and it never returned it, so the frontend read `undefined` and always fell back to the default of streaming; the actual write and the DB storage were fine, it simply could not be read back. The field was restored to the DTO (without `omitempty`, so that `false` also appears in the response).
+- The test connection now verifies that the model really replies and it tests with the actual send/receive mode of the configuration (#65): Previously only the HTTP success was checked, so a request that went through but got no reply from the model (the thinking burned through the budget / the body was swallowed by a safety policy / the compatibility layer dropped the `content`) still reported "connection successful", which contradicted the "it does not answer" behaviour of a conversation; and the test always used streaming, so for a non-streaming configuration it was actually exercising a different path. An empty reply is now judged a failure directly, on a success the model reply is shown in the toast, and the current streaming switch is taken into the test, so that "the test passed" and "the conversation works" stay consistent.
 
 ### Agent
 
-#### 修改的功能
+#### Changed Features
 
-- `list_facts` 改为分页 + 关键词过滤，避免事实多时单次调用撑爆上下文（#74）：默认返回最新 20 条，支持 `limit`（上限 100）/ `before` 游标 / `q` 摘要关键词，返回 `{facts, total, has_more, next_before}`；单条 summary 过长按字数截断（全文仍走 `node_detail`）。worker / planner 提示词同步为分页语义。旧库通过一次性迁移把新参数 schema 刷进工具目录表（`SeedTool` 首插入only，否则工具管理页显示「无参数」）。
+- `list_facts` was changed to a pagination + a keyword filtering, which avoids a single call blowing up the context when there are many facts (#74): It returns the latest 20 entries by default and it supports the `limit` (up to 100) / the `before` cursor / a `q` summary keyword, returning `{facts, total, has_more, next_before}`; an overlong single summary is truncated by the word count (the full text is still reachable through `node_detail`). The worker / planner prompts were updated to the pagination semantics. The old databases get a one-off migration that flushes the new parameter schema into the tool catalogue table (`SeedTool` inserts only the first time, otherwise the tool management page shows "no parameters").
 
-### 工具
+### Tools
 
-#### 新增的功能
+#### New Features
 
-- 「工具执行」页新增工具调用次数统计（#72）：工具栏「统计」按钮打开弹窗，按工具展示调用次数、占比与失败次数（次数降序）；沿用列表的任务 / 关键词筛选，统计整个结果集而非当前页，弹窗打开时才拉取。
+- The "Tool executions" page gained the tool call count statistics (#72): The "Statistics" button of the toolbar opens a dialog that shows the call count, the share and the failure count per tool (sorted by the count in descending order); it reuses the task / keyword filters of the list, it counts the entire result set rather than the current page, and it only fetches when the dialog is opened.
 
-### 依赖
+### Dependencies
 
-#### 修改的功能
+#### Changed Features
 
-- 升级 norma v0.3.1 → v0.3.2：修复 OpenAI 系响应里被静默丢弃的 reasoning/refusal（Responses 补 `reasoning_text`）、reasoning 字段三名去重、空响应（零内容块）有界重试、压缩边界切断工具配对导致的网关 400（同时修复已烤进 transcript 的存量孤儿）。
+- Upgraded norma v0.3.1 → v0.3.2: Fixed the reasoning/refusal that was silently dropped from the OpenAI-family responses (the Responses API gained the `reasoning_text`), the deduplication of the three reasoning field names, the bounded retry of the empty responses (zero content blocks), and the gateway 400 caused by the compaction boundary cutting a tool pairing (this also fixes the existing orphans that are already baked into the transcripts).
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 
@@ -857,47 +857,47 @@
 
 ### LLM
 
-#### 新增的功能
+#### New Features
 
-- 每个 LLM 配置支持流式/非流式切换（默认流式）：开走流式 SSE；关走真·非流式（`stream:false`、一次性返回完整 JSON），可绕开部分网关糟糕的 SSE 实现（空帧、思考字段丢帧），代价是失去运行中的实时进度与实时 Token 计数。worker / planner / mainagent / chat / goals 均按当前激活配置动态取值；`llmpool` / `llmrec` / 任务运行时三层 Provider 包装均兼容非流式；`llm_profiles` 新增 `streaming` 列并 `ALTER` 补旧库（默认 `true`，旧配置无感）。
-- 支持 OpenAI Responses API 格式的 LLM 配置：每个配置新增第三种格式 `openai-responses`（打 `POST /v1/responses`），与 Chat Completions / Anthropic 并列；`BaseURL` 归一化、默认模型 `gpt-5`；`llm_profiles` 的 `format` 约束加入 `openai-responses` 并幂等迁移补旧库；前端格式下拉新增「OpenAI (Responses API)」。依赖升级 norma v0.3.1（含 `reasoning_content` 回传修复）。
-- 录制 LLM 请求/响应 HTTP 原文：在 HTTP transport 层捕获真实 wire body，保留归一化视图看不到的工具 schema、`tool_use` 块与原始 SSE 帧；norma 内部重试的多次尝试逐次保留；`llm_records` 新增 `raw_request` / `raw_response` 两列并 `ALTER` 补旧库；录制页详情面板增加「原文」视图切换与请求/响应复制按钮（兼容非安全上下文的 `execCommand` 回退）。
+- Every LLM configuration supports switching between the streaming and the non-streaming (streaming by default): When it is on it uses the streaming SSE; when it is off it uses a true non-streaming (`stream:false`, returning the complete JSON in one go), which can work around the poor SSE implementations of some of the gateways (the empty frames, the dropped thinking frames), at the cost of losing the real-time progress and the live token count while running. The worker / planner / mainagent / chat / goals all read the value dynamically from the currently active configuration; the `llmpool` / `llmrec` and the three-layer Provider wrapper of the task runtime are all compatible with the non-streaming; `llm_profiles` gained a `streaming` column and the old databases are backfilled with `ALTER` (default `true`, so the old configurations are unaffected).
+- Support for the LLM configurations in the OpenAI Responses API format: Every configuration gained a third format, `openai-responses` (it posts to `POST /v1/responses`), alongside the Chat Completions / Anthropic; the `BaseURL` is normalised and the default model is `gpt-5`; the `format` constraint of `llm_profiles` gained `openai-responses` and an idempotent migration backfills the old databases; the format dropdown of the frontend gained "OpenAI (Responses API)". The dependency norma was upgraded to v0.3.1 (including the `reasoning_content` pass-through fix).
+- Recording of the raw HTTP text of the LLM requests/responses: The real wire body is captured at the HTTP transport layer, preserving the tool schemas, the `tool_use` blocks and the original SSE frames that the normalised view does not show; the multiple attempts of the internal norma retries are each kept; `llm_records` gained the `raw_request` / `raw_response` columns and the old databases are backfilled with `ALTER`; the detail panel of the recording page gained a "Raw" view toggle and the request/response copy buttons (compatible with the `execCommand` fallback in a non-secure context).
 
-### 对话
+### Conversations
 
-#### 修改的功能
+#### Changed Features
 
-- 会话列表多选改为「多选」模式开关：默认列表不再常驻每行勾选框（观感更干净），表头改为「共 N 个 + 多选」按钮；点「多选」进入选择模式（勾选框、全选、批量删除），「完成」退出并清空选择，批量删除全部成功后自动退出（有失败则留在选择模式便于重试）；单条重命名 / 置顶 / 删除仍走每行 ⋯ 菜单。
+- The multi-select of the conversation list became a "Multi-select" mode toggle: The default list no longer keeps a checkbox on every row (which looks cleaner), and the header now has a "N total + Multi-select" button; clicking "Multi-select" enters the selection mode (the checkboxes, the select all, the bulk delete), "Done" exits it and clears the selection, and a bulk delete whose deletions all succeeded exits automatically (if some failed it stays in the selection mode to make the retrying easier); the renaming, the pinning and the deleting of a single entry still go through the ⋯ menu of its row.
 
 ### UI
 
-#### 修改的功能
+#### Changed Features
 
-- 任务管理、会话操作与流量查看体验增强（#57）：任务列表列排序偏好可持久化记忆、行内重命名改用图标直接触发（不再经菜单）、抽屉（sheet）交互与流量查看细节优化。
+- Improved the experience of the task management, of the conversation actions and of the traffic viewing (#57): The column sort preference of the task list is remembered persistently, the in-place rename is triggered directly by an icon (no longer through a menu), and the drawer (sheet) interaction and the details of the traffic viewing were optimised.
 
-#### 修复的问题
+#### Fixed Problems
 
-- Worker 资产标签只显示域名与 IP，并正确处理空标签的场景。
+- The Worker asset tags now only show the domain and the IP address, and the case of an empty tag is handled correctly.
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- planner 判目标时新增「量化验收核对」：目标含可量化验收条件（资产测试覆盖度达到 X%、拿到 N 个 flag、获得某权限）时，`prove_goal` 前必须核对 `graph_overview` 的实测值（`coverage.pct`、findings 计数等），实测未达标则禁止 `prove_goal`、改为派意图补足差距，不得以「主要部分已完成/大体达成」为由提前标 met。修复了目标要求覆盖度 100%、实测仅 40% 却被判完成的问题。
+- The planner gained a "quantitative acceptance check" when it judges the goals: When a goal contains a quantifiable acceptance criterion (an asset test coverage of X %, N flags obtained, a certain permission obtained), the measured values of the `graph_overview` (`coverage.pct`, the findings count, etc.) must be checked before the `prove_goal`; if the measurement falls short, the `prove_goal` is forbidden and an intent is dispatched instead to close the gap, and the goal may not be marked met early on the grounds that "the main part is done / it is largely achieved". This fixes the problem where a goal that required a 100% coverage was judged complete with only 40% measured.
 
-#### 修改的功能
+#### Changed Features
 
-- 重写 planner 提示词中「本轮 0 意图」的判定依据：原文将 0 意图描述为「最常见、最重要的原则」，会让规划者在目标未达成、范围内仍有未测面时过早收手。现改为只在两种具体情况下才应产出 0 意图——① 想到的方向都已被 open/running/recent_done 意图覆盖；② 下一步依赖当前正在运行的 work 的产出、而产出尚未出现（应等其跑完、图更新后的下一次唤醒再规划）。并补充反向约束：确有未被覆盖且不依赖在跑 work 的新方向、或目标未达成且仍有未测面时，不要因「0 意图常见」而收手。
-- 强化 worker 提示词中「否定结论的证据门槛」：对「不可注入/端口关闭/无登录入口」等可能让规划者放弃一整条方向的否定结论，要求下结论前先穷尽该意图内的合理手段（换编码/参数/路径/方法）；手段未走完或证据偏弱一律标 `confidence=inferred`，避免用轻率的 `observed` 否定把整条路线焊死（任务早期的错误否定尤其会把方向带偏且难以自愈）。
-- 上述 planner / worker 默认提示词变更通过一次性迁移（`reseedPlannerPrompt` / `reseedWorkerPrompt`，各带 settings flag 守卫）追加为新版本并切为当前版本；旧版本保留在版本历史中，自定义过提示词的用户可在版本记录里恢复。
+- The criterion for "0 intents this round" of the planner prompt was rewritten: The original text described the 0 intents as "the most common and the most important principle", which made the planner give up too early when the goal was not met and there were still untested surfaces in the scope. It now says that the 0 intents should only be produced in two specific situations — ① every direction that came to mind is already covered by an open/running/recent_done intent; ② the next step depends on the output of a work that is currently running and that output has not appeared yet (the planner should wait for it to finish and plan again at the next wake-up after the graph is updated). A reverse constraint was added as well: When there really is a new direction that is not covered and that does not depend on a running work, or when the goal is not met and there are still untested surfaces, do not give up just because "0 intents is common".
+- The "evidence threshold for the negative conclusions" of the worker prompt was strengthened: For a negative conclusion such as "not injectable / the port is closed / there is no login entry" that could make the planner abandon an entire direction, the prompt requires exhausting the reasonable techniques within that intent (changing the encoding / the parameters / the path / the method) before concluding; if the techniques have not all been tried or the evidence is weak the conclusion is always marked `confidence=inferred`, so that a careless `observed` negative does not weld the whole route shut (a wrong negative early in a task is especially able to throw the direction off and it is hard to self-heal from).
+- The above planner / worker default prompt changes are appended as a new version and switched to by a one-off migration (`reseedPlannerPrompt` / `reseedWorkerPrompt`, each guarded by a settings flag); the old versions are kept in the version history, and the users who customised the prompt can restore it from the version records.
 
-### 运维
+### Operations
 
-#### 新增的功能
+#### New Features
 
-- 新增 `reset-password.sh` 重置管理员（用户名固定 `ARTEX`）密码：支持 local / docker 两种部署，连接信息可显式指定或自动从 `--dsn`/`$ARTEX_PG_DSN`/`config.json` 读取；在库内用 `pgcrypto` 生成与后端登录兼容的 bcrypt 哈希并写回 `settings.auth.password_hash`，重置后无需重启服务。密码经环境变量传入、不进入进程 argv，并做转义防注入。
+- Added `reset-password.sh` to reset the password of the administrator (the username is fixed to `ARTEX`): It supports both the local and the docker deployment, the connection information can be given explicitly or read automatically from `--dsn`/`$ARTEX_PG_DSN`/`config.json`; in the database it generates a bcrypt hash with `pgcrypto` that is compatible with the backend login and it writes it back to `settings.auth.password_hash`, so no service restart is needed after the reset. The password is passed in through an environment variable, it does not enter the process argv, and it is escaped to prevent the injection.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
@@ -906,48 +906,48 @@
 
 ### UI
 
-#### 新增的功能
+#### New Features
 
-- 任务列表勾选多个任务后可批量修改分类，目标分类支持「未分类」以将任务移出当前分类；整批写入在一个事务内完成，失败项只会是勾选后已被删除的任务。
+- After selecting multiple tasks in the task list, their categories can be changed in bulk; the target category supports "Uncategorized", so that a task can be moved out of its current category; the whole batch is written in a single transaction, and the only items that can fail are the tasks that were deleted after they were selected.
 
-#### 修改的功能
+#### Changed Features
 
-- 新建任务的「任务分类」由下拉选择改为可搜索输入框：输入即过滤已有分类，库里没有的名称回车（或点下拉里的「创建」）即时新建并选中，选中项以可移除的 tag 展示；仍限单个分类。
+- The "Task category" of a new task changed from a dropdown to a searchable input box: Typing filters the existing categories, and a name that is not in the database is created and selected immediately on Enter (or by clicking "Create" in the dropdown); the selected item is shown as a removable tag. It is still limited to a single category.
 
-### 对话
+### Conversations
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复会话已选定 LLM 配置、但全局无激活配置时，发送消息被「LLM 未配置，无法对话」拦截的问题。发送前的检查原本只看全局激活配置，而实际执行会优先用会话所选配置，两处解析逻辑不一致；现统一为同一套（会话/Agent 绑定优先，全局兜底）。
-- 无法对话时的提示按状态细分：完全没有配置提示「添加配置」，有配置但未激活提示「激活或为本会话指定一个配置」，不再一律显示「未配置」，便于定位。
+- Fixed the case where a conversation had selected an LLM configuration but there was no globally active configuration, and sending a message was blocked with "LLM not configured, cannot chat". The check before sending only looked at the globally active configuration, while the actual execution prefers the configuration selected in the conversation; the two resolution logics were inconsistent. They are now unified into one (the conversation / agent binding takes precedence, the global one is the fallback).
+- The hint shown when chatting is impossible is now differentiated by state: When there is no configuration at all it says "Add a configuration", and when there is one but it is not active it says "Activate one or specify one for this conversation"; it no longer always shows "Not configured", which makes it easier to pinpoint the problem.
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- 目标已全部达成的任务，主 Agent 经 `add_intent` 下发的意图可被 Worker 直接领取执行、跑完即止：此时 Planner 不再运行（任务无 open 目标即不进规划），避免其重判目标达成而取消刚下发的意图；frontier 抽干后任务回到已完成。主 Agent 下发意图前会依据意图内容反问用户是否将其登记为正式目标，登记则任务恢复常规自主规划。
+- For a task whose goals have all been achieved, the intents dispatched by the main agent via `add_intent` can be claimed and executed directly by a Worker, which stops as soon as it is done: The Planner does not run at that point (a task with no open goal does not enter the planning), which avoids it re-judging that the goals are achieved and cancelling the intent that was just dispatched; once the frontier has been drained the task returns to completed. Before dispatching an intent the main agent asks the user, based on the intent content, whether it should be registered as a formal goal; if it is registered the task resumes its regular autonomous planning.
 
-#### 修改的功能
+#### Changed Features
 
-- `get_worker_trace` / `get_task_worker_trace` 的 `step_ids` 超过一次上限（5 个）时不再直接报错，改为返回前 5 步的完整内容，并在结果中通过 `returned_step_ids` / `omitted_step_ids` / `notice` 告知本次取了哪些、还有哪些未取，并提示「若已足够则无需再取」。传入的重复与非法 id 会先去重、剔除后再计数。
+- When the `step_ids` of `get_worker_trace` / `get_task_worker_trace` exceed the per-call limit (5), they no longer return an error directly; instead the full content of the first 5 steps is returned, and the result reports via `returned_step_ids` / `omitted_step_ids` / `notice` which ones were taken this time and which ones were not, along with the hint "if that is enough there is no need to fetch more". The duplicate and the invalid ids that were passed in are deduplicated and removed before the count.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 任务列表改为按任务 id 降序（最新创建在最前），替换原先的按创建时间排序。同一时刻创建的多个任务时间戳相同、排序不稳定，配合每 10 秒轮询和内存 map 的随机遍历，会导致它们在列表里频繁互换位置。
+- The task list is now sorted by the task id in descending order (the newest created first), replacing the previous sorting by the creation time. Several tasks created at the same moment have the same timestamp and an unstable order, which combined with the 10-second polling and the random iteration of the in-memory map made them swap positions in the list frequently.
 
-### 资产
+### Assets
 
-#### 修复的问题
+#### Fixed Problems
 
-- 修复企业归属重算被单行脏数据打挂：`assets.ip` 存了主机名（Agent 或资产 API 写入）时，`a.ip::inet` 会抛 `22P02`，导致新增/修改企业资产范围和删除企业全部失败并回滚。改用安全转换 `try_inet()`，非法值跳过而不是中断整条语句。
-- 无法解析的 `ip` 不再静默跳过：企业范围保存后会明确提示有多少条资产的 `ip` 不是合法 IP（含具体 id 和取值），提醒这些资产不会被 IP/CIDR 规则归属；同一信息也写入服务端日志，覆盖没有前端响应的路径（删除企业、scopesentry 同步、Agent 写入）。
-- 任务测试范围的 IP/CIDR 匹配同步改用 `try_inet()`，替换原先只检查字符集的正则守卫（`abc.def` 这类全 hex 字母的主机名此前仍会漏过并触发同样的报错）。
+- Fixed the corporate ownership recomputation being brought down by a single row of dirty data: When `assets.ip` holds a hostname (written by an Agent or by the asset API), `a.ip::inet` raises `22P02`, which made the adding/modifying of the company asset scope and the deleting of a company fail and roll back. The safe conversion `try_inet()` is used instead, so that an illegal value is skipped instead of aborting the whole statement.
+- An unparsable `ip` is no longer silently skipped: After saving a company scope it now explicitly reports how many assets have an `ip` that is not a valid IP address (including the specific ids and the values), reminding the user that those assets will not be attributed by the IP/CIDR rules; the same information is also written to the server log, covering the paths without a frontend response (the deleting of a company, the scopesentry sync, the Agent writes).
+- The IP/CIDR matching of the task test scope was switched to `try_inet()` as well, replacing the previous regex guard that only checked the character set (the hostnames made up entirely of hex letters, such as `abc.def`, still slipped through and triggered the same error).
 
-#### 修改的功能
+#### Changed Features
 
-- `ip`、`service`、`endpoint` 资产的 `ip` 字段不再接受主机名：`insert_assets` 和资产 API 会逐条返回带 `index` 的错误，并直接给出改正方法（改用 `type=subdomain` 填 `domain`，或先解析 A/AAAA 记录），Agent 可据此自行修正后重插。同批次中的其他资产不受影响，照常入库。
+- The `ip` field of the `ip`, the `service` and the `endpoint` assets no longer accepts the hostnames: `insert_assets` and the asset API return an error per entry with the `index`, and they directly state how to fix it (use `type=subdomain` and fill in the `domain`, or resolve the A/AAAA record first), so that the Agent can correct it by itself and insert it again. The other assets of the same batch are unaffected and they are stored as usual.
 
-### 贡献者
+### Contributors
 
 - [@neouks](https://github.com/neouks)
 
@@ -955,148 +955,148 @@
 
 ### Worker
 
-#### 新增的功能
+#### New Features
 
-- 运行中的 Worker 支持单项暂停、恢复和取消；暂停保留意图、事实与漏洞，取消会在执行退出后事务性清理当前意图及其直接产物。
-- 增加 `paused` 意图状态、执行栅栏和具名终止原因，防止暂停、取消或任务删除后出现迟到黑板写入。
-- 增加可选任务并发上限；新建、恢复、漏洞深入和队列补位统一通过持久化 FIFO 准入路径。
+- The running Workers support the pausing, the resuming and the cancelling of a single item; the pausing keeps the intents, the facts and the findings, while the cancelling transactionally cleans up the current intent and its direct outputs after the execution has exited.
+- Added the `paused` intent state, an execution barrier and the named termination reasons, which prevent the late blackboard writes after a pause, a cancellation or the deletion of a task.
+- Added an optional task concurrency limit; the creation, the resumption, the vulnerability digging and the queue backfill all go through the same persistent FIFO admission path.
 
-#### 修改的功能
+#### Changed Features
 
-- Worker 单次运行墙钟默认时长由 600 秒调整为 1200 秒；超时任务复活后在下一次真实执行时重新计时。
-- Worker、Planner 和主 Agent 的真实执行状态统一驱动任务状态徽标，修复 Worker 运行时仍显示“空闲”的问题。
-- Worker 会话保留单项控制和当前会话 Token 汇总，模型名称移动到当前会话标题右侧展示。
+- The default wall-clock duration of a single Worker run was changed from 600 seconds to 1200 seconds; a task that timed out restarts the timer at its next real execution when it is revived.
+- The real execution state of the Worker, the Planner and the main agent now drives the task status badge uniformly, fixing the problem where it still showed "Idle" while a Worker was running.
+- The Worker conversation keeps the per-item controls and the token summary of the current conversation, and the model name was moved to the right of the current conversation title.
 
-#### 删除的功能
+#### Removed Features
 
-- 删除 Worker 多选、全选及批量暂停/继续界面，同时移除 Worker 批量控制 API 和 Mock 契约。
-- 删除 Worker 列表行中的 Token 徽标与 Tooltip，底层完整 Token 账本和任务聚合接口继续保留。
+- Removed the Worker multi-select, the select all and the bulk pause / continue interface, together with the Worker bulk control API and the mock contract.
+- Removed the token badge and the tooltip from the rows of the Worker list; the underlying complete token ledger and the task aggregation interface are kept.
 
 ### LLM
 
-#### 新增的功能
+#### New Features
 
-- 任务支持有序 LLM 配置链；明确识别供应商额度不足时自动切换下一配置，并持久化当前配置、耗尽状态和错误摘要。
-- 运行中和暂停任务支持编辑完整配置链、调整顺序和手动切换当前配置，从下一次 LLM 调用生效。
-- 自动切换、手动切换和全链耗尽写入结构化系统活动，并通过任务活动流弹出可去重提醒。
-- 增加任务角色模型解析接口，统一解析 Main Agent、Planner 和 Worker 下一次调用使用的配置与模型。
-- 增加可选的全局 LLM Pool，支持配置调用顺序、指定模型失败兜底、健康状态、冷却恢复和手动重置。
-- 增加始终开启的 LLM 用量账本，按任务、会话、模型和配置聚合输入、输出及缓存 Token。
+- The tasks support an ordered LLM configuration chain; when a provider's quota is clearly identified as insufficient the next configuration is switched to automatically, and the current configuration, the exhaustion state and an error summary are persisted.
+- The running and the paused tasks support editing the complete configuration chain, reordering it and manually switching the current configuration, taking effect from the next LLM call.
+- The automatic switch, the manual switch and the exhaustion of the whole chain are written as structured system activities and they raise a deduplicable notification through the task activity stream.
+- Added a task role model resolution endpoint that uniformly resolves the configuration and the model used by the next call of the Main Agent, the Planner and the Worker.
+- Added an optional global LLM Pool, supporting the configuration of the call order, the fallback for a designated model, the health state, the cooldown recovery and a manual reset.
+- Added an always-on LLM usage ledger that aggregates the input, the output and the cache tokens by task, by conversation, by model and by configuration.
 
-#### 修改的功能
+#### Changed Features
 
-- 目标拆解、Planner、Worker 和主 Agent 共享任务级 LLM runtime（解析优先级见下）。
-- 故障转移只响应明确的额度、余额或账单错误；普通限流、鉴权、网络、服务端和上下文错误不会错误切换。
-- LLM 配置页改为配置卡片列表和右侧抽屉编辑，并提供 Pool 轮询顺序、优先级、排除项、健康状态和恢复操作。
-- 配置链耗尽信息支持窄屏换行；当前模型由会话列表图标改为当前会话标题旁的文字标签和完整 Tooltip。
-- 任务内各角色解析 LLM 的顺序调整为「Agent 绑定 → 任务配置链 → 全局」：显式绑定模型的角色始终跑在该模型上，未绑定角色才落到任务链，任务链为空时再落到全局。
-- 出站代理留空即直连，不再回退 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量（显式 `ARTEX_LLM_PROXY` 不受影响）；代理输入支持带账号密码的 `socks5://user:pass@host:port`。
+- The goal decomposition, the Planner, the Worker and the main agent share the task-level LLM runtime (the resolution priority is described below).
+- The failover only reacts to the explicit quota, balance or billing errors; the ordinary rate limits, the authentication, the network, the server-side and the context errors do not trigger a wrong switch.
+- The LLM configuration page was changed into a list of configuration cards with a right-hand drawer for the editing, and it provides the Pool round-robin order, the priorities, the exclusions, the health state and the recovery actions.
+- The "chain exhausted" message now wraps on the narrow screens; the current model changed from an icon of the conversation list to a text label next to the current conversation title with a complete tooltip.
+- The order in which the roles of a task resolve their LLM was adjusted to "agent binding → task configuration chain → global": A role with an explicitly bound model always runs on that model, only an unbound role falls through to the task chain, and when the task chain is empty it falls through to the global one.
+- An empty outbound proxy now means a direct connection and it no longer falls back to the `HTTP_PROXY`/`HTTPS_PROXY` environment variables (the explicit `ARTEX_LLM_PROXY` is unaffected); the proxy input supports the `socks5://user:pass@host:port` with a username and a password.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 提交前（尚未产出任何输出）的瞬时流式失败在同一 provider 上安全退避重试，显著减少「只跑了一两个工具就中断、无总结、终态 `model_error`」的情况；额度耗尽、上下文过长和 4xx 确定性错误不重试，仍分别交由故障转移与压缩恢复处理。
+- A transient streaming failure before the commit (while nothing has been produced yet) is safely retried with a backoff on the same provider, which significantly reduces the cases of "it ran one or two tools and then broke off, with no summary and a terminal state of `model_error`"; an exhausted quota, an overlong context and the deterministic 4xx errors are not retried and they are still handled by the failover and by the compaction recovery respectively.
 
-#### 删除的功能
+#### Removed Features
 
-- 删除会话列表中的 LLM 图标式标识，避免与 Worker 状态图标混淆。
+- Removed the LLM icon-style marker of the conversation list, to avoid the confusion with the Worker status icons.
 
 ### UI
 
-#### 新增的功能
+#### New Features
 
-- 任务支持全局分类的创建、重命名、删除和筛选；新建任务可直接选择分类。
-- 增加全局任务模板 CRUD 和右侧管理抽屉；新建任务可加载预设描述与目标，也可将当前内容另存为模板。
-- 新建任务支持关联多个来源任务和多个企业资产范围；企业范围通过单个多行文本框自动识别域名、URL、IP、CIDR、ICP 和企业关键词。
-- 任务测试资产支持实时新增和删除，记录人工、企业、继承或 Agent 发现等来源；Worker 会话标题旁显示当前测试资产及来源摘要。
-- 发现页按任务分组并提供组内独立分页，支持为漏洞填写描述并创建高优先级深入意图。
-- 对话支持重命名、置顶、取消置顶和删除；任务列表支持当前页批量暂停与继续。
-- 流量详情和工具执行详情改为右侧抽屉；HTTP 报文补齐 `Host` 并高亮请求行、状态码、Header、JSON 和标记语言正文。
-- 任务列表操作列新增「详情」与「暂停/继续」按钮；会话发送键位可在系统设置中配置（`Enter` / `Cmd+Enter` 等），Web 搜索区新增代理输入框。
-- 会话标题右侧徽标改为显示 LLM 配置名称，模型 ID 移至 hover Tooltip；任务可设置可选名称，任务列表新增名称列与搜索（空则回退到描述）。
-- 技能页增加使用次数、最近使用时间和缺失依赖统计，便于定位未生效或未安装的技能。
+- The tasks support the creation, the renaming, the deletion and the filtering of the global categories; a new task can pick its category directly.
+- Added the CRUD of the global task templates and a right-hand management drawer; a new task can load the preset description and goals, and the current content can be saved as a template as well.
+- A new task can be linked to several source tasks and to several company asset scopes; the company scopes are entered through a single multi-line text box that automatically recognises the domains, the URLs, the IPs, the CIDRs, the ICP numbers and the company keywords.
+- The task test assets support adding and removing them in real time, recording the source such as manual, company, inherited or found by an Agent; the current test assets and a summary of their sources are shown next to the Worker conversation title.
+- The findings page is grouped by task and it offers an independent pagination inside each group, and it supports filling in a description for a finding and creating a high-priority digging intent.
+- The conversations support the renaming, the pinning, the unpinning and the deleting; the task list supports pausing and continuing in bulk for the current page.
+- The traffic details and the tool execution details were changed into right-hand drawers; the HTTP message now completes the `Host` and it highlights the request line, the status code, the headers, the JSON and the body of a markup language.
+- The action column of the task list gained the "Details" and the "Pause/Resume" buttons; the send key of a conversation can be configured in the system settings (`Enter` / `Cmd+Enter` and so on), and the web search area gained a proxy input field.
+- The badge on the right of the conversation title now shows the LLM configuration name, and the model ID moved into the hover tooltip; a task can be given an optional name, and the task list gained a name column and a search (falling back to the description when it is empty).
+- The skills page gained the usage count, the last used time and the missing dependency statistics, which makes it easy to locate the skills that do not take effect or that are not installed.
 
-#### 修改的功能
+#### Changed Features
 
-- 任务标题改为可聚焦详情链接；任务资产、企业资产、发现任务组和组内漏洞使用服务端真实分页、稳定排序与精确总数。
-- 新增企业改用右侧抽屉，范围录入统一为多行文本并提供实时识别、校验和类型预览。
-- 主 Agent 输入框支持自动增长、`Enter` 发送、`Shift+Enter` 换行，并避免中文输入法组合态误发送。
-- Agent 预览、任务报告和相关详情统一使用共享 Markdown 渲染；删除确认、长错误和移动端抽屉宽度统一修复。
-- 任务模板选择框以模板名称显示和搜索、以模板 ID 提交；恢复系统原始字体尺寸，应用版本统一显示为 `0.3.3`。
-- 任务总计和当前会话 Token 只高亮输入、缓存读取和输出数值；发送按钮使用更简洁的上箭头图标。
-- 任务总览的测试范围显示企业名称而非 ID。
+- The task title became a focusable details link; the task assets, the company assets, the finding task groups and the findings inside a group use the real server-side pagination, a stable sort and the exact totals.
+- Adding a company now uses a right-hand drawer, and the scope entry was unified into a multi-line text with a real-time recognition, a validation and a type preview.
+- The main agent input box supports the auto-growing, the `Enter` to send and the `Shift+Enter` for a newline, and it avoids an accidental send while an IME composition is active.
+- The agent preview, the task reports and the related details all use the shared Markdown rendering; the delete confirmation, the long errors and the mobile drawer widths were fixed consistently.
+- The task template selection box displays and searches by the template name and it submits the template id; the original system font size was restored, and the application version is uniformly displayed as `0.3.3`.
+- The task totals and the tokens of the current conversation only highlight the input, the cache read and the output values; the send button uses a simpler upward arrow icon.
+- The test scope of the task overview shows the company name instead of the id.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 含点号的普通文本不再被误判为 ICP 备案号。
-- 修复变量目录中与全局运行时变量（如 `{{.Now}}`）撞名，导致 Agent 编辑器变量列表渲染出重复 key 的问题。
+- The ordinary text containing a dot is no longer misjudged as an ICP filing number.
+- Fixed the collision between the variable catalogue and the global runtime variables (such as `{{.Now}}`), which made the Agent editor render duplicate keys in the variable list.
 
-#### 删除的功能
+#### Removed Features
 
-- 删除任务卡片独立“进入”按钮，统一点击任务标题进入详情。
-- 删除仪表盘“新建任务”按钮、新增企业的 Logo URL 输入项，以及发现页顶部和任务分组中的漏洞数量 Badge。
-- 撤销全局字体增大 10% 的样式，并删除会话列表中的 Worker 选择框、模型图标和行级 Token 统计。
+- Removed the standalone "Enter" button of the task cards; clicking the task title now consistently opens the details.
+- Removed the "New task" button of the dashboard, the logo URL input of the "add company" form, and the finding count badges at the top of the findings page and inside the task groups.
+- Reverted the style that increased the global font size by 10%, and removed the worker selection box, the model icon and the row-level token statistics from the conversation list.
 
 ### Agent
 
-#### 新增的功能
+#### New Features
 
-- 新任务可直接关联多个已有任务，实时只读继承直接来源任务的目标、事实、漏洞、已完成意图、资产范围和黑板上下文。
-- 黑板读取工具支持按需查询来源任务节点、事实、漏洞和执行轨迹；继承节点带来源标记且所有写工具拒绝修改。
-- 企业范围工具支持域名、URL、IP、CIDR、ICP 和企业关键词；关键词仅作为 Agent 范围提示，不参与资产自动归属。
-- 漏洞深入操作会在原任务创建带资产锚点和 `derived_from` 边的高优先级人工 Worker 意图。
-- 总览新增「目标管理」卡片，支持人工查看、新增、修改和删除目标；新增或修改会通知 Planner 并复活任务，删除硬删目标节点（级联删边与锚点）但不复活。
-- 主 Agent 默认获得 `steer_work` 工具，可对运行中的 Worker 实时注入纠偏指令而不打断、不丢失进展（仍校验意图归属本任务）。
+- A new task can be linked directly to several existing tasks and it read-only inherits in real time the goals, the facts, the findings, the completed intents, the asset scope and the blackboard context of its direct source tasks.
+- The blackboard reading tools support querying the source task nodes, the facts, the findings and the execution traces on demand; the inherited nodes carry a source marker and all the write tools refuse to modify them.
+- The company scope tools support the domains, the URLs, the IPs, the CIDRs, the ICP numbers and the company keywords; the keywords only serve as a scope hint for the agent and they do not take part in the automatic asset attribution.
+- The vulnerability digging operation creates a high-priority manual Worker intent in the original task, with the asset anchors and a `derived_from` edge.
+- The overview gained a "Goal management" card that supports viewing, adding, modifying and deleting the goals manually; adding or modifying one notifies the Planner and revives the task, while deleting one hard-deletes the goal node (cascading the deletion of the edges and of the anchors) without reviving the task.
+- The main agent now obtains the `steer_work` tool by default, which can inject the correction instructions into a running Worker in real time without interrupting it and without losing its progress (it still verifies that the intent belongs to the current task).
 
-#### 修改的功能
+#### Changed Features
 
-- 来源任务意图不进入新任务 frontier，新任务继续使用独立 exploration、执行队列、工作目录和对话历史。
-- 删除运行中的意图不再销毁数据：改为停到 `stopped`、要求填写删除原因、把原因作为事实挂到该意图并写入 payload，规划者按 `cancelled` 触发感知（保留意图内容与原因）。
-- 主 Agent 对话改为服务端活动流驱动，发送失败可恢复输入；打开会话时自动贴底并在详情懒加载后保持最后回复可见。
-- 任务暂停会终止当前 Main Agent、Planner 和 Worker 调用，但不阻止暂停期间用户主动发起新的主 Agent 编排会话。
-- 取消、关闭和流式中断统一保留真实终止原因、已生成内容、运行轮数、耗时、Token 与未返回工具调用。
+- The intents of the source task do not enter the frontier of the new task; the new task keeps using its own exploration, execution queue, working directory and conversation history.
+- Deleting a running intent no longer destroys the data: It is instead stopped at `stopped`, a deletion reason is required, the reason is attached to the intent as a fact and it is written into the payload, and the planner perceives it as a `cancelled` trigger (the content of the intent and the reason are kept).
+- The main agent conversation is now driven by the server-side activity stream, and a failed send can restore the input; when a conversation is opened it automatically sticks to the bottom and it keeps the last reply visible after the details are lazily loaded.
+- Pausing a task terminates the current Main Agent, the Planner and the Worker calls, but it does not prevent the user from starting a new main agent orchestration conversation during the pause.
+- The cancellation, the closing and the interruption of a stream uniformly keep the real termination reason, the generated content, the number of the rounds run, the elapsed time, the tokens and the tool calls that were not returned.
 
-#### 删除的功能
+#### Removed Features
 
-- 删除主 Agent 客户端乐观消息回显，避免暂停、失败或并发活动下出现重复消息和跨会话串流。
+- Removed the optimistic message echo of the main agent client, which avoids the duplicated messages and the streams bleeding across the conversations under a pause, a failure or a concurrent activity.
 
-### 约束
+### Constraints
 
-#### 新增的功能
+#### New Features
 
-- 目标拆解阶段先抽取操作约束（allow/deny）再拆目标，主 Agent 运行时可补充；约束按最高优先级注入 Planner 与 Worker 系统提示，去偏后多样性与拓面探索显式服从约束。
-- 总览新增「约束管理」卡片与增删改接口；约束注入范围可按 Planner / Worker 分别开关（默认都开，每轮读取、即时生效）。新表 `task_constraints` 使用 `CREATE TABLE IF NOT EXISTS`，旧库自动补建。
+- The goal decomposition stage first extracts the operating constraints (allow/deny) and only then decomposes the goals, and the main agent can add more while it is running; the constraints are injected with the highest priority into the system prompts of the Planner and of the Worker, and the diversity and the broad exploration after the de-biasing explicitly obey the constraints.
+- The overview gained a "Constraint management" card and the create/read/update/delete endpoints; the scope of the constraint injection can be switched on and off separately for the Planner and for the Worker (both on by default, read every round and effective immediately). The new table `task_constraints` uses `CREATE TABLE IF NOT EXISTS`, and it is created automatically in the old databases.
 
-### 拦截
+### Interception
 
-#### 新增的功能
+#### New Features
 
-- 命令拦截在正则/字符串规则之外新增模型兜底审批：一条规则都未命中时由模型做 `ALLOW`/`ASK`/`DENY` 语义判定，失败回退动作与审批超时动作可配置；拦截页拆分「拦截规则 / 模型配置」两个 Tab，模型判定结果标注 `[模型]` 前缀与理由。
+- The command interception gained a model fallback approval in addition to the regex/string rules: When no rule matches, the model performs the `ALLOW`/`ASK`/`DENY` semantic decision; the fallback action on the failure and the action on an approval timeout are configurable; the interception page is split into two tabs, "Interception rules / Model configuration", and the model decisions are labelled with the `[Model]` prefix and the reason.
 
-#### 修复的问题
+#### Fixed Problems
 
-- 加固裁判输出解析，避免正确的 `DENY` 判定被误当作放行。
+- Hardened the parsing of the arbiter output, so that a correct `DENY` decision is not mistaken for an approval.
 
-### 流量
+### Traffic
 
-#### 修改的功能
+#### Changed Features
 
-- 流量录制改为整条 exchange 落 SQLite（大正文溢出到按 hash 去重的 blob 桶），文本正文建 trigram 全文索引，支持任意子串与中文搜索；删除退化为单条 SQL 事务，从数小时降到毫秒级且期间不再停摆录制。新增大 body 流式下载与 `traffic_search` 全文参数；旧文件树数据免迁移，仍可读、可搜、可删。
+- The traffic recording now writes the whole exchange to SQLite (the large bodies spill into a blob bucket deduplicated by hash), a trigram full-text index is built for the text bodies, and it supports the search of any substring as well as of the Chinese text; the deletion degenerated into a single SQL transaction, going from several hours to milliseconds and it no longer stalls the recording in the meantime. Added the streaming download of the large bodies and the full-text parameter of `traffic_search`; the old file-tree data needs no migration and it is still readable, searchable and deletable.
 
-### 任务与资产
+### Tasks and Assets
 
-#### 新增的功能
+#### New Features
 
-- 创建任务新增「资产覆盖度功能」开关（默认开）：关闭后不计算与展示覆盖度、态势图只显示资产、不自动累积 `task_scope`，相关工具从 Planner / 主 Agent 剔除；企业关联不受此开关影响。
-- `insert_assets` 每条资产新增 `related` 标记（默认 `true`）：仅在开启覆盖度时生效，`false` 只入共享资产库、不计入本任务覆盖度（如顺带发现的旁站或无关资产）。
-- 企业范围和任务测试资产统一支持域名、URL、IP、CIDR、ICP 与关键词文本识别；域名/IP 可创建或复用全局资产，CIDR/ICP/关键词保留为任务范围上下文。
+- The creation of a task gained an "asset coverage feature" switch (on by default): When it is off the coverage is neither computed nor displayed, the state graph only shows the assets, the `task_scope` is not accumulated automatically, and the related tools are removed from the Planner / from the main agent; the company association is not affected by this switch.
+- `insert_assets` gained a `related` flag per asset (default `true`): It only takes effect when the coverage is enabled, and the `false` only puts the asset into the shared asset library without counting it towards the coverage of the current task (for example an incidental side site or an irrelevant asset).
+- The company scopes and the task test assets uniformly support the text recognition of the domains, the URLs, the IPs, the CIDRs, the ICP numbers and the keywords; the domains/IPs can create or reuse a global asset, while the CIDRs/ICP numbers/keywords are kept as the context of the task scope.
 
-### 构建
+### Build
 
-- `build.sh --release` 支持一次构建 Linux amd64/arm64、macOS amd64/arm64 和 Windows amd64，并生成带 `skills/`、配置示例和 README 的 zip 发布包。
-- 使用 Go linker 去除调试信息并生成 zip 发布包；UPX 改为显式可选，避免其自解压 ELF 在部分 Linux 环境启动时发生段错误。
-- Release Workflow 对 Linux amd64 二进制执行启动冒烟测试，并随发布包提供 `SHA256SUMS`。
+- `build.sh --release` supports building the Linux amd64/arm64, the macOS amd64/arm64 and the Windows amd64 in one go, and it generates a zip release package containing the `skills/`, a configuration example and the README.
+- The debug information is stripped with the Go linker and a zip release package is generated; the UPX became explicitly optional, which avoids the segmentation fault that its self-extracting ELF caused at the startup on some of the Linux environments.
+- The Release Workflow runs a startup smoke test on the Linux amd64 binary and it ships the `SHA256SUMS` with the release package.
 
-### 贡献者
+### Contributors
 
 - [@neouks](https://github.com/neouks)
 
@@ -1104,39 +1104,39 @@
 
 ### Added
 
-- 新建任务支持关联多个已有任务，实时、只读继承直接来源任务的事实、漏洞、已完成意图、资产范围和黑板上下文；新任务仍使用独立的执行队列、工作目录和会话历史。
-- 任务支持有序 LLM 配置链。明确识别到供应商额度不足时自动切换到下一配置，并持久化当前配置、耗尽状态和结构化审计活动。
-- 运行中和暂停任务支持编辑 LLM 配置链、调整顺序及手动切换当前配置；自动切换、手动切换和全链耗尽会在任务详情页提示。
-- 运行中的 Worker 支持暂停、恢复和取消。暂停保留黑板数据，取消会在 Worker 停止写入后事务性清理该意图及其直接产出的事实、漏洞和执行记录。
-- 删除任务可选择同时清理关联资产、流量、漏洞和任务落地文件，并增加删除屏障、并发保护和可审计的删除统计。
-- 增加可选的任务并发上限；达到上限的新任务按 FIFO 排队，并在运行槽位释放后自动启动。
-- 增加任务资产分页、公司资产分页、任务分类统计及分页意图 Mock 契约。
-- 增加 `build.sh` 单二进制构建脚本，支持静态前端导出、资源嵌入、跨平台目标和构建版本注入。
+- A new task can be linked to several existing tasks and it read-only inherits in real time the facts, the findings, the completed intents, the asset scope and the blackboard context of its direct source tasks; the new task still uses an independent execution queue, working directory and conversation history.
+- The tasks support an ordered LLM configuration chain. When a provider's quota is clearly identified as insufficient the next configuration is switched to automatically, and the current configuration, the exhaustion state and the structured audit activities are persisted.
+- The running and the paused tasks support editing the LLM configuration chain, reordering it and manually switching the current configuration; the automatic switch, the manual switch and the exhaustion of the whole chain are indicated on the task details page.
+- The running Workers support the pausing, the resuming and the cancelling. The pausing keeps the blackboard data, and the cancelling transactionally cleans up the intent and its directly produced facts, findings and execution records after the Worker has stopped writing.
+- The deletion of a task can optionally clean up the associated assets, the traffic, the findings and the files materialised by the task, and it adds a deletion barrier, a concurrency protection and auditable deletion statistics.
+- Added an optional task concurrency limit; a new task that reaches the limit is queued in the FIFO order and it starts automatically once a run slot is released.
+- Added the pagination of the task assets, the pagination of the company assets, the task category statistics and the mock contract for the paginated intents.
+- Added the `build.sh` single-binary build script, which supports the static frontend export, the resource embedding, the cross-platform targets and the build version injection.
 
 ### Changed
 
-- 任务级显式 LLM 配置链与现有全局 LLM Pool 并存；显式链继续采用严格的额度故障转移语义，无显式链时沿用 Agent 绑定和全局配置规则。
-- 主 Agent 输入框支持自动增长的多行输入，`Enter` 发送、`Shift+Enter` 换行，并避免中文输入法组合态误发送。
-- Planner、Worker 和主 Agent 共享任务级 LLM runtime；任务链使用候选模型中最小上下文窗口作为安全压缩阈值。
-- 任务详情页按真实 LLM 调用状态展示运行、空闲和暂停状态；来源任务的事实、漏洞、意图、资产引用和图谱节点统一标记来源并保持只读。
-- Agent 预览、任务报告和相关详情视图统一使用共享 Markdown 渲染组件。
-- LLM 模型配置采用卡片和抽屉交互，模型列表在抽屉内支持独立滚动。
-- 任务暂停不再拦截主 Agent 对话：主 Agent 编排会话独立于任务暂停，暂停中仍可继续发送新消息（暂停只终止当前进行中的那一轮）。
-- Worker 单次 run 的墙钟默认时长由 600 秒调整为 1200 秒。
+- The task-level explicit LLM configuration chain coexists with the existing global LLM Pool; the explicit chain keeps the strict quota failover semantics, and without an explicit chain the agent binding and the global configuration rules apply as before.
+- The main agent input box supports an auto-growing multi-line input, the `Enter` to send and the `Shift+Enter` for a newline, and it avoids an accidental send while an IME composition is active.
+- The Planner, the Worker and the main agent share the task-level LLM runtime; the task chain uses the smallest context window among the candidate models as the safe compaction threshold.
+- The task details page shows the running, the idle and the paused states according to the real LLM call state; the facts, the findings, the intents, the asset references and the graph nodes of the source tasks are uniformly tagged with their source and kept read-only.
+- The agent preview, the task reports and the related detail views uniformly use the shared Markdown rendering component.
+- The LLM model configuration uses a card and a drawer interaction, and the model list supports an independent scrolling inside the drawer.
+- The pausing of a task no longer blocks the main agent conversation: The main agent orchestration conversation is independent of the task pause, and the new messages can still be sent while it is paused (the pause only terminates the round that is currently in progress).
+- The default wall-clock duration of a single Worker run was changed from 600 seconds to 1200 seconds.
 
 ### Fixed
 
-- 移除主 Agent 控制台的乐观回显，改为纯服务端数据渲染，修复暂停或发送失败等场景下消息错乱、串入其他会话内容的问题。
-- 打开主 Agent 会话默认滚动到底并完整显示最后一条回复：最后一条回复的完整内容懒加载展开后自动贴底，不再被顶出屏幕。
-- 修复暂停任务后主 Agent 会话仍继续运行，以及编排 Agent 暂停任务时未同步停止主 Agent 的问题。
-- 修复任务完成、Planner、Worker 或主 Agent 实际运行时，任务状态徽标与操作按钮状态不同步的问题。
-- 修复 Worker 取消、任务删除和并发写入之间可能产生迟到黑板写入或残留文件的问题。
-- 修复 Markdown 预览失效、删除确认长文本溢出、移动端宽度和部分任务详情按钮未对齐的问题。
-- 为所有 Agent 取消路径增加具名终止原因，活动详情可显示取消方、终态、运行轮数、耗时、Token 使用量和未返回的工具调用。
-- 修复后端关闭时父 context 可能抢先覆盖具名 `shutdown` 原因的竞态，以及中文活动摘要按字节截断导致乱码的问题。
-- 修复带部分流式输出的取消事件丢失真实终止原因的问题，同时保留取消前已生成的内容。
+- Removed the optimistic echo of the main agent console and switched to a pure server-side data rendering, fixing the garbled messages and the bleeding of the other conversations' content in the scenarios such as a pause or a failed send.
+- Opening a main agent conversation now scrolls to the bottom by default and displays the last reply completely: Once the full content of the last reply is lazily loaded and expanded it automatically sticks to the bottom and it is no longer pushed out of the screen.
+- Fixed the main agent conversation still running after the task was paused, and the problem that the orchestrating agent did not stop the main agent in sync when it paused a task.
+- Fixed the desynchronisation of the task status badge and of the state of the action buttons when a task was completed or when the Planner, the Worker or the main agent was actually running.
+- Fixed the possible late blackboard writes or the leftover files between a Worker cancellation, a task deletion and a concurrent write.
+- Fixed the broken Markdown preview, the overflow of the long text of the delete confirmation, the mobile width and the misalignment of some of the task details buttons.
+- Added the named termination reasons to all the agent cancellation paths, and the activity details can show who cancelled it, the terminal state, the number of the rounds run, the elapsed time, the token usage and the tool calls that were not returned.
+- Fixed the race where the parent context could preemptively overwrite the named `shutdown` reason when the backend shuts down, and the garbling caused by truncating the Chinese activity summaries by the byte.
+- Fixed the cancellation events with a partial streaming output losing the real termination reason, while keeping the content generated before the cancellation.
 
-### 贡献者
+### Contributors
 
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)

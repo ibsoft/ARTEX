@@ -1003,9 +1003,9 @@ func (g *TransparentGateway) HandleUDPPacket(srcAddr, origDst *net.UDPAddr, payl
 	policy := NormalizeUDPPolicy(g.backend.UDPPolicy())
 	upstream := g.backend.ResolveUpstream(src)
 	if policy == UDPPolicyBlock || (policy == UDPPolicyBlockOnProxy && upstream != nil) {
-		reason := "UDP 流量已被策略阻断"
+		reason := "the UDP traffic was blocked by the policy"
 		if upstream != nil {
-			reason = "已启用出口代理，为防止真实出口 IP 泄露已阻断直连 UDP（OPSEC）"
+			reason = "the egress proxy is enabled, so the direct UDP was blocked to prevent leaking the real egress IP (OPSEC)"
 		}
 		g.recordBlockedUDP(now, src, srcAddr.Port, dstIP, dstHost, dstPort, payload, &BlockDecision{
 			Reason:   reason,

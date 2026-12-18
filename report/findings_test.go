@@ -16,36 +16,36 @@ func TestFindingFilenameValidUTF8AndZipFlag(t *testing.T) {
 		finding *db.DBFinding
 	}{
 		{
-			name: "long chinese title offset 0",
+			name: "long non-ascii title offset 0",
 			finding: &db.DBFinding{
 				ID:       101,
 				Severity: "high",
-				Name:     strings.Repeat("漏洞", 30),
+				Name:     strings.Repeat("é", 70),
 			},
 		},
 		{
-			name: "long chinese title offset 1",
+			name: "long non-ascii title offset 1",
 			finding: &db.DBFinding{
 				ID:       102,
 				Severity: "critical",
-				Name:     "a" + strings.Repeat("注入", 30),
+				Name:     "a" + strings.Repeat("ü", 70),
 			},
 		},
 		{
-			name: "long chinese title offset 2",
+			name: "long non-ascii title offset 2",
 			finding: &db.DBFinding{
 				ID:       103,
 				Severity: "medium",
-				Name:     "ab" + strings.Repeat("越权", 30),
+				Name:     "ab" + strings.Repeat("ñ", 70),
 			},
 		},
 		{
-			name: "long consolidated case chinese title",
+			name: "long consolidated case non-ascii title",
 			finding: &db.DBFinding{
 				ID:           104,
 				ExportCaseID: 12,
 				Severity:     "high",
-				Name:         "后台管理接口未授权访问与任意文件读取漏洞" + strings.Repeat("详细描述", 15),
+				Name:         "Ünïcödé admin API access and arbitrary file read" + strings.Repeat("é", 30),
 			},
 		},
 	}

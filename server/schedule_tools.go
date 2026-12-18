@@ -35,7 +35,7 @@ func parseInt64SliceFlexible(raws []json.RawMessage) ([]int64, error) {
 	for _, r := range raws {
 		id, ok := parseInt64Flexible(r)
 		if !ok {
-			return nil, fmt.Errorf("无效的任务 ID: %s", string(r))
+			return nil, fmt.Errorf("Invalid task ID: %s", string(r))
 		}
 		if !seen[id] {
 			seen[id] = true
@@ -52,15 +52,15 @@ func serverClockMeta(now time.Time) (string, string, int) {
 
 func (s *Server) toolListTaskSchedules() actool.CoreTool {
 	return roTool("list_task_schedules",
-		"查看所有定时日历计划任务（包含当前服务器时间与时区、规则类型、起止时间、关联任务、代理配置、状态与下次触发时间）。",
+		"List every scheduled calendar task (including the current server time and timezone, the rule type, the start/end times, the linked tasks, the proxy configuration, the status and the next trigger time).",
 		objSchema(map[string]any{}),
 		func(context.Context, json.RawMessage) (actool.Result, error) {
 			if s.m.pg == nil {
-				return actool.Errorf("数据库未初始化"), nil
+				return actool.Errorf("The database is not initialized"), nil
 			}
 			items, err := s.m.pg.ListTaskSchedules()
 			if err != nil {
-				return actool.Errorf("查询计划任务失败: " + err.Error()), nil
+				return actool.Errorf("Failed to query the scheduled tasks: " + err.Error()), nil
 			}
 			dtos := make([]map[string]any, 0, len(items))
 			for _, item := range items {
@@ -78,29 +78,29 @@ func (s *Server) toolListTaskSchedules() actool.CoreTool {
 
 func (s *Server) toolCreateTaskSchedule() actool.CoreTool {
 	return wrTool("create_task_schedule",
-		"创建一个定时日历计划任务，按指定日历时间窗口自动控制一个或多个任务的运行与暂停（并可选绑定出口代理/代理池）。\n"+
-			"- schedule_type=weekly：按周重复，weekdays 填 1-7（1=周一…7=周日），start_time 必填（HH:MM），end_time 可选（留空表示开始后持续运行；早于 start_time 表示跨午夜到次日）。\n"+
-			"- schedule_type=once：一次性或跨多天区间，run_date 必填（YYYY-MM-DD），end_date 可选（YYYY-MM-DD），start_time 必填，end_time 可选。\n"+
-			"- 创建前可先用 list_task_schedules 查看当前 server_time，或用 list_tasks 查看任务 ID。",
+		"Create a scheduled calendar task that automatically starts and pauses one or more tasks inside a given calendar window (optionally binding an egress proxy/proxy pool).\n"+
+			"- schedule_type=weekly: repeats every week, weekdays takes 1-7 (1=Monday...7=Sunday), start_time is required (HH:MM), end_time is optional (leave it empty to keep running after the start; a value earlier than start_time means it runs across midnight into the next day).\n"+
+			"- schedule_type=once: a single run or a multi-day range, run_date is required (YYYY-MM-DD), end_date is optional (YYYY-MM-DD), start_time is required and end_time is optional.\n"+
+			"- Before creating one you can call list_task_schedules to see the current server_time, or list_tasks to see the task IDs.",
 		objSchema(map[string]any{
-			"name":              strParam("计划名称（必填）"),
-			"schedule_type":     map[string]any{"type": "string", "enum": []string{"once", "weekly"}, "description": "规则类型：once=一次性，weekly=按周重复"},
-			"start_time":        strParam("开始时间，格式 HH:MM（如 18:00）"),
-			"end_time":          strParam("结束时间，格式 HH:MM（可选；留空=持续运行，小于 start_time=次日结束）"),
-			"run_date":          strParam("开始日期 YYYY-MM-DD（schedule_type=once 时必填）"),
-			"end_date":          strParam("结束日期 YYYY-MM-DD（可选，仅 schedule_type=once 跨多天时使用）"),
-			"weekdays":          map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "按周重复的星期列表 1-7（1=周一…7=周日；schedule_type=weekly 时必填）"},
-			"timezone_mode":     map[string]any{"type": "string", "enum": []string{"beijing", "system"}, "description": "时区模式：beijing=北京时间（默认），system=服务器当前时区"},
-			"enabled":           map[string]any{"type": "boolean", "description": "是否启用，默认 true"},
-			"start_immediately": map[string]any{"type": "boolean", "description": "保存后是否立即运行关联任务，默认 false"},
-			"task_ids":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "关联的任务 ID 列表（可传数字或字符串）"},
-			"proxy_mode":        map[string]any{"type": "string", "enum": []string{"inherit", "direct", "pool", "proxy"}, "description": "可选：计划触发时应用到关联任务的代理模式"},
-			"proxy_pool_id":     strParam("可选（proxy_mode=proxy 时）：代理池节点 ID 或名称"),
-			"proxy_url":         strParam("可选（proxy_mode=proxy 且未指定 proxy_pool_id 时）：自定义代理 URL"),
+			"name":              strParam("Schedule name (required)"),
+			"schedule_type":     map[string]any{"type": "string", "enum": []string{"once", "weekly"}, "description": "Rule type: once=single run, weekly=repeats every week"},
+			"start_time":        strParam("Start time, format HH:MM (e.g. 18:00)"),
+			"end_time":          strParam("End time, format HH:MM (optional; empty = keep running, earlier than start_time = ends on the next day)"),
+			"run_date":          strParam("Start date YYYY-MM-DD (required when schedule_type=once)"),
+			"end_date":          strParam("End date YYYY-MM-DD (optional, only used when schedule_type=once spans several days)"),
+			"weekdays":          map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Weekday list 1-7 for a weekly rule (1=Monday...7=Sunday; required when schedule_type=weekly)"},
+			"timezone_mode":     map[string]any{"type": "string", "enum": []string{"beijing", "system"}, "description": "Timezone mode: beijing=Beijing time (default), system=the current server timezone"},
+			"enabled":           map[string]any{"type": "boolean", "description": "Whether the schedule is enabled, defaults to true"},
+			"start_immediately": map[string]any{"type": "boolean", "description": "Whether to run the linked tasks right after saving, defaults to false"},
+			"task_ids":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "List of linked task IDs (numbers or strings)"},
+			"proxy_mode":        map[string]any{"type": "string", "enum": []string{"inherit", "direct", "pool", "proxy"}, "description": "Optional: the proxy mode applied to the linked tasks when the schedule triggers"},
+			"proxy_pool_id":     strParam("Optional (when proxy_mode=proxy): proxy pool node ID or name"),
+			"proxy_url":         strParam("Optional (when proxy_mode=proxy and no proxy_pool_id is given): custom proxy URL"),
 		}, "name", "schedule_type", "start_time"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if s.m.pg == nil {
-				return actool.Errorf("数据库未初始化"), nil
+				return actool.Errorf("The database is not initialized"), nil
 			}
 			var a struct {
 				Name             string            `json:"name"`
@@ -119,7 +119,7 @@ func (s *Server) toolCreateTaskSchedule() actool.CoreTool {
 				ProxyURL         string            `json:"proxy_url"`
 			}
 			if err := json.Unmarshal(in, &a); err != nil {
-				return actool.Errorf("参数无效: " + err.Error()), nil
+				return actool.Errorf("Invalid arguments: " + err.Error()), nil
 			}
 			taskIDs, err := parseInt64SliceFlexible(a.TaskIDs)
 			if err != nil {
@@ -147,11 +147,11 @@ func (s *Server) toolCreateTaskSchedule() actool.CoreTool {
 			}
 			input := s.scheduleInput(req, nil)
 			if err := s.validateScheduleProxy(&input, nil); err != nil {
-				return actool.Errorf("代理配置无效: " + err.Error()), nil
+				return actool.Errorf("Invalid proxy configuration: " + err.Error()), nil
 			}
 			item, err := s.m.pg.CreateTaskSchedule(input)
 			if err != nil {
-				return actool.Errorf("创建计划任务失败: " + err.Error()), nil
+				return actool.Errorf("Failed to create the scheduled task: " + err.Error()), nil
 			}
 			s.applyScheduleProxyToTasks(item)
 			if req.StartImmediately && item.Enabled {
@@ -163,27 +163,27 @@ func (s *Server) toolCreateTaskSchedule() actool.CoreTool {
 
 func (s *Server) toolUpdateTaskSchedule() actool.CoreTool {
 	return wrTool("update_task_schedule",
-		"修改已有定时日历计划任务（仅需传要变更的字段，未传字段保持原值）。可修改时间窗、星期、关联任务、启停状态或代理/代理池配置。",
+		"Modify an existing scheduled calendar task (only pass the fields you want to change; the others keep their current value). You can change the time window, the weekdays, the linked tasks, the enabled state or the proxy/proxy pool configuration.",
 		objSchema(map[string]any{
-			"schedule_id":       strParam("要修改的计划任务 ID（必填）"),
-			"name":              strParam("可选：新名称"),
-			"enabled":           map[string]any{"type": "boolean", "description": "可选：启用或暂停该计划"},
-			"schedule_type":     map[string]any{"type": "string", "enum": []string{"once", "weekly"}, "description": "可选：规则类型"},
-			"timezone_mode":     map[string]any{"type": "string", "enum": []string{"beijing", "system"}, "description": "可选：时区模式"},
-			"run_date":          strParam("可选：开始日期 YYYY-MM-DD"),
-			"end_date":          strParam("可选：结束日期 YYYY-MM-DD（传空字符串清除）"),
-			"weekdays":          map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "可选：星期列表 1-7"},
-			"start_time":        strParam("可选：开始时间 HH:MM"),
-			"end_time":          strParam("可选：结束时间 HH:MM（传空字符串表示持续运行）"),
-			"start_immediately": map[string]any{"type": "boolean", "description": "可选：是否立即运行"},
-			"task_ids":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "可选：替换关联任务 ID 列表"},
-			"proxy_mode":        map[string]any{"type": "string", "enum": []string{"inherit", "direct", "pool", "proxy"}, "description": "可选：代理模式"},
-			"proxy_pool_id":     strParam("可选：代理池节点 ID 或名称"),
-			"proxy_url":         strParam("可选：自定义代理 URL"),
+			"schedule_id":       strParam("ID of the scheduled task to modify (required)"),
+			"name":              strParam("Optional: new name"),
+			"enabled":           map[string]any{"type": "boolean", "description": "Optional: enable or pause this schedule"},
+			"schedule_type":     map[string]any{"type": "string", "enum": []string{"once", "weekly"}, "description": "Optional: rule type"},
+			"timezone_mode":     map[string]any{"type": "string", "enum": []string{"beijing", "system"}, "description": "Optional: timezone mode"},
+			"run_date":          strParam("Optional: start date YYYY-MM-DD"),
+			"end_date":          strParam("Optional: end date YYYY-MM-DD (pass an empty string to clear it)"),
+			"weekdays":          map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Optional: weekday list 1-7"},
+			"start_time":        strParam("Optional: start time HH:MM"),
+			"end_time":          strParam("Optional: end time HH:MM (pass an empty string to keep running)"),
+			"start_immediately": map[string]any{"type": "boolean", "description": "Optional: whether to run immediately"},
+			"task_ids":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Optional: replace the list of linked task IDs"},
+			"proxy_mode":        map[string]any{"type": "string", "enum": []string{"inherit", "direct", "pool", "proxy"}, "description": "Optional: proxy mode"},
+			"proxy_pool_id":     strParam("Optional: proxy pool node ID or name"),
+			"proxy_url":         strParam("Optional: custom proxy URL"),
 		}, "schedule_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if s.m.pg == nil {
-				return actool.Errorf("数据库未初始化"), nil
+				return actool.Errorf("The database is not initialized"), nil
 			}
 			var a struct {
 				ScheduleID       json.RawMessage   `json:"schedule_id"`
@@ -203,15 +203,15 @@ func (s *Server) toolUpdateTaskSchedule() actool.CoreTool {
 				ProxyURL         *string           `json:"proxy_url"`
 			}
 			if err := json.Unmarshal(in, &a); err != nil {
-				return actool.Errorf("参数无效: " + err.Error()), nil
+				return actool.Errorf("Invalid arguments: " + err.Error()), nil
 			}
 			id, ok := parseInt64Flexible(a.ScheduleID)
 			if !ok {
-				return actool.Errorf("schedule_id 无效"), nil
+				return actool.Errorf("schedule_id is invalid"), nil
 			}
 			old, err := s.m.pg.GetTaskSchedule(id)
 			if err != nil {
-				return actool.Errorf(fmt.Sprintf("计划任务 #%d 不存在", id)), nil
+				return actool.Errorf(fmt.Sprintf("Scheduled task #%d does not exist", id)), nil
 			}
 			trimClock := func(v string) string {
 				if len(v) >= 5 {
@@ -284,11 +284,11 @@ func (s *Server) toolUpdateTaskSchedule() actool.CoreTool {
 
 			input := s.scheduleInput(req, old)
 			if err := s.validateScheduleProxy(&input, old); err != nil {
-				return actool.Errorf("代理配置无效: " + err.Error()), nil
+				return actool.Errorf("Invalid proxy configuration: " + err.Error()), nil
 			}
 			item, err := s.m.pg.UpdateTaskSchedule(id, input)
 			if err != nil {
-				return actool.Errorf("更新计划任务失败: " + err.Error()), nil
+				return actool.Errorf("Failed to update the scheduled task: " + err.Error()), nil
 			}
 			s.applyScheduleProxyToTasks(item)
 			return jsonResult(s.scheduleDTO(item))
@@ -297,29 +297,29 @@ func (s *Server) toolUpdateTaskSchedule() actool.CoreTool {
 
 func (s *Server) toolDeleteTaskSchedule() actool.CoreTool {
 	return wrTool("delete_task_schedule",
-		"删除指定的定时日历计划任务（不会删除其关联的任务本身）。",
+		"Delete the given scheduled calendar task (the linked tasks themselves are not deleted).",
 		objSchema(map[string]any{
-			"schedule_id": strParam("要删除的计划任务 ID（必填）"),
+			"schedule_id": strParam("ID of the scheduled task to delete (required)"),
 		}, "schedule_id"),
 		func(_ context.Context, in json.RawMessage) (actool.Result, error) {
 			if s.m.pg == nil {
-				return actool.Errorf("数据库未初始化"), nil
+				return actool.Errorf("The database is not initialized"), nil
 			}
 			var a struct {
 				ScheduleID json.RawMessage `json:"schedule_id"`
 			}
 			if err := json.Unmarshal(in, &a); err != nil {
-				return actool.Errorf("参数无效: " + err.Error()), nil
+				return actool.Errorf("Invalid arguments: " + err.Error()), nil
 			}
 			id, ok := parseInt64Flexible(a.ScheduleID)
 			if !ok {
-				return actool.Errorf("schedule_id 无效"), nil
+				return actool.Errorf("schedule_id is invalid"), nil
 			}
 			if _, err := s.m.pg.GetTaskSchedule(id); err != nil {
-				return actool.Errorf(fmt.Sprintf("计划任务 #%d 不存在", id)), nil
+				return actool.Errorf(fmt.Sprintf("Scheduled task #%d does not exist", id)), nil
 			}
 			if err := s.m.pg.DeleteTaskSchedule(id); err != nil {
-				return actool.Errorf("删除计划任务失败: " + err.Error()), nil
+				return actool.Errorf("Failed to delete the scheduled task: " + err.Error()), nil
 			}
 			return jsonResult(map[string]any{"deleted": true, "schedule_id": id})
 		})
@@ -335,7 +335,7 @@ func (s *Server) seedScheduleToolBindings() {
 	keys := []string{"list_task_schedules", "create_task_schedule", "update_task_schedule", "delete_task_schedule"}
 	for _, agentKey := range []string{"auto", "mainagent", "pentest"} {
 		if err := s.m.pg.AddAgentToToolBinding(agentKey, keys); err != nil {
-			log.Printf("[%s] 日历计划工具默认绑定失败: %v", agentKey, err)
+			log.Printf("[%s] failed to bind the calendar schedule tools by default: %v", agentKey, err)
 			return
 		}
 	}

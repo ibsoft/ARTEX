@@ -1,7 +1,8 @@
 package server
 
-// egress_probe_test.go —— 出口探测的离线测试。
-// 所有服务都由 httptest 在本地起，不访问真实外网——否则 CI 会因网络抖动随机失败。
+// egress_probe_test.go —— offline tests for the egress probes.
+// Every service is started locally with httptest and the real internet is
+// never touched — otherwise CI would fail randomly on network hiccups.
 
 import (
 	"context"
@@ -19,7 +20,8 @@ import (
 	"time"
 )
 
-// fakeIPServer 起一个假的 IP 回显服务。用文档专用网段，避免与真实地址混淆。
+// fakeIPServer starts a fake IP echo service. It uses the documentation-only
+// network range so it cannot be confused with a real address.
 func fakeIPServer(ip string) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -48,8 +50,10 @@ func TestProbeOneUserAgent(t *testing.T) {
 	}
 }
 
-// TestProbeEgress 覆盖 probeEgress 的输入/响应形态：成功、非法协议、死代理、坏响应、回落。
-// 每条用例自带服务端与断言，失败时 t.Run 的名字直接指出是哪一条。
+// TestProbeEgress covers the input/response shapes of probeEgress: success, an
+// invalid scheme, a dead proxy, a bad response and the fallback.
+// Every case brings its own server and assertions, so the t.Run name points
+// straight at the failing case.
 func TestProbeEgress(t *testing.T) {
 	okSrv := fakeIPServer("203.0.113.7")
 	defer okSrv.Close()
@@ -87,59 +91,61 @@ func TestProbeEgress(t *testing.T) {
 		check   func(t *testing.T, res egressProbeResult)
 	}{
 		{
-			name: "经代理拿到 IP", proxy: proxy.URL, probes: []string{okSrv.URL}, timeout: 5 * time.Second,
+			name: "IP obtained through the proxy", proxy: proxy.URL, probes: []string{okSrv.URL}, timeout: 5 * time.Second,
 			check: func(t *testing.T, res egressProbeResult) {
 				if !res.OK || res.ExitIP != "203.0.113.7" || res.Via != "http" {
-					t.Fatalf("得到 %+v，期望成功且 via=http、IP=203.0.113.7", res)
+					t.Fatalf("got %+v, want success with via=http and IP=203.0.113.7", res)
 				}
 			},
 		},
 		{
-			// 用耗时断言确认它没有真的去连网络。
-			name: "非法协议在本地就被拒", proxy: "ftp://127.0.0.1:21", probes: nil, timeout: time.Second,
+			// The elapsed time proves it never really hit the network.
+			name: "invalid scheme rejected locally", proxy: "ftp://127.0.0.1:21", probes: nil, timeout: time.Second,
 			check: func(t *testing.T, res egressProbeResult) {
 				if res.OK || res.Error == "" {
-					t.Fatalf("非法协议应失败并带回原因，得到 %+v", res)
+					t.Fatalf("an invalid scheme must fail with a reason, got %+v", res)
 				}
 				if res.LatencyMS > 500 {
-					t.Fatalf("格式校验应在本地完成，耗时 %dms 偏大", res.LatencyMS)
+					t.Fatalf("the format check must happen locally, %dms is too slow", res.LatencyMS)
 				}
-				// nil slice 会序列化成 JSON null，前端按数组处理会崩。
+				// A nil slice serializes to JSON null and the frontend expects an
+				// array.
 				if res.Probes == nil {
-					t.Fatal("probes 不应为 nil（序列化后是 null）")
+					t.Fatal("probes must not be nil (it serializes to null)")
 				}
 			},
 		},
 		{
-			// 本次贡献的核心回归：格式合法但端口没开，必须能识别出来。
-			name: "死代理带回原因", proxy: "socks5://127.0.0.1:1",
+			// The core regression covered here: the format is valid but the port
+			// is not open, and that has to be recognized.
+			name: "dead proxy carries a reason", proxy: "socks5://127.0.0.1:1",
 			probes: []string{"http://example.invalid"}, timeout: 2 * time.Second,
 			check: func(t *testing.T, res egressProbeResult) {
 				if res.OK {
-					t.Fatal("死代理不该成功")
+					t.Fatal("a dead proxy must not succeed")
 				}
 				if len(res.Probes) == 0 || res.Probes[0].Error == "" {
-					t.Fatalf("应至少尝试一次并带回原因，得到 %+v", res.Probes)
+					t.Fatalf("expected at least one attempt with a reason, got %+v", res.Probes)
 				}
 			},
 		},
 		{
-			name: "HTML 不被当成 IP", proxy: proxy.URL, probes: []string{htmlSrv.URL}, timeout: 5 * time.Second,
+			name: "HTML is not taken for an IP", proxy: proxy.URL, probes: []string{htmlSrv.URL}, timeout: 5 * time.Second,
 			check: func(t *testing.T, res egressProbeResult) {
 				if res.OK {
-					t.Fatalf("反爬页/错误页不该被当成 IP，实际 exit_ip=%q", res.ExitIP)
+					t.Fatalf("an anti-bot/error page must not be taken for an IP, exit_ip=%q", res.ExitIP)
 				}
 			},
 		},
 		{
-			name: "第一个地址失败自动换下一个", proxy: proxy.URL,
+			name: "a failing first address falls back to the next", proxy: proxy.URL,
 			probes: []string{deniedSrv.URL, fallbackSrv.URL}, timeout: 5 * time.Second,
 			check: func(t *testing.T, res egressProbeResult) {
 				if !res.OK || res.ExitIP != "203.0.113.42" {
-					t.Fatalf("应回落到第二个地址并成功，得到 %+v", res)
+					t.Fatalf("expected a fallback to the second address and success, got %+v", res)
 				}
 				if len(res.Probes) != 2 {
-					t.Fatalf("应记录两次尝试，实际 %d 次", len(res.Probes))
+					t.Fatalf("expected two recorded attempts, got %d", len(res.Probes))
 				}
 			},
 		},
@@ -152,11 +158,15 @@ func TestProbeEgress(t *testing.T) {
 	}
 }
 
-// TestProbeEgressThroughProxy 验证请求**确实经过了代理**，并顺带确认 via / via_label 一起填好。
+// TestProbeEgressThroughProxy verifies that the request **really went through
+// the proxy**, and confirms that via / via_label are filled in together.
 //
-// 断言的是"代理收到了请求"，不是"结果对不对"：如果忘了设 Transport.Proxy，
-// 探测照样成功（直连拿到 IP），形成"看起来走了代理其实没走"的假象。
-// 这里的假代理不转发，直接回一个 IP——明文 HTTP 走代理时 Go 会把绝对 URI 发给它。
+// It asserts that "the proxy received the request", not that "the result is
+// right": without Transport.Proxy the probe would still succeed (a direct
+// connection returns the IP), which would create the illusion of "it looks
+// like it used the proxy but did not". The fake proxy here does not forward
+// anything and just answers with an IP — over plain HTTP through a proxy Go
+// sends it the absolute URI.
 func TestProbeEgressThroughProxy(t *testing.T) {
 	var proxied int32
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -167,21 +177,22 @@ func TestProbeEgressThroughProxy(t *testing.T) {
 
 	res := probeEgress(context.Background(), proxy.URL, "", []string{"http://example.invalid/ip"}, 5*time.Second)
 	if !res.OK {
-		t.Fatalf("经代理探测应成功: %s / %+v", res.Error, res.Probes)
+		t.Fatalf("probing through the proxy should succeed: %s / %+v", res.Error, res.Probes)
 	}
 	if atomic.LoadInt32(&proxied) == 0 {
-		t.Fatal("代理没有收到任何请求 —— 说明 Transport 没走代理")
+		t.Fatal("the proxy received no request — the Transport did not use the proxy")
 	}
 	if res.ExitIP != "198.51.100.9" {
-		t.Fatalf("出口 IP = %q，期望代理返回的 198.51.100.9", res.ExitIP)
+		t.Fatalf("egress IP = %q, want the 198.51.100.9 returned by the proxy", res.ExitIP)
 	}
-	if res.Via != "http" || res.ViaLabel != "HTTP 代理" {
-		t.Fatalf("via/via_label 不正确：%q / %q", res.Via, res.ViaLabel)
+	if res.Via != "http" || res.ViaLabel != "HTTP proxy" {
+		t.Fatalf("via/via_label are wrong: %q / %q", res.Via, res.ViaLabel)
 	}
 }
 
-// TestProbeEgressTrustsCustomCA 模拟"经 MITM"的关键路径：
-// 不传 CA 必须失败（证明信任这一步是必需的），传了才成功。
+// TestProbeEgressTrustsCustomCA simulates the critical "through the MITM" path:
+// without the CA it must fail (which proves that trusting it is required), and
+// with the CA it succeeds.
 func TestProbeEgressTrustsCustomCA(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"ip":"192.0.2.5"}`))
@@ -195,7 +206,7 @@ func TestProbeEgressTrustsCustomCA(t *testing.T) {
 	}
 
 	if res := probeEgress(context.Background(), "", "", []string{srv.URL}, 5*time.Second); res.OK {
-		t.Fatal("不信任自签 CA 时不该成功")
+		t.Fatal("it must not succeed while the self-signed CA is not trusted")
 	}
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodConnect {
@@ -224,11 +235,12 @@ func TestProbeEgressTrustsCustomCA(t *testing.T) {
 	defer proxy.Close()
 	res := probeEgress(context.Background(), proxy.URL, caPath, []string{srv.URL}, 5*time.Second)
 	if !res.OK || res.ExitIP != "192.0.2.5" {
-		t.Fatalf("信任 CA 后应拿到 IP，得到 %+v / %+v", res.Error, res.Probes)
+		t.Fatalf("after trusting the CA it should get the IP, got %+v / %+v", res.Error, res.Probes)
 	}
 }
 
-// TestJudgeEgress 验证"整体通过"的判定口径：配了代理以 ② 为准，② 被跳过才看 ①。
+// TestJudgeEgress verifies how "overall pass" is decided: with a proxy
+// configured ② decides, and only when ② is skipped does ① count.
 func TestJudgeEgress(t *testing.T) {
 	ok := egressProbeResult{OK: true, ExitIP: "1.2.3.4"}
 	bad := egressProbeResult{OK: false, Error: "x"}
@@ -238,20 +250,22 @@ func TestJudgeEgress(t *testing.T) {
 		rep  egressReport
 		want bool
 	}{
-		{"没配代理：只有 ① 直连", egressReport{Checks: []egressCheck{
+		{"no proxy configured: only ① direct", egressReport{Checks: []egressCheck{
 			{Key: "direct", Result: ok}, {Key: "global", Skipped: true},
 		}}, true},
-		{"配了代理且通", egressReport{Checks: []egressCheck{
+		{"proxy configured and working", egressReport{Checks: []egressCheck{
 			{Key: "direct", Result: ok}, {Key: "global", Result: ok},
 		}}, true},
-		// 关键口径：直连通、代理不通，整体必须不通过，否则会显示绿灯。
-		{"直连通但代理不通", egressReport{Checks: []egressCheck{
+		// The critical rule: the direct connection works but the proxy does
+		// not, so the overall result must fail — otherwise a green light is
+		// shown.
+		{"direct works but the proxy does not", egressReport{Checks: []egressCheck{
 			{Key: "direct", Result: ok}, {Key: "global", Result: bad},
 		}}, false},
-		{"代理通、直连不通", egressReport{Checks: []egressCheck{
+		{"proxy works, direct does not", egressReport{Checks: []egressCheck{
 			{Key: "direct", Result: bad}, {Key: "global", Result: ok},
 		}}, true},
-		{"两行都失败", egressReport{Checks: []egressCheck{
+		{"both rows failed", egressReport{Checks: []egressCheck{
 			{Key: "direct", Result: bad}, {Key: "global", Result: bad},
 		}}, false},
 	}
@@ -264,8 +278,10 @@ func TestJudgeEgress(t *testing.T) {
 	}
 }
 
-// TestEgressWarnings 覆盖五条提醒的触发与"不该触发"。
-// 每条用例声明"必须出现"和"必须不出现"的子串，正反两面一起锁。
+// TestEgressWarnings covers when each of the five reminders fires and when it
+// must not fire.
+// Every case declares the substring that "must appear" and the one that "must
+// not appear", locking both sides at once.
 func TestEgressWarnings(t *testing.T) {
 	okChecks := []egressCheck{
 		{Key: "direct", Result: egressProbeResult{OK: true, ExitIP: "9.9.9.9"}},
@@ -285,66 +301,69 @@ func TestEgressWarnings(t *testing.T) {
 		rep     egressReport
 		pending bool
 		saved   string
-		want    string // 必须出现的子串（空 = 不检查）
-		wantNot string // 必须不出现的子串
+		want    string // the substring that must appear (empty = not checked)
+		wantNot string // the substring that must not appear
 	}{
-		{"W2 关捕获 + socks5", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080", Checks: okChecks},
+		{"W2 capture off + socks5", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080", Checks: okChecks},
 			false, "socks5://1.2.3.4:1080", "python urllib", ""},
-		{"W2 不误报：已保存走的是 http", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080", Checks: okChecks},
+		{"W2 no false positive: the saved one is http", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080", Checks: okChecks},
 			true, "http://1.2.3.4:8080", "", "python urllib"},
-		{"W2 不漏报：已保存才是 socks5", egressReport{Capture: false, Configured: "http://1.2.3.4:8080", Checks: okChecks},
+		{"W2 no miss: only the saved one is socks5", egressReport{Capture: false, Configured: "http://1.2.3.4:8080", Checks: okChecks},
 			true, "socks5://1.2.3.4:1080", "python urllib", ""},
-		{"W2 ② 没通时不提", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080", Checks: proxyDown},
+		{"W2 not mentioned when ② does not work", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080", Checks: proxyDown},
 			false, "socks5://1.2.3.4:1080", "", "python urllib"},
-		{"W3 两行 IP 相同", egressReport{Configured: "http://1.2.3.4:8080", Checks: sameIP},
-			false, "", "出口 IP 相同", ""},
-		{"W3 不误报：IP 不同", egressReport{Configured: "http://1.2.3.4:8080", Checks: okChecks},
-			false, "", "", "出口 IP 相同"},
-		{"W4 捕获开 + 无代理", egressReport{Capture: true, Configured: ""},
-			false, "", "直连", ""},
-		{"W4 不误报：已保存还有代理", egressReport{Capture: true, Configured: ""},
-			true, "http://1.2.3.4:8080", "", "全局代理为空"},
-		{"W1 表单值未保存", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080"},
-			true, "", "尚未保存", ""},
-		{"W5 回环 127.0.0.1", egressReport{Configured: "http://127.0.0.1:7897"},
-			false, "", "回环地址", ""},
-		{"W5 回环 localhost", egressReport{Configured: "socks5://localhost:1080"},
-			false, "", "回环地址", ""},
-		{"W5 不误报：局域网地址", egressReport{Configured: "http://192.168.1.5:8080"},
-			false, "", "", "回环地址"},
+		{"W3 both rows show the same IP", egressReport{Configured: "http://1.2.3.4:8080", Checks: sameIP},
+			false, "", "egress IPs are identical", ""},
+		{"W3 no false positive: the IPs differ", egressReport{Configured: "http://1.2.3.4:8080", Checks: okChecks},
+			false, "", "", "egress IPs are identical"},
+		{"W4 capture on + no proxy", egressReport{Capture: true, Configured: ""},
+			false, "", "still direct", ""},
+		{"W4 no false positive: a proxy is still saved", egressReport{Capture: true, Configured: ""},
+			true, "http://1.2.3.4:8080", "", "global proxy is empty"},
+		{"W1 the form value is not saved", egressReport{Capture: false, Configured: "socks5://1.2.3.4:1080"},
+			true, "", "not saved yet", ""},
+		{"W5 loopback 127.0.0.1", egressReport{Configured: "http://127.0.0.1:7897"},
+			false, "", "loopback address", ""},
+		{"W5 loopback localhost", egressReport{Configured: "socks5://localhost:1080"},
+			false, "", "loopback address", ""},
+		{"W5 no false positive: a LAN address", egressReport{Configured: "http://192.168.1.5:8080"},
+			false, "", "", "loopback address"},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			w := egressWarnings(c.rep, c.pending, c.saved)
 			if c.want != "" && !hasSubstr(w, c.want) {
-				t.Fatalf("应包含 %q，实际 %v", c.want, w)
+				t.Fatalf("expected %q, got %v", c.want, w)
 			}
 			if c.wantNot != "" && hasSubstr(w, c.wantNot) {
-				t.Fatalf("不该包含 %q，实际 %v", c.wantNot, w)
+				t.Fatalf("must not contain %q, got %v", c.wantNot, w)
 			}
 		})
 	}
 }
 
-// TestSchemeLabel 保证界面不会出现"经 http"这种看不懂的片段。
+// TestSchemeLabel makes sure the UI never shows an unreadable fragment like
+// "via http".
 func TestSchemeLabel(t *testing.T) {
 	cases := map[string]string{
-		"http":    "HTTP 代理",
-		"HTTPS":   "HTTPS 代理", // 大小写不敏感
-		"socks5":  "SOCKS5 代理",
-		"socks5h": "SOCKS5 代理",
-		"socks4":  "SOCKS4 代理", // 未知协议兜底：至少可读
+		"http":    "HTTP proxy",
+		"HTTPS":   "HTTPS proxy", // case-insensitive
+		"socks5":  "SOCKS5 proxy",
+		"socks5h": "SOCKS5 proxy",
+		"socks4":  "SOCKS4 proxy", // fallback for an unknown scheme: at least readable
 	}
 	for in, want := range cases {
 		if got := schemeLabel(in); got != want {
-			t.Errorf("schemeLabel(%q)=%q，期望 %q", in, got, want)
+			t.Errorf("schemeLabel(%q)=%q, want %q", in, got, want)
 		}
 	}
 }
 
-// TestEgressTarget 锁住核心决策：② 这一行到底发往哪里。
-// 第三种（捕获开 + 未保存）最容易写错——想当然地走 MITM 会测出旧代理。
+// TestEgressTarget locks down the core decision: where the ② row is actually
+// sent.
+// The third case (capture on + not saved) is the easiest to get wrong — taking
+// the MITM path by default would measure the old proxy.
 func TestEgressTarget(t *testing.T) {
 	const (
 		cfg  = "http://10.0.0.9:8080"
@@ -362,61 +381,65 @@ func TestEgressTarget(t *testing.T) {
 		wantCA    string
 		wantViaM  bool
 	}{
-		{"捕获关：直连表单值", cfg, false, false, mitm, cfg, "", false},
-		{"捕获关 + 未保存：仍直连表单值", cfg, false, true, mitm, cfg, "", false},
-		{"捕获开 + 已保存：走 MITM 并带 CA", cfg, true, false, mitm, mitm, ca, true},
-		{"捕获开 + 未保存：跳过 MITM", cfg, true, true, mitm, cfg, "", false},
-		{"空代理：不发请求", "", true, false, mitm, "", "", false},
-		// 边界：捕获开着但拿不到 MITM 地址时，退回表单值，不能返回空地址。
-		{"捕获开但拿不到 MITM 地址", cfg, true, false, "", cfg, "", false},
+		{"capture off: direct with the form value", cfg, false, false, mitm, cfg, "", false},
+		{"capture off + not saved: still direct with the form value", cfg, false, true, mitm, cfg, "", false},
+		{"capture on + saved: go through the MITM with the CA", cfg, true, false, mitm, mitm, ca, true},
+		{"capture on + not saved: skip the MITM", cfg, true, true, mitm, cfg, "", false},
+		{"empty proxy: no request is sent", "", true, false, mitm, "", "", false},
+		// Edge case: capture is on but the MITM address is unavailable, so fall
+		// back to the form value — never return an empty address.
+		{"capture on but no MITM address", cfg, true, false, "", cfg, "", false},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			addr, gotCA, viaM := egressTarget(c.cfg, c.capture, c.pending, c.agentPrxy, ca)
 			if addr != c.wantAddr || gotCA != c.wantCA || viaM != c.wantViaM {
-				t.Fatalf("得到 (addr=%q ca=%q viaMITM=%v)，期望 (%q %q %v)",
+				t.Fatalf("got (addr=%q ca=%q viaMITM=%v), want (%q %q %v)",
 					addr, gotCA, viaM, c.wantAddr, c.wantCA, c.wantViaM)
 			}
 		})
 	}
 }
 
-// TestBuildProbeTransport 覆盖 Transport 的三条不变量：
-// 直连不读环境变量、CA 文件不存在要报错、CA 内容非法也要报错。
+// TestBuildProbeTransport covers the three invariants of the Transport: a
+// direct connection ignores the environment variables, a missing CA file is an
+// error and invalid CA content is an error too.
 func TestBuildProbeTransport(t *testing.T) {
-	// 不能靠 t.Setenv 后发请求来测：ProxyFromEnvironment 在进程内只初始化一次，
-	// 前一个用例跑过之后环境变量就不生效了，测出来是假绿。这里直接断言 Proxy 为 nil。
-	t.Run("直连不读 HTTP_PROXY", func(t *testing.T) {
+	// This cannot be tested by setting the env var and sending a request:
+	// ProxyFromEnvironment only initializes once per process, so after an
+	// earlier case the env var has no effect and the test would be falsely
+	// green. Assert directly that Proxy is nil instead.
+	t.Run("a direct connection ignores HTTP_PROXY", func(t *testing.T) {
 		t.Setenv("HTTP_PROXY", "http://127.0.0.1:9")
 		t.Setenv("HTTPS_PROXY", "http://127.0.0.1:9")
 		tr, err := buildProbeTransport(nil, "")
 		if err != nil {
-			t.Fatalf("空 CA 不该报错：%v", err)
+			t.Fatalf("an empty CA must not error: %v", err)
 		}
 		if tr.Proxy != nil {
-			t.Fatal("直连的 Transport 不该设置 Proxy，否则会读到 HTTP_PROXY")
+			t.Fatal("the Transport of a direct connection must not set Proxy, otherwise it would read HTTP_PROXY")
 		}
 	})
 
-	t.Run("CA 文件不存在", func(t *testing.T) {
+	t.Run("the CA file does not exist", func(t *testing.T) {
 		if _, err := buildProbeTransport(nil, "/nonexistent/ca.pem"); err == nil {
-			t.Fatal("应返回错误，而不是静默降级成会报 x509 的 Transport")
+			t.Fatal("it must return an error instead of silently degrading into a Transport that reports x509")
 		}
 	})
 
-	t.Run("CA 内容不是 PEM", func(t *testing.T) {
+	t.Run("the CA content is not PEM", func(t *testing.T) {
 		bad := filepath.Join(t.TempDir(), "bad.pem")
 		if err := os.WriteFile(bad, []byte("not a pem"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := buildProbeTransport(nil, bad); err == nil {
-			t.Fatal("应返回错误")
+			t.Fatal("it must return an error")
 		}
 	})
 }
 
-// hasSubstr 判断警告列表里是否有某条包含指定子串。
+// hasSubstr reports whether any warning in the list contains the substring.
 func hasSubstr(list []string, sub string) bool {
 	for _, s := range list {
 		if strings.Contains(s, sub) {
@@ -426,12 +449,13 @@ func hasSubstr(list []string, sub string) bool {
 	return false
 }
 
-// TestValidateProbeURL 锁住 probe_url 的放行边界：私网放行、本机与链路本地拒绝。
+// TestValidateProbeURL locks down the allow-list boundary of probe_url:
+// private networks are allowed, this machine and link-local addresses are not.
 func TestValidateProbeURL(t *testing.T) {
-	t.Setenv(repeaterAllowLocalEnv, "1") // probe_url 不得受 repeater 的 escape hatch 影响
+	t.Setenv(repeaterAllowLocalEnv, "1") // probe_url must not be affected by the repeater escape hatch
 
 	ok := []string{
-		"http://192.168.132.130:19000/", // 自定义探测服务的主用途
+		"http://192.168.132.130:19000/", // the main use of a custom probe service
 		"https://api.ipify.org?format=json",
 		"http://10.0.0.5:8080/",
 		"https://172.16.10.20/",
@@ -439,48 +463,49 @@ func TestValidateProbeURL(t *testing.T) {
 	}
 	for _, raw := range ok {
 		if _, err := validateProbeURL(raw); err != nil {
-			t.Fatalf("%s 应该放行，却报 %v", raw, err)
+			t.Fatalf("%s should be allowed, but got %v", raw, err)
 		}
 	}
 
 	bad := map[string]string{
-		"ftp://example.com/":             "只支持 http / https",
-		"file:///etc/passwd":             "只支持 http / https",
-		"/relative/path":                 "只支持 http / https",
-		"http:///nohost":                 "缺少主机名",
-		"http://127.0.0.1:8080/":         "拒绝访问本机",
-		"http://localhost:8080/":         "拒绝访问本机",
-		"http://169.254.169.254/latest/": "拒绝访问本机",
-		"http://[::1]:8080/":             "拒绝访问本机",
+		"ftp://example.com/":             "only supports http / https",
+		"file:///etc/passwd":             "only supports http / https",
+		"/relative/path":                 "only supports http / https",
+		"http:///nohost":                 "missing the host name",
+		"http://127.0.0.1:8080/":         "Refusing to access a local",
+		"http://localhost:8080/":         "Refusing to access a local",
+		"http://169.254.169.254/latest/": "Refusing to access a local",
+		"http://[::1]:8080/":             "Refusing to access a local",
 	}
 	for raw, want := range bad {
 		_, err := validateProbeURL(raw)
 		if err == nil {
-			t.Fatalf("%s 应该被拒绝", raw)
+			t.Fatalf("%s should be rejected", raw)
 		}
 		if !strings.Contains(err.Error(), want) {
-			t.Fatalf("%s 的报错应包含 %q，实际 %v", raw, want, err)
+			t.Fatalf("the error for %s should contain %q, got %v", raw, want, err)
 		}
 	}
 }
 
-// TestProbeCheckRedirect 确认重定向逐跳校验：跨主机、本机和过多跳数都断。
+// TestProbeCheckRedirect confirms that redirects are validated hop by hop:
+// cross-host, this machine and too many hops are all broken.
 func TestProbeCheckRedirect(t *testing.T) {
 	t.Setenv(repeaterAllowLocalEnv, "")
 
 	via := []*http.Request{httptest.NewRequest(http.MethodGet, "https://api.ipify.org", nil)}
 	if err := probeCheckRedirect(httptest.NewRequest(http.MethodGet, "https://api.ipify.org/ip", nil), via); err != nil {
-		t.Fatalf("同主机重定向应放行，实际 %v", err)
+		t.Fatalf("a same-host redirect should be allowed, got %v", err)
 	}
 	if err := probeCheckRedirect(httptest.NewRequest(http.MethodGet, "https://ifconfig.me/ip", nil), via); err == nil {
-		t.Fatal("跨公网主机的重定向必须拒绝")
+		t.Fatal("a redirect to another public host must be rejected")
 	}
 	if err := probeCheckRedirect(httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8787/api/settings", nil), via); err == nil {
-		t.Fatal("重定向到本机必须拒绝")
+		t.Fatal("a redirect to this machine must be rejected")
 	}
 	if err := probeCheckRedirect(httptest.NewRequest(http.MethodGet, "https://api.ipify.org", nil),
 		[]*http.Request{via[0], via[0], via[0]}); err == nil {
-		t.Fatal("超过 3 跳必须拒绝")
+		t.Fatal("more than 3 hops must be rejected")
 	}
 
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -490,13 +515,14 @@ func TestProbeCheckRedirect(t *testing.T) {
 	redirector := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusFound))
 	defer redirector.Close()
 	_, err := (&http.Client{CheckRedirect: probeCheckRedirect}).Get(redirector.URL)
-	if err == nil || !strings.Contains(err.Error(), "拒绝跨主机重定向") {
-		t.Fatalf("httptest 跨主机 302 应失败，得到 %v", err)
+	if err == nil || !strings.Contains(err.Error(), "Cross-host redirects are rejected") {
+		t.Fatalf("a cross-host 302 from httptest should fail, got %v", err)
 	}
 }
 
-// TestProbeEgressBlocksLoopback 确认拨号阶段真的挡住了本机地址（URL 校验之外的兜底，
-// 防的是"域名解析后才变成 127.0.0.1"）。
+// TestProbeEgressBlocksLoopback confirms that the dial stage really blocks the
+// local addresses (the fallback next to the URL validation, which guards
+// against "the name only resolves to 127.0.0.1").
 func TestProbeEgressBlocksLoopback(t *testing.T) {
 	t.Setenv(repeaterAllowLocalEnv, "1")
 	srv := fakeIPServer("203.0.113.7")
@@ -504,17 +530,17 @@ func TestProbeEgressBlocksLoopback(t *testing.T) {
 
 	res := probeEgress(context.Background(), "", "", []string{srv.URL}, 2*time.Second)
 	if res.OK {
-		t.Fatalf("连 127.0.0.1 应该失败，实际 %+v", res)
+		t.Fatalf("connecting to 127.0.0.1 should fail, got %+v", res)
 	}
-	if len(res.Probes) != 1 || !strings.Contains(res.Probes[0].Error, "拒绝访问本机") {
-		t.Fatalf("错误应说明是本机地址被拒，实际 %+v", res.Probes)
+	if len(res.Probes) != 1 || !strings.Contains(res.Probes[0].Error, "Refusing to access a local") {
+		t.Fatalf("the error should explain that the local address was refused, got %+v", res.Probes)
 	}
 	if strings.Contains(res.Probes[0].Error, repeaterAllowLocalEnv) {
-		t.Fatalf("probe 错误不应提示 repeater local escape hatch，实际 %+v", res.Probes[0])
+		t.Fatalf("the probe error must not mention the repeater local escape hatch, got %+v", res.Probes[0])
 	}
 }
 
-// TestMaskSecrets 确认凭据不会随结果漏到界面上。
+// TestMaskSecrets confirms that credentials never leak into the UI.
 func TestMaskSecrets(t *testing.T) {
 	cases := map[string]string{
 		"http://user:pass@192.168.1.5:8080": "http://***@192.168.1.5:8080",
@@ -523,7 +549,7 @@ func TestMaskSecrets(t *testing.T) {
 	}
 	for in, want := range cases {
 		if got := maskSecrets(in); got != want {
-			t.Fatalf("maskSecrets(%q) = %q，期望 %q", in, got, want)
+			t.Fatalf("maskSecrets(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

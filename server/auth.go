@@ -22,25 +22,30 @@ const (
 	jwtTTL         = 7 * 24 * time.Hour
 	keyChars       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
-	// 下限与 setup 页的前端校验一致——校验只放在前端等于没放，直接打 API 就能
-	// 绕过。上限是 bcrypt 的硬限制：超过 72 字节 GenerateFromPassword 会返回
-	// ErrPasswordTooLong，提前挡掉好过让用户收到一句含义不明的「密码加密失败」。
+	// The lower bound mirrors the frontend validation on the setup page — keeping
+	// the check on the frontend only is no check at all, since hitting the API
+	// directly bypasses it. The upper bound is bcrypt's hard limit:
+	// GenerateFromPassword returns ErrPasswordTooLong past 72 bytes, and
+	// blocking it early beats showing the user a cryptic "password encryption
+	// failed" message.
 	minPasswordRunes = 8
 	maxPasswordBytes = 72
 )
 
-// errDataSourceUnavailable 是密码相关读操作失败时统一的回复。这些 handler 绝不能
-// 把"读不到"当成"没有设置"：authInit 曾因此在数据库报错时放行，让未认证请求覆盖
-// 掉已有的管理员密码。
-const errDataSourceUnavailable = "数据源暂时不可用，请稍后重试"
+// errDataSourceUnavailable is the uniform reply when a password-related read
+// fails. These handlers must never treat "cannot read" as "not configured":
+// authInit once let a request through on a database error, letting an
+// unauthenticated request overwrite the existing admin password.
+const errDataSourceUnavailable = "The data source is temporarily unavailable. Please try again later."
 
-// validatePassword 返回空串表示通过，否则返回可直接展示给用户的中文原因。
+// validatePassword returns an empty string when the password passes, otherwise a
+// reason that can be shown to the user as-is.
 func validatePassword(pw string) string {
 	if utf8.RuneCountInString(pw) < minPasswordRunes {
-		return fmt.Sprintf("密码长度至少 %d 位", minPasswordRunes)
+		return fmt.Sprintf("Password must contain at least %d characters", minPasswordRunes)
 	}
 	if len(pw) > maxPasswordBytes {
-		return fmt.Sprintf("密码长度不能超过 %d 字节", maxPasswordBytes)
+		return fmt.Sprintf("Password must not exceed %d bytes", maxPasswordBytes)
 	}
 	return ""
 }
@@ -60,7 +65,7 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 			if data, rerr := os.ReadFile(legacy); rerr == nil {
 				if werr := os.WriteFile(path, data, 0o600); werr == nil {
 					_ = os.Remove(legacy)
-					log.Printf("[auth] JWT key 已从 %s 迁移到 %s（移出可浏览工作区）", legacy, path)
+					log.Printf("[auth] JWT key migrated from %s to %s (moved out of the browsable workspace)", legacy, path)
 				}
 			}
 		}
@@ -79,7 +84,7 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if err := os.WriteFile(path, buf, 0600); err != nil {
 		return nil, fmt.Errorf("write jwt key: %w", err)
 	}
-	log.Printf("[auth] 新 JWT key 已写入 %s", path)
+	log.Printf("[auth] new JWT key written to %s", path)
 	return buf, nil
 }
 
@@ -126,11 +131,11 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 		}
 		tok := extractToken(r)
 		if tok == "" {
-			writeProductError(w, 401, "unauthorized", "未授权", nil)
+			writeProductError(w, 401, "unauthorized", "Unauthorized", nil)
 			return
 		}
 		if !verifyJWT(tok, s.jwtKey) {
-			writeProductError(w, 401, "token_expired", "token 无效或已过期", nil)
+			writeProductError(w, 401, "token_expired", "The sign-in token is invalid or expired", nil)
 			return
 		}
 		h.ServeHTTP(w, r)
@@ -138,9 +143,10 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 }
 
 // GET /api/auth/status — reports whether the admin password has been initialised.
-// 读失败必须回 503 而不是 initialized:false：前端在 initialized:false 时会把用户
-// 送到 /setup 去设置密码（login/page.tsx），把数据库故障包装成 200 等于把用户往
-// 覆盖已有密码的路上推。
+// A read failure must answer 503 instead of initialized:false: the frontend sends
+// the user to /setup to set a password when it sees initialized:false
+// (login/page.tsx), so wrapping a database failure in a 200 pushes the user
+// straight down the road to overwriting an existing password.
 func (s *Server) authStatus(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -166,14 +172,14 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing != "" {
-		writeProductError(w, 403, "password_already_set", "密码已设置", nil)
+		writeProductError(w, 403, "password_already_set", "A password has already been set", nil)
 		return
 	}
 	var req struct {
 		Password string `json:"password"`
 	}
 	if err := decode(r, &req); err != nil || req.Password == "" {
-		writeProductError(w, 400, "password_required", "密码不能为空", nil)
+		writeProductError(w, 400, "password_required", "Password is required", nil)
 		return
 	}
 	if msg := validatePassword(req.Password); msg != "" {
@@ -183,24 +189,26 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
-		writeProductError(w, 500, "password_hash_failed", "密码加密失败", nil)
+		writeProductError(w, 500, "password_hash_failed", "Unable to secure the password", nil)
 		return
 	}
-	// 用 INSERT ... ON CONFLICT DO NOTHING 而不是 upsert：上面那次 GetSetting 只是
-	// 快速失败路径，真正"仅首次可设"的保证落在主键约束上。bcrypt 要跑几十毫秒，
-	// 这期间别的请求完全可能先把密码设好，而读检查本身也可能因故障而失效。
+	// Use INSERT ... ON CONFLICT DO NOTHING instead of an upsert: the GetSetting
+	// above is only the fast-fail path, the real "first time only" guarantee
+	// lives in the primary key constraint. bcrypt takes tens of milliseconds,
+	// and in that window another request may well have set the password first —
+	// and the read check itself can also fail because of a database outage.
 	inserted, err := pg.InsertSettingIfAbsent(authPassKey, string(hash))
 	if err != nil {
-		writeProductError(w, 500, "save_failed", "保存失败: "+err.Error(), nil)
+		writeProductError(w, 500, "save_failed", "Unable to save changes: "+err.Error(), nil)
 		return
 	}
 	if !inserted {
-		writeProductError(w, 403, "password_already_set", "密码已设置", nil)
+		writeProductError(w, 403, "password_already_set", "A password has already been set", nil)
 		return
 	}
 	tok, err := signJWT(s.jwtKey)
 	if err != nil {
-		writeProductError(w, 500, "token_failed", "token 生成失败", nil)
+		writeProductError(w, 500, "token_failed", "Unable to create a sign-in token", nil)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"token": tok})
@@ -215,7 +223,7 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !verifyJWT(extractToken(r), s.jwtKey) {
-		writeProductError(w, 401, "unauthorized", "未授权", nil)
+		writeProductError(w, 401, "unauthorized", "Unauthorized", nil)
 		return
 	}
 	var req struct {
@@ -223,11 +231,11 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		NewPassword string `json:"new_password"`
 	}
 	if err := decode(r, &req); err != nil {
-		writeProductError(w, 400, "invalid_request", "请求格式错误", nil)
+		writeProductError(w, 400, "invalid_request", "Invalid request format", nil)
 		return
 	}
 	if req.NewPassword == "" {
-		writeProductError(w, 400, "new_password_required", "新密码不能为空", nil)
+		writeProductError(w, 400, "new_password_required", "New password is required", nil)
 		return
 	}
 	if msg := validatePassword(req.NewPassword); msg != "" {
@@ -241,20 +249,20 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok || hash == "" {
-		writeProductError(w, 403, "password_not_initialized", "密码未初始化，请先设置密码", nil)
+		writeProductError(w, 403, "password_not_initialized", "Set up a password first", nil)
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.OldPassword)); err != nil {
-		writeProductError(w, 401, "current_password_incorrect", "当前密码错误", nil)
+		writeProductError(w, 401, "current_password_incorrect", "The current password is incorrect", nil)
 		return
 	}
 	newHash, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
-		writeProductError(w, 500, "password_hash_failed", "密码加密失败", nil)
+		writeProductError(w, 500, "password_hash_failed", "Unable to secure the password", nil)
 		return
 	}
 	if err := pg.SetSetting(authPassKey, string(newHash)); err != nil {
-		writeProductError(w, 500, "save_failed", "保存失败: "+err.Error(), nil)
+		writeProductError(w, 500, "save_failed", "Unable to save changes: "+err.Error(), nil)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
@@ -271,11 +279,11 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		Password string `json:"password"`
 	}
 	if err := decode(r, &req); err != nil {
-		writeProductError(w, 400, "invalid_request", "请求格式错误", nil)
+		writeProductError(w, 400, "invalid_request", "Invalid request format", nil)
 		return
 	}
 	if req.Username != "ARTEX" {
-		writeProductError(w, 401, "invalid_credentials", "用户名或密码错误", nil)
+		writeProductError(w, 401, "invalid_credentials", "Incorrect username or password", nil)
 		return
 	}
 	hash, ok, err := pg.GetSetting(authPassKey)
@@ -284,16 +292,16 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok || hash == "" {
-		writeProductError(w, 403, "password_not_initialized", "密码未初始化，请先设置密码", nil)
+		writeProductError(w, 403, "password_not_initialized", "Set up a password first", nil)
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)); err != nil {
-		writeProductError(w, 401, "invalid_credentials", "用户名或密码错误", nil)
+		writeProductError(w, 401, "invalid_credentials", "Incorrect username or password", nil)
 		return
 	}
 	tok, err := signJWT(s.jwtKey)
 	if err != nil {
-		writeProductError(w, 500, "token_failed", "token 生成失败", nil)
+		writeProductError(w, 500, "token_failed", "Unable to create a sign-in token", nil)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"token": tok})

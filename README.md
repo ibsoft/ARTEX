@@ -2,9 +2,9 @@
 
 # ARTEX
 
-AI 自主渗透测试系统（Go 后端 + Next.js 前端）
+AI Autonomous Penetration Testing System (Go Backend + Next.js Frontend)
 
-**简体中文** | [English](README_EN.md)
+**English** | [Simplified Chinese](README_EN.md)
 
 <p>
   <a href="https://www.chainreactors.ai" target="_blank" rel="noopener noreferrer">
@@ -16,101 +16,100 @@ AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
 ---
 
-> **链式反应「开源守护计划」**：免费为开源基础设施项目提供价值 3 万元/月的 CYBER AI 安全检测额度（赠送 3 个月），并由专业团队协助修复，零门槛服务开源社区。
-> 链接：[chainreactors.ai/guardian](https://www.chainreactors.ai/guardian/)
+> **ChainReactors Open Source Guardian Program**: Free CYBER AI security testing credits worth ¥30,000/month (3 months complimentary) for open-source infrastructure projects, with hands-on remediation assistance from our security team — zero-barrier support for the open-source community.
+> Link: [chainreactors.ai/guardian](https://www.chainreactors.ai/guardian/)
 
-## 截图预览
+## Screenshots
 
-> 完整交互见[在线 Demo](https://artex-demo-ruoji6.vercel.app/)。
+> See the [Live Demo](https://artex-demo-ruoji6.vercel.app/) for the full interactive experience.
 
-| 仪表盘（总览 / Token 消耗 / 活动流） | 任务列表 |
+| Dashboard (Overview / Token Usage / Activity Stream) | Task List |
 | :---: | :---: |
-| ![仪表盘](screenshots/dashboard.png) | ![任务](screenshots/tasks.png) |
+| ![Dashboard](screenshots/dashboard.png) | ![Tasks](screenshots/tasks.png) |
 
-| 任务 · 执行过程（会话 / 工具调用） | 探索链路 |
+| Task Execution (Sessions / Tool Calls) | Exploration Graph |
 | :---: | :---: |
-| ![执行过程](screenshots/sessions.png) | ![探索链路](screenshots/graph.png) |
+| ![Execution](screenshots/sessions.png) | ![Exploration Graph](screenshots/graph.png) |
 
-| 发现 | 资产 |
+| Findings | Assets |
 | :---: | :---: |
-| ![发现](screenshots/findings.png) | ![资产](screenshots/assets.png) |
+| ![Findings](screenshots/findings.png) | ![Assets](screenshots/assets.png) |
 
-| 资产覆盖图（力导向布局 · 已测高亮 · 节点折叠展开） |
+| Asset Coverage Graph (Force-Directed · Tested Highlight · Collapse/Expand) |
 | :---: |
-| ![资产覆盖图](screenshots/assets_test.png) |
+| ![Asset Coverage Graph](screenshots/assets_test.png) |
 
-| 流量录制 | 人在环路对话 |
+| Traffic Recording | Human-in-the-Loop Chat |
 | :---: | :---: |
-| ![流量](screenshots/traffic.png) | ![对话](screenshots/chat.png) |
+| ![Traffic](screenshots/traffic.png) | ![Chat](screenshots/chat.png) |
 
-| Agent 管理 | LLM 配置 |
+| Agent Management | LLM Configuration |
 | :---: | :---: |
-| ![Agent](screenshots/agents.png) | ![LLM](screenshots/llm.png) |
+| ![Agents](screenshots/agents.png) | ![LLM](screenshots/llm.png) |
 
-| 拦截审批 | 后端日志 |
+| Intercept Approvals | Backend Logs |
 | :---: | :---: |
-| ![拦截](screenshots/intercept.png) | ![日志](screenshots/logs.png) |
+| ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |
 
 
 ---
 
-## 审批记录详情
+## Approval Record Details
 
-全局「审批记录」、任务内「拦截审批」及对话中的审批卡片均支持展开查看详情。展示结构参考
-[AegisHook 的审批详情组件](https://github.com/RuoJi6/AegisHook/blob/main/web/src/components/CallDetail.vue)，沿用 ARTEX 的组件和主题：
+Global **Approval Records**, per-task **Intercept Approvals**, and inline approval cards in chat all support expanding the full call details. The layout draws inspiration from [AegisHook's CallDetail component](https://github.com/RuoJi6/AegisHook/blob/main/web/src/components/CallDetail.vue) while adopting ARTEX's own components and theme.
 
 
-## 资产同步（ScopeSentry）
+## Asset Sync (ScopeSentry)
 
-支持从 [ScopeSentry](https://github.com/Autumn-27/ScopeSentry) 直接同步资产数据，免去重复收集：
+Import asset inventories directly from [ScopeSentry](https://github.com/Autumn-27/ScopeSentry) to avoid duplicate reconnaissance:
 
-- 在「**资产同步**」页填 ScopeSentry 的地址与 API Key，接入数据源；
-- 按**项目**或**任务**维度选择要同步的目标与资产类型（域名 / 子域 / IP / 端口 / 站点 / 端点…）；
-- 一键导入并按公司资产范围归并，直接进入 ARTEX 的资产图供 agent 探索使用。
+- Enter your ScopeSentry address and API Key on the **Asset Sync** page to connect the data source;
+- Select the targets and asset types (domain / subdomain / IP / port / site / endpoint…) by **project** or by **task**;
+- Import in one click and merge them into the company asset scopes, feeding them straight into ARTEX's asset graph for the agents to explore.
 
 ---
 
-## 部署自己的在线 Demo（随正式 Release 自动更新）
+## Deploying Your Own Online Demo (Auto-Updated on Releases)
 
-Demo 只运行 `web/` 前端，构建时启用 `NEXT_PUBLIC_MOCK=1`，不需要 Go、PostgreSQL 或模型密钥。界面使用模拟数据，不执行真实扫描。
+The demo runs only the `web/` frontend, built with `NEXT_PUBLIC_MOCK=1`—no Go, PostgreSQL or model keys are needed. The interface uses mock data and performs no real scanning.
 
-发布链路：正式版本的程序包、`SHA256SUMS` 和 Docker 镜像全部成功发布 → `release.yml` 的 `demo` job 调用 `demo.yml` → 检出该版本标签的提交 → 构建 Mock 前端 → 部署至 Vercel 的固定生产域名。普通 main 推送、仅创建标签、失败的发布、草稿和预发布版本都不会更新 Demo。新版本功能的演示数据仍需由维护者同步维护 `web/src/lib/mock/`。
+Release pipeline: the official release packages, `SHA256SUMS` and Docker images are all published successfully → the `demo` job in `release.yml` calls `demo.yml` → checks out the commit of that version tag → builds the mock frontend → deploys it to the fixed Vercel production domain. Ordinary pushes to `main`, tag-only pushes, failed releases, drafts and pre-releases never update the demo. Maintainers still have to keep the demo fixtures in `web/src/lib/mock/` up to date for the features of new versions.
 
-### 首次配置 Vercel
+### Initial Vercel Setup
 
-1. 在自己的 Vercel 账号创建空项目，设置名称（例如 `artex-demo-ruoji6`）。保持 **Git 未连接**，避免每次提交都自动部署。`web/vercel.json` 也禁用了 Git 自动部署。
-2. 在 **Settings → Build and Deployment** 中选择 **Next.js**、Node.js **22.x**，安装命令可覆盖为 `npm ci`，构建命令为 `npm run build`，Output Directory 保持默认。**Root Directory 留空**：此工作流从检出的 `web/` 目录调用 Vercel CLI，不能再填一层 `web`。
-3. 在项目的 **Environment Variables** 中添加 `NEXT_PUBLIC_MOCK=1`，至少应用于 **Production**。不要设置 `NEXT_EXPORT=1`，也不要填写数据库连接或模型密钥。
-4. 在项目 **Settings → General** 复制 **Project ID**；在团队 **Settings → General** 复制 **Team ID**（对应 `VERCEL_ORG_ID`）。确认 **Domains** 中有准备使用的生产域名。
-5. 在 Vercel **Account Settings → Tokens** 创建部署 Token，范围选择项目所在团队，并设置适当有效期。将其直接保存到 GitHub 仓库 **Settings → Secrets and variables → Actions → Secrets**，名称为 `VERCEL_TOKEN`。令牌不要写入仓库、README 或聊天；到期后更新这个 Secret。
+1. Create an empty project in your own Vercel account and give it a name (for example `artex-demo-ruoji6`). Leave **Git disconnected** so that not every commit triggers a deployment. `web/vercel.json` also disables automatic Git deployments.
+2. Under **Settings → Build and Deployment**, select **Next.js** and Node.js **22.x**; the install command may be overridden with `npm ci`, the build command is `npm run build`, and the Output Directory stays at its default. **Leave the Root Directory empty**: this workflow calls the Vercel CLI from the checked-out `web/` directory, so it must not nest `web` a second time.
+3. Under the project's **Environment Variables**, add `NEXT_PUBLIC_MOCK=1`, at least for **Production**. Do not set `NEXT_EXPORT=1`, and do not fill in any database connection or model keys.
+4. Copy the **Project ID** from the project's **Settings → General**, and the **Team ID** from the team's **Settings → General** (the latter maps to `VERCEL_ORG_ID`). Make sure the production domain you intend to use is listed under **Domains**.
+5. Create a deployment token in Vercel **Account Settings → Tokens**, scoped to the team that owns the project and with an appropriate expiry. Store it directly in the GitHub repository under **Settings → Secrets and variables → Actions → Secrets** with the name `VERCEL_TOKEN`. Never write the token into the repository, the README or a chat; update this Secret when it expires.
 
-在同一 GitHub 设置页的 **Variables** 中添加：
+Add the following under **Variables** on the same GitHub settings page:
 
-| 变量 | 值 |
+| Variable | Value |
 | --- | --- |
 | `VERCEL_ORG_ID` | Vercel Team ID |
 | `VERCEL_PROJECT_ID` | Vercel Project ID |
-| `DEMO_URL` | 固定公开生产网址，含 `https://`，例如 `https://artex-demo-ruoji6.vercel.app` |
+| `DEMO_URL` | Fixed public production URL including `https://`, e.g. `https://artex-demo-ruoji6.vercel.app` |
 
-### 首次部署与重试
+### First Deployment & Retries
 
-将配置合并到默认分支后，打开 **Actions → deploy-demo → Run workflow**，分支选 `main`，tag 留空或填写当前最新正式版（例如 `v0.3.21`）。工作流只接受已发布且包含五个平台程序包和校验文件的最新正式版，也能部署尚未包含此工作流的历史正式版。无需重新发 Release 或移动已有标签。
+After merging the configuration into the default branch, open **Actions → deploy-demo → Run workflow**, select the branch `main`, and leave `tag` empty or enter the current latest official release (for example `v0.3.21`). The workflow only accepts published official releases that contain the packages for all five platforms together with the checksum file, and it can also deploy historical official releases that predate this workflow. There is no need to publish a new Release or to move an existing tag.
 
-工作流会将这个专用 Demo 项目的框架设为 Next.js、Node 设为 22.x、根目录设为空、安装命令设为 `npm ci`、构建命令设为 `npm run build`，并确保 Production 环境的 `NEXT_PUBLIC_MOCK=1`，随后绑定 `DEMO_URL` 指定的域名。请使用独立项目；后续部署会继续维护这些配置。
+The workflow sets the framework of this dedicated demo project to Next.js, Node to 22.x, the root directory to empty, the install command to `npm ci`, the build command to `npm run build`, and makes sure the Production environment has `NEXT_PUBLIC_MOCK=1`; it then binds the domain named by `DEMO_URL`. Use a separate project; subsequent deployments keep maintaining these settings.
 
-成功后访问生产域名，并检查 `/demo-version.json` 中的 `tag`、`commit` 和 `mock: true`。确认可访问后，将 README 顶部和截图区域的旧 Demo 链接一起改为自己的生产域名。
+After a successful deployment, visit the production domain and check the `tag`, `commit` and `mock: true` entries in `/demo-version.json`. Once it is confirmed to be reachable, change the old demo links at the top of the README and in the screenshot section to your own production domain.
 
-此后按正常流程发布更高版本即可自动更新 Demo。若 Demo 部署失败，已发布的程序包和镜像仍然有效，旧 Demo 通常继续提供服务；修复设置后单独重跑 `deploy-demo`，不必重新发布整个 Release。两个版本同时发布时，部署串行执行，并在构建前、上线前检查 latest，避免已过期的构建覆盖新版。
+From then on, publishing a higher version through the normal process updates the demo automatically. If the demo deployment fails, the already published packages and images remain valid and the old demo usually keeps serving traffic; after fixing the settings, re-run `deploy-demo` on its own instead of republishing the whole Release. When two versions are published at the same time, the deployments run serially and check `latest` before the build and before going live, so that an outdated build cannot overwrite a newer one.
 
-这里采用发布流程直接调用部署 job，是因为使用 `GITHUB_TOKEN` 创建的 Release 不会继续触发另一个 `release: published` 工作流。`demo.yml` 也监听网页手工发布的 Release，经过同样的正式版、完整发布包和 latest 检查后部署；手工重试则运行 `deploy-demo`。
+The release workflow calls the deployment job directly because a Release created with `GITHUB_TOKEN` does not trigger another `release: published` workflow. `demo.yml` also listens for releases published manually through the web UI and deploys them after the same checks for stability, completeness and `latest`; a manual retry runs `deploy-demo`.
 
 ---
 
-## 安装
+## Installation
 
-> 依赖数据库 **PostgreSQL**；探索需配置 **LLM**（`ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`，也可在 UI 里配）。
+> Requires **PostgreSQL**; autonomous exploration requires an **LLM** (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which can also be configured in the UI).
 
-### 方式一：一键安装脚本（推荐）
+### Option 1: One-Click Install Script (Recommended)
 
 ```bash
 git clone https://github.com/RuoJi6/ARTEX.git
@@ -118,77 +117,77 @@ cd ARTEX
 ./install.sh
 ```
 
-脚本提供 Docker 部署与本地编译两种方式：
+The script offers two deployment modes, Docker deployment and a local build:
 
-- **① Docker 部署（推荐）**：对应 `docker-compose.yml`，包含 `postgres` + `docker-socket-proxy` + `artex` + `artex-gateway`（TUN/netstack 透明网关）+ 动态拉起的 `artex-sandbox` 非 root 沙箱容器。脚本会自动填写 `ARTEX_HOST_DATA_DIR`、`ARTEX_GATEWAY_TOKEN` 与随机 `POSTGRES_PASSWORD`。
-- **② 本地运行**：选数据库（连已有 / 用 Docker 起一个）→ 生成 `config.json` → `go` 编译内嵌单二进制 → 启动。
+- **① Docker Deployment (Recommended)**: Uses `docker-compose.yml` (`postgres` + `docker-socket-proxy` + `artex` + `artex-gateway`, a TUN/netstack transparent gateway, + dynamically spawned non-root `artex-sandbox` containers). The script automatically fills in `ARTEX_HOST_DATA_DIR`, `ARTEX_GATEWAY_TOKEN` and a random `POSTGRES_PASSWORD`.
+- **② Local Build**: Choose the database (connect to an existing one / start one with Docker) → generate `config.json` → compile the single binary with the embedded frontend → start.
 
-也支持非交互参数直接安装：
+Non-interactive installation is also supported:
 ```bash
 ./install.sh --docker --yes
 ```
 
-装好后打开 **http://localhost:8787**（首次进入 `/setup` 设置管理员密码）。
+Once it is installed, open **http://localhost:8787** (the first visit to `/setup` sets the administrator password).
 
-### 方式二：Docker Compose（手动）
+### Option 2: Docker Compose (Manual)
 
 ```bash
 git clone https://github.com/RuoJi6/ARTEX.git
 cd ARTEX
-cp .env.example .env          # 填 POSTGRES_PASSWORD、ARTEX_HOST_DATA_DIR、ARTEX_GATEWAY_TOKEN
-docker compose up -d          # 启动 postgres + docker-socket-proxy + artex + artex-gateway
+cp .env.example .env          # Set POSTGRES_PASSWORD, ARTEX_HOST_DATA_DIR, ARTEX_GATEWAY_TOKEN
+docker compose up -d          # Starts postgres + docker-socket-proxy + artex + artex-gateway
 # → http://localhost:8787
 ```
 
-镜像均支持 `linux/amd64` 与 `linux/arm64`：`ruoji6/artex:<tag>` + `ruoji6/artex-gateway:<tag>` + `ruoji6/artex-sandbox:<tag>`（默认 `latest`）。
-#### 内存与进程保护
+All images support `linux/amd64` and `linux/arm64`: `ruoji6/artex:<tag>` + `ruoji6/artex-gateway:<tag>` + `ruoji6/artex-sandbox:<tag>` (default `latest`).
+#### Memory & Process Protection
 
-- **Compose 容器**：`artex` 默认最多使用 **4 GiB 内存、512 个进程/线程**，并禁用容器 swap；PostgreSQL 不受这两个上限限制。通过 `.env` 的 `ARTEX_MEMORY_LIMIT`、`ARTEX_PIDS_LIMIT` 调整。小内存 VPS 应调低内存上限，给宿主机、数据库和其他服务留出余量。更新 Compose 或 `.env` 后，运行 `docker compose up -d artex` 重建容器；只热更新程序不会改变容器限制。
-- **单条工具命令**：前台/后台 Bash 和自定义命令、Python 脚本默认使用 **2048 MiB** 内存和 **120 秒**超时。显式 `timeout_ms` 最多为 600 秒（如果运营者将默认值调得更长，则以该默认值为上限）。用 `ARTEX_TOOL_MEMORY_LIMIT_MB`、`ARTEX_TOOL_TIMEOUT_S` 调整；内存上限设为 `0` 时关闭单命令内存保护。超时的前台命令会被终止，不再自动转入后台。内存超限会返回明确错误；显式后台任务可用 `TaskOutput` 查看原因。
-- **执行方式**：可委托的 Linux cgroup v2 使用内核内存上限，启用 PID 控制器时还应用 `ARTEX_TOOL_PIDS_LIMIT`（默认 256，`0` 表示关闭）。默认只在服务自身 cgroup 内创建子组；本地部署可通过 `ARTEX_TOOL_CGROUP_PARENT` 指定由管理员委托且包含服务的父组，容器/服务限制应设在该组或其上层。普通 Docker 中 cgroup 往往不可写，无需加特权：Linux 使用进程树 RSS 加换出内存采样兜底，macOS 使用 RSS 采样。采样不是硬上限，某些尖峰可能只被容器限制挡住；Windows 不支持单命令内存采样。SDK 的 `Monitor` 和交互式 PTY 不应用单命令限制，在 Compose 中仍受容器限制。
-- **查看配置**：启动日志和登录后的 `GET /api/system/metrics` 的 `limits` 字段显示工具限制与执行方式；Linux 对可识别的容器 cgroup 同时报告内存和 PID 上限。
+- **Compose Container**: `artex` defaults to **4 GiB of memory and 512 processes/threads**, with container swap disabled; PostgreSQL is not bound by these two limits. Adjust them through `ARTEX_MEMORY_LIMIT` and `ARTEX_PIDS_LIMIT` in `.env`. On a low-memory VPS, lower the memory limit to leave headroom for the host, the database and the other services. After editing the Compose file or `.env`, run `docker compose up -d artex` to recreate the container; a hot binary update alone does not change the container limits.
+- **Per-Command Tool Limits**: Foreground/background Bash, custom commands and Python scripts default to **2048 MiB** of memory and a **120 second** timeout. An explicit `timeout_ms` is capped at 600 seconds (or at the operator's default if that was raised). Adjust them via `ARTEX_TOOL_MEMORY_LIMIT_MB` and `ARTEX_TOOL_TIMEOUT_S`; setting the memory limit to `0` disables the per-command memory protection. A foreground command that times out is terminated and is no longer moved into the background automatically. Exceeding the memory limit returns an explicit error; explicit background tasks can be inspected with `TaskOutput` to find out why.
+- **Enforcement**: A delegatable Linux cgroup v2 enforces the kernel memory limit and also applies `ARTEX_TOOL_PIDS_LIMIT` when the PID controller is enabled (default 256, `0` disables it). By default the sub-groups are only created inside the service's own cgroup; a local deployment can point `ARTEX_TOOL_CGROUP_PARENT` at an admin-delegated parent group that contains the service, and the container/service limits should be set on that group or one of its parents. In ordinary Docker the cgroup is often not writable, and no privileges are required: on Linux the process-tree RSS plus swapped-memory sampling acts as a fallback, on macOS the RSS sampling is used. The sampling is not a hard cap, so some spikes may only be caught by the container limit; Windows does not support per-command memory sampling. The SDK's `Monitor` and the interactive PTYs are not subject to the per-command limits, but they remain bound by the container limits in Compose.
+- **Inspecting the Limits**: The startup log and the `limits` field of the authenticated `GET /api/system/metrics` show the tool limits and the enforcement mode; on Linux the memory and PID caps are reported as well when the container cgroup is readable.
 
-远程 MCP 可在系统设置中选择 `http`（Streamable HTTP）或 `sse`（旧版 SSE）。
-旧版 SSE 服务通常使用 `GET /sse` 建立事件流，再通过服务返回的
-`/message?sessionId=...` 接收 JSON-RPC 请求；配置时将 URL 填为 `/sse`，请求头按
-`Authorization=Bearer <token>` 填写。
+Remote MCP servers can use `http` (Streamable HTTP) or `sse` (legacy SSE) in the system settings.
+Legacy SSE services usually use `GET /sse` to establish the event stream and then receive the JSON-RPC requests at the
+`/message?sessionId=...` path returned by the service; when configuring it, enter `/sse` as the URL and fill in the
+request header as `Authorization=Bearer <token>`.
 
-### 方式三：下载预编译二进制（Releases）
+### Option 3: Prebuilt Binaries (Releases)
 
-到本仓库的 [Releases](https://github.com/RuoJi6/ARTEX/releases) 下载对应平台的 zip，解压后得到 `artex` + `start.sh`（Windows 为 `start.bat`）+ `skills/` + `config.example.json`。Linux ARM64（包括 ARM64 Kali）选择 `linux-arm64`，x86_64 选择 `linux-amd64`：
+Download the zip for your platform from the [Releases](https://github.com/RuoJi6/ARTEX/releases) of this repository; extracting it gives `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`. For Linux ARM64 (including ARM64 Kali) choose `linux-arm64`, for x86_64 choose `linux-amd64`:
 
 ```bash
-cp config.example.json config.json   # 填好 database 连接
+cp config.example.json config.json   # Fill in the database connection
 ./start.sh                           # → http://localhost:8787
 ```
 
-> 请用 `start.sh` / `start.bat` 启动，而不是直接跑 `./artex`。它是个守护脚本：程序退出后按退出码决定是否重新拉起，**页面上的[一键更新](#方式一页面一键更新推荐)靠它完成换装**。直接运行 `./artex` 时更新完就不会被拉起了。
-> 后台常驻：`nohup ./start.sh >artex.log 2>&1 &`。
+> Start it with `start.sh` / `start.bat` instead of running `./artex` directly. It is a supervisor script: after the program exits it decides based on the exit code whether to start it again, and **the [one-click in-app update](#option-1-one-click-in-app-update-recommended) relies on it to swap the binary**. When you run `./artex` directly, the updated binary is never started again.
+> Background daemon: `nohup ./start.sh >artex.log 2>&1 &`.
 
-### 方式四：从源码编译单二进制
+### Option 4: Build a Single Binary from Source
 
 ```bash
-# 1) 前端静态导出（BUILD_ID 默认取当前提交短哈希；ARTEX_BUILD_ID 可覆盖，仅限字母、数字、点、下划线、连字符）
+# 1) Export the static frontend (BUILD_ID defaults to the short hash of the current commit; ARTEX_BUILD_ID can override it with letters, digits, dot, underscore and hyphen only)
 cd web && npm ci && npm run build:static && cd ..
-# 2) 创建内嵌目录
+# 2) Create the embed directory
 mkdir -p server/webui/dist
-# 3) 拷进内嵌目录
+# 3) Copy the exported assets into the embed directory
 cp -r web/out/. server/webui/dist
-# 4) 编译（-tags embedui 才内嵌前端）
+# 4) Build the binary (only -tags embedui embeds the frontend)
 CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 ./start.sh
 ```
 
-### 方式五：构建跨平台 Release 压缩包
+### Option 5: Build Cross-Platform Release Archives
 
-`build.sh` 会先构建并嵌入前端，再使用 Go linker 去除调试信息，并将发布文件压缩为 zip。Release 模式默认生成 Linux amd64/arm64、macOS amd64/arm64 和 Windows amd64 的 zip 包：
+`build.sh` first builds and embeds the frontend, then strips the debug information with the Go linker and compresses the release files into zip archives. Release mode generates the zip packages for Linux amd64/arm64, macOS amd64/arm64 and Windows amd64 by default:
 
 ```bash
 ./build.sh --release
-# 产物：dist/artex-0.3.3-*.zip
+# Output: dist/artex-0.3.3-*.zip
 ```
 
-UPX 自解压二进制可能与部分 Linux 内核、虚拟化环境或安全策略不兼容，因此默认不启用。可用 `ARTEX_TARGETS` 自定义目标；确认目标运行环境兼容时，可显式传入 `--upx` 进一步缩小二进制：
+UPX self-extracting binaries may be incompatible with some Linux kernels, virtualization environments or security policies, so they are disabled by default. You can customize the targets with `ARTEX_TARGETS`; if you have confirmed that the target runtime is compatible, pass `--upx` explicitly to shrink the binary further:
 
 ```bash
 ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
@@ -197,41 +196,41 @@ ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 
 ---
 
-## 一键备份与迁移
+## One-Click Backup & Migration
 
-在 **系统配置 → 系统与账号** 的 **备份与迁移** 卡片中：
+Under the **Backup & Migration** card in **System Settings → System & Account**:
 
-- **下载备份**：生成单个 `artex-backup-<时间>.tar.zst`，浏览器直接落盘。导出前需先暂停或等待所有运行中/排队中的任务完成，避免导出期间文件写入导致不一致。内容包括 PostgreSQL 全部业务表（同一快照事务内分片流式导出，表间一致）、数据目录（任务工作区、会话、证据、任务归档包、MITM CA 证书、流量及其 SQLite 索引快照）和 skills 目录。不含系统运行日志（`server_logs`）和 `jwt.key`。
-- **从备份恢复**：在新机器上先正常安装并启动 ARTEX，登录后上传备份文件。服务端先完整解包并按当前数据库结构校验，通过后重启；重启时、在任何组件打开数据之前替换数据：数据库在一个事务内整体替换（失败则原数据不变，恢复包移到 `data/.restore-failed` 供排查），数据目录逐项替换；若文件替换失败，进程会非零退出由守护脚本重试，直到全部替换完成才启动业务引擎。卡片会显示上次恢复的结果。
-- 恢复会**覆盖当前实例的全部数据**并重启停止当前运行中的任务；备份中未结束的任务在恢复后会保持暂停，需手动恢复，不会在新机器上自动继续向目标发起请求。登录密码、Basic Auth、LLM 与其他配置都随数据库迁移，恢复后用原实例的密码登录。
-- 新机器上已存在的同名 skill 保留本机版本（避免旧备份覆盖新版内置 skill），其余 skill 从备份装入。
-- 只能恢复到**相同或更新版本**的 ARTEX；备份含当前版本不认识的表或列时会拒绝恢复。旧路径（如任务归档包的绝对路径）会自动改写到新数据目录。
-- 恢复依赖 `start.sh` / `start.bat`（Docker 下为镜像 ENTRYPOINT）重启程序，与页面一键更新相同。
-- 恢复期间需在数据目录所在磁盘额外预留约一份**未压缩备份包**大小的临时空间（解包后的数据库文本与文件）；若前面有 Nginx 反向代理，请按下方反代示例为 `/api/system/backup/` 放宽 `client_max_body_size` 并关闭 `proxy_request_buffering`。
+- **Download Backup**: Produces a single `artex-backup-<timestamp>.tar.zst` that the browser writes straight to disk. Before exporting, you have to pause or wait for all running/queued tasks to finish, so that files written during the export cannot make the data inconsistent. It contains all PostgreSQL business tables (streamed out in shards inside a single snapshot transaction, so the tables stay consistent), the data directory (task workspaces, sessions, evidence, task archive packages, the MITM CA certificate, the traffic and its SQLite index snapshots) and the `skills/` directory. It does not contain the system runtime logs (`server_logs`) or `jwt.key`.
+- **Restore from Backup**: Install and start ARTEX normally on the new machine, log in and upload the backup file. The server unpacks it completely and validates it against the current database structure, and only then restarts; during the restart the data is replaced before any component opens it: the database is replaced inside a single transaction (on failure the original data stays untouched and the restore package is moved to `data/.restore-failed` for inspection), and the data directory is replaced item by item; if the file replacement fails, the process exits with a non-zero status and the supervisor script retries until everything has been replaced, and only then does the business engine start. The card shows the result of the last restore.
+- A restore **overwrites all data on the current instance** and stops the currently running tasks; tasks that were unfinished in the backup stay paused after the restore and have to be resumed manually, so the new machine never fires requests at the targets on its own. The login password, Basic Auth, the LLM and all other settings migrate with the database; after the restore, log in with the password of the original instance.
+- Skills with the same name that already exist on the new machine keep their local version (so that an old backup cannot overwrite a newer built-in skill); all the other skills are installed from the backup.
+- A restore is only possible onto the **same or a newer version** of ARTEX; it is refused when the backup contains tables or columns the current version does not know. Old paths (such as the absolute paths of task archive packages) are rewritten to the new data directory automatically.
+- The restore relies on `start.sh` / `start.bat` (the image ENTRYPOINT under Docker) to restart the program, exactly like the in-app one-click update.
+- During the restore, reserve additional temporary space of roughly one **uncompressed backup package** on the disk that holds the data directory (the extracted database text and the files). If there is an Nginx reverse proxy in front, widen `client_max_body_size` for `/api/system/backup/` and disable `proxy_request_buffering` as shown in the reverse proxy example below.
 
-## 更新升级
+## Upgrading
 
-> 升级只换程序、不动数据：Postgres 数据卷 `pgdata`、`./data`（jwt.key / SQLite 等）、`./skills` 都会保留。**数据库迁移无需手动执行**——`artex` 每次启动会幂等重跑 `schema.sql`（含 `ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`），即“重启即迁移”。升级前仍建议先备份 `./data` 与数据库。
+> An upgrade only replaces the program and leaves the data alone: the Postgres data volume `pgdata`, `./data` (`jwt.key` / SQLite, etc.) and `./skills` are all preserved. **No manual database migration is needed**—`artex` idempotently re-runs `schema.sql` (`ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`) on every startup, so "restarting is migrating". Backing up `./data` and the database before the upgrade is still recommended.
 
-### 方式一：页面一键更新（推荐）
+### Option 1: One-Click In-App Update (Recommended)
 
-在 **系统配置** 页（侧边栏「系统配置」→ `/system/settings`）的**版本与更新**卡片里，可以直接检查并安装新版本，无需登录服务器。
+In the **Version and Updates** card of the **System Settings** page (sidebar "System Settings" → `/system/settings`) you can check for and install a new version directly, without logging into the server.
 
-本仓库构建的程序固定从 `RuoJi6/ARTEX` 的最新正式 GitHub Release 检查更新，跳过草稿和预发布版本。旧版官方程序仍指向原作者仓库，因此首次切换必须手动安装本仓库构建的程序；以后发布更高的三段式版本即可通过页面升级。仅推送 main 或 Git 标签但未发布 Release，不会产生可在线安装的新版本。
+The builds of this repository always check the latest official GitHub Release of `RuoJi6/ARTEX` for updates, skipping drafts and pre-releases. The older official binaries still point at the original author's repository, so the first switch requires manually installing a build from this repository; afterwards, publishing a higher three-part version is enough to upgrade through the page. Pushing only to `main` or pushing a Git tag without publishing a Release does not produce a version that can be installed online.
 
-点「更新」后：下载当前平台的发布包 → 比对 Release 的 `SHA256SUMS` → 用 `-h` 冒烟测试新二进制 → 暂存为 `artex.new` → 程序退出，由 `start.sh` / `start.bat` 重新拉起并完成换装。页面会自动等到新版本上线后刷新。
+After clicking **Update**: download the release package for the current platform → compare it against the Release's `SHA256SUMS` → smoke-test the new binary with `-h` → stage it as `artex.new` → the program exits and `start.sh` / `start.bat` starts it again and completes the swap. The page automatically waits for the new version to be online and then refreshes.
 
-- **失败不会留下坏程序**：校验或冒烟不通过就丢弃暂存件、继续跑当前版本；换装后的新版若连续 3 次启动失败，会自动回滚到 `artex.old`（失败的那个留作 `artex.failed` 供排查）。
-- **随时可回退**：上一版本保留为 `artex.old`，卡片上有「回滚到上一版本」。注意数据库结构不会回退。
-- **更新会中断正在运行的任务**——更新即重启，请在空闲时进行。
-- **开发构建不给更新**：版本号是 `dev` 或 `git describe` 带后缀时禁用，避免正式版覆盖掉本地调试的二进制。
-- **Docker 下只换程序、不换镜像**：镜像里的 playwright / nmap 等工具链不会跟着升级，且 `docker compose up -d` 重建容器后会退回镜像自带的版本。要连镜像一起升级仍请用 `docker compose pull artex && docker compose up -d artex`。
-- **更新代理（可选）**与其他代理设置使用相同的「地址输入框 + 保存」方式。填写独立更新代理后保存，例如 `http://127.0.0.1:7897`；支持 `http://`、`https://`、`socks5://`、`socks5h://` 及用户名密码认证。清空并保存即为直连，不受全局代理或 `HTTP_PROXY` / `HTTPS_PROXY` 环境变量影响。保存后自动重新检查，检查版本、校验和下载和发布包下载使用同一个出口。更新只从 GitHub 域名下载并强制 HTTPS。
-- 代理地址由 **ARTEX 服务端**访问。Docker 内的 `127.0.0.1` 指容器自身；代理运行在宿主机时，应使用容器可达地址（Docker Desktop 通常为 `http://host.docker.internal:7897`），并允许容器访问代理端口。
+- **A failure never leaves a broken program behind**: if the checksum or the smoke test does not pass, the staged file is discarded and the current version keeps running; if the swapped-in new version fails to start three times in a row, it automatically rolls back to `artex.old` (the failing one is kept as `artex.failed` for inspection).
+- **You can roll back at any time**: the previous version is kept as `artex.old` and the card offers a "roll back to the previous version". Note that the database structure is not rolled back.
+- **An update interrupts the running tasks**—updating means restarting, so do it while the system is idle.
+- **Development builds do not offer updates**: it is disabled when the version is `dev` or when `git describe` yields a suffix, so that an official release cannot overwrite a locally debugged binary.
+- **Under Docker only the program is replaced, not the image**: the toolchain inside the image (playwright / nmap, etc.) is not upgraded with it, and recreating the container with `docker compose up -d` falls back to the version baked into the image. To upgrade the image as well, use `docker compose pull artex && docker compose up -d artex`.
+- **Update Proxy (optional)** uses the same "address input field + save" mechanism as the other proxy settings. Fill in a dedicated update proxy and save it, for example `http://127.0.0.1:7897`; `http://`, `https://`, `socks5://`, `socks5h://` and username/password authentication are supported. Clearing the field and saving means a direct connection, unaffected by the global proxy or the `HTTP_PROXY` / `HTTPS_PROXY` environment variables. After saving, the check runs again automatically, and the version check, the checksum and download and the release package download all use the same egress path. Updates are only downloaded from GitHub domains and always over HTTPS.
+- The proxy address is accessed by the **ARTEX server**. Inside Docker, `127.0.0.1` refers to the container itself; if the proxy runs on the host, use an address the container can reach (on Docker Desktop that is usually `http://host.docker.internal:7897`), and allow the container to reach the proxy port.
 
-### 维护者：通过 GitHub Actions 发布在线更新
+### Maintainers: Releasing Online Updates via GitHub Actions
 
-发布工作流为 `.github/workflows/release.yml`。推送正式标签会触发构建，也可在 Actions → release → Run workflow 中输入已存在的标签重新执行失败的发布。标签必须是 `v主版本.次版本.修订号`，例如下例的 `v0.3.17`；后续版本必须高于用户正在运行的版本。
+The release workflow is `.github/workflows/release.yml`. Pushing an official tag triggers the build, and a failed release can be re-run in Actions → release → Run workflow by entering an existing tag. The tag has to be `vMAJOR.MINOR.PATCH`, for example `v0.3.17`; later versions must be higher than the version the users are running.
 
 ```bash
 git push origin main
@@ -239,13 +238,13 @@ git tag v0.3.17
 git push origin v0.3.17
 ```
 
-工作流固定标签对应的提交，用 Node.js 22 导出前端，按照 `go.mod` 指定的 Go 版本编译内嵌前端的五个平台程序，并生成 ZIP 与 `SHA256SUMS`。AMD64 和 ARM64 镜像分别在 GitHub 原生 runner 上构建，连接临时 PostgreSQL 验证程序启动、版本和内嵌前端；两种架构都通过后发布多架构镜像的版本标签与 `latest`。镜像发布成功后上传完整 ZIP 和校验文件，最后公开 Release。已公开的同版本不允许覆盖，应发布新标签。
+The workflow pins the commit of the tag, exports the frontend with Node.js 22, compiles the five platform binaries with the embedded frontend using the Go version from `go.mod`, and generates the ZIP archives and `SHA256SUMS`. The AMD64 and ARM64 images are built on the native GitHub runners, where a temporary PostgreSQL verifies the program startup, the version and the embedded frontend; after both architectures pass, the multi-architecture image tags for the version and `latest` are published. Once the images have been published, the complete ZIP archives and the checksum file are uploaded, and finally the Release is made public. A published version cannot be overwritten; publish a new tag instead.
 
-维护者需在本仓库 Settings → Secrets and variables → Actions 中配置变量 `ARTEX_DOCKER_IMAGE`（Docker Hub 用户名/镜像名）和 Secrets `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`（有镜像推送权限）。程序包通过 GitHub 自带 `GITHUB_TOKEN` 上传，镜像通过上述凭据推送到 Docker Hub。凭据只供工作流登录使用，不写入源码或镜像。镜像地址同时记录在 `.env.example` 和 Compose 默认值中。
+Maintainers have to configure the variable `ARTEX_DOCKER_IMAGE` (the Docker Hub user name / image name) and the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (with permission to push images) in the repository under Settings → Secrets and variables → Actions. The packages are uploaded with GitHub's own `GITHUB_TOKEN`, while the images are pushed to Docker Hub with the credentials above. The credentials are only used by the workflow to log in; they are never written into the source code or the images. The image address is recorded in `.env.example` and in the Compose defaults as well.
 
-### 已有 Docker 部署迁移到本仓库镜像
+### Migrating an Existing Docker Deployment to This Repository's Images
 
-在原部署目录中备份 `.env`、Compose 文件、`data/` 和 PostgreSQL 数据，保留原数据库卷和 skills 挂载。将 `.env` 的 `ARTEX_IMAGE` 设置为本仓库镜像地址、`ARTEX_TAG` 设置为目标版本；如果旧 Compose 仍写死原作者的镜像，可创建下列覆盖文件（已有覆盖文件时应合并 image 配置）：
+Back up `.env`, the Compose files, `data/` and the PostgreSQL data in the original deployment directory, keeping the original database volume and the skills mount. Set `ARTEX_IMAGE` in `.env` to the image address of this repository and `ARTEX_TAG` to the target version; if the old Compose file still hardcodes the original author's image, you can create the following override file (merge the image configuration if an override file already exists):
 
 ```yaml
 # docker-compose.override.yml
@@ -254,7 +253,7 @@ services:
     image: ${ARTEX_IMAGE}:${ARTEX_TAG:-latest}
 ```
 
-然后只更新应用容器：
+Then update only the application container:
 
 ```bash
 docker compose pull artex
@@ -263,12 +262,12 @@ curl --fail http://127.0.0.1:8787/api/health
 docker compose logs --tail=50 artex
 ```
 
-继续使用原部署目录和 Compose 项目名称，确保 `./data`、`./skills` 和 PostgreSQL 数据卷仍指向原数据。迁移后程序从 `RuoJi6/ARTEX` 检查在线更新；后续可用页面更新程序或上述命令更新整个镜像。
+Keep using the original deployment directory and Compose project name so that `./data`, `./skills` and the PostgreSQL data volume still point at the original data. After the migration the program checks `RuoJi6/ARTEX` for online updates; afterwards you can update the program through the page or update the whole image with the command above.
 
-首次迁移已有 Docker 部署时，将已校验的新 ARM64 ZIP 解压到宿主机，备份原程序，然后只替换已有容器中的 `/app/artex`。例如现有容器名为 `artex-artex-1`：
+When migrating an existing Docker deployment for the first time, unpack the verified new ARM64 ZIP on the host, back up the original program and then replace only `/app/artex` inside the existing container. For example, when the existing container is named `artex-artex-1`:
 
 ```bash
-# 在下载目录运行；先按 SHA256SUMS 核对下载的 ZIP，再解压。
+# Run this in the download directory; verify the downloaded ZIP against SHA256SUMS first, then unpack it.
 sha256sum --ignore-missing --check SHA256SUMS
 unzip artex-0.3.17-linux-arm64.zip
 sudo docker stop artex-artex-1
@@ -278,51 +277,51 @@ sudo docker start artex-artex-1
 curl --fail http://127.0.0.1:8787/api/health
 ```
 
-这会保留现有数据库、data 和 skills 挂载。登录系统配置页检查更新源与版本。容器内替换的程序仍属于容器可写层，删除或重建容器会丢失替换结果；需要重建时应使用包含本仓库程序的镜像。程序回滚不回退数据库迁移，升级前请备份数据库和 data。
+This keeps the existing database, data and skills mounts. Log into the system settings page to check the update source and the version. The replaced program still lives in the writable layer of the container, so deleting or recreating the container loses the replacement; use an image that contains the program of this repository when you have to rebuild. A program rollback does not roll back the database migrations, so back up the database and the data before upgrading.
 
-### 方式二：一键升级与回滚脚本（推荐）
+### Option 2: One-Click Upgrade & Rollback Script (Recommended)
 
 ```bash
 cd ARTEX
 ./update.sh
 ```
 
-脚本会在**每次升级前自动生成回滚快照**（保存在 `.artex-deploy/snapshots/<id>/`，包含 `.env`、当前镜像精确 ID 的本地回滚标签 `artex-rollback/*` 及 PostgreSQL 逻辑备份 `postgres.sql.gz`）：
+The script **automatically creates a rollback snapshot before every upgrade** (stored in `.artex-deploy/snapshots/<id>/`, containing `.env`, the local rollback tags `artex-rollback/*` for the exact image IDs that are currently running, and the PostgreSQL logical backup `postgres.sql.gz`):
 
-- **升级 Docker 部署**：
+- **Upgrade the Docker deployment**:
   ```bash
-  ./update.sh --upgrade                  # 升级到最新镜像
-  ./update.sh --upgrade --tag v0.3.33    # 指定版本升级
+  ./update.sh --upgrade                  # Upgrade to the latest images
+  ./update.sh --upgrade --tag v0.3.33    # Upgrade to a specific version
   ```
-  保留原 `pgdata` 数据卷、`./data`、`./skills`，自动补齐 `.env` 中的 `ARTEX_HOST_DATA_DIR` / `ARTEX_GATEWAY_TOKEN`，并安全校准既有 `./data/tasks`、`./data/sessions` 与 `./data/ephemeral` 的非 root 写权限（跳过符号链接）。若新版健康检查未通过，自动回滚回升级前快照。
-- **回滚到历史快照**：
+  The original `pgdata` data volume, `./data` and `./skills` are preserved, `ARTEX_HOST_DATA_DIR` / `ARTEX_GATEWAY_TOKEN` are filled in automatically in `.env`, and the non-root write permissions of the existing `./data/tasks`, `./data/sessions` and `./data/ephemeral` are safely corrected (symlinks are skipped). If the health check of the new version fails, it automatically rolls back to the snapshot taken before the upgrade.
+- **Roll back to a historical snapshot**:
   ```bash
-  ./update.sh --list-snapshots            # 查看所有可用快照
-  ./update.sh --rollback                  # 回滚到最近一次快照
-  ./update.sh --rollback <SNAP_ID>        # 回滚到指定快照
-  ./update.sh --rollback <SNAP_ID> --restore-db  # 同时用快照中的 postgres.sql.gz 恢复数据库
+  ./update.sh --list-snapshots            # Show all available snapshots
+  ./update.sh --rollback                  # Roll back to the most recent snapshot
+  ./update.sh --rollback <SNAP_ID>        # Roll back to a specific snapshot
+  ./update.sh --rollback <SNAP_ID> --restore-db  # Also restore the database from postgres.sql.gz in the snapshot
   ```
-  > 回滚优先使用本地固定的精确镜像 ID（`artex-rollback/*`），即便 `:latest` 已被覆盖或宿主机离线也能准确恢复。数据库结构前向与后向兼容，常规回滚无需覆盖数据库。
-  > 注意：Docker 下页面内「一键更新 / 回滚」仅作用于 `artex` 主控二进制，不会同步切换 `artex-gateway` 与 `artex-sandbox` 镜像，整套升级与回滚请使用 `./update.sh`。
+  > The rollback prefers the locally pinned exact image IDs (`artex-rollback/*`), so it restores precisely even when `:latest` has already been overwritten or the host is offline. The database structure is forward and backward compatible, so a regular rollback rarely needs to overwrite the database.
+  > Note: under Docker the in-app "one-click update / rollback" only affects the `artex` control-plane binary and does not switch the `artex-gateway` and `artex-sandbox` images; use `./update.sh` for a full-stack upgrade and rollback.
 
-### 方式三：Docker Compose（手动）
+### Option 3: Docker Compose (Manual)
 
 ```bash
 cd ARTEX
-git pull                       # 更新 compose / 脚本（可选）
+git pull                       # Update compose / scripts (optional)
 docker compose pull && docker pull "${ARTEX_SANDBOX_IMAGE:-ruoji6/artex-sandbox:latest}"
 docker compose up -d --remove-orphans
 ```
-### 方式四：预编译二进制（Releases）
+### Option 4: Prebuilt Binaries (Releases)
 
-到 [Releases](https://github.com/RuoJi6/ARTEX/releases) 下载新版本 zip，停掉旧进程后覆盖 `artex` 与 `skills/`（保留你的 `config.json` 与 `data/`），重启即可：
+Download the new zip from the [Releases](https://github.com/RuoJi6/ARTEX/releases), stop the old process, overwrite `artex` and `skills/` (keep your own `config.json` and `data/`) and restart:
 
 ```bash
-cp -r <解压目录>/skills ./ && cp <解压目录>/artex ./
+cp -r <extracted-dir>/skills ./ && cp <extracted-dir>/artex ./
 ./start.sh
 ```
 
-### 方式五：从源码编译
+### Option 5: Build from Source
 
 ```bash
 git pull
@@ -330,14 +329,14 @@ cd web && npm ci && npm run build:static && cd ..
 mkdir -p server/webui/dist
 cp -r web/out/. server/webui/dist
 CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
-# 重启 ./start.sh
+# Restart ./start.sh
 ```
 
 ---
 
-## 配置
+## Configuration
 
-**数据库**（`config.json`，或用环境变量 `ARTEX_PG_DSN` 覆盖）：
+**Database** (`config.json`, or override it with the `ARTEX_PG_DSN` environment variable):
 
 ```json
 {
@@ -349,30 +348,30 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 }
 ```
 
-**LLM**：`export ANTHROPIC_API_KEY=sk-...`（或 `OPENAI_API_KEY`），也可在 UI 的「LLM 配置」页填写。
-可选：`ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`。
+**LLM**: `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`); you can also fill it in on the **LLM Configuration** page of the UI.
+Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`.
 
-**HTTP User-Agent**：内置 WebFetch（worker / planner / main / chat）、资产 HTTP 自动补全、出口连通性探测、HTTP 自定义工具、请求重放器、GitHub 自更新和可选的 `harvest_static.py` / `spider_mpa.py` 默认从 20 个浏览器 UA 样本中随机抽选，不携带工具名称。Go 每次逻辑请求选择一次，重定向及 WebFetch 的代理失败直连重试复用同一个值；Python 脚本每次运行选择一次，入口、下载与重试保持一致。随机抽选允许重复，不依赖 AI 服务。通过 `ARTEX_HTTP_USER_AGENT` 可指定固定值；留空或非法值使用随机策略。直接运行时导出环境变量并重启服务，Docker 在 `.env` 配置后重建容器。Python 的 `--user-agent VALUE`、自定义工具和重放器中的显式 UA 优先，显式空值仍可省略此头。值去除首尾空格，仅接受可打印 ASCII。记录代理保留已有 UA 及显式省略语义。UA 随机化不代表 TLS、Cookie 或其他浏览器特征同步改变，也不保证无法识别客户端。此设置不影响浏览器、SDK 联网搜索、LLM / MCP / Webhook 服务通信或外部独立工具；本仓库未包含 phpfinger，其 `--user-agent` 需在该工具中单独配置。
+**HTTP User-Agent**: The built-in WebFetch (worker / planner / main / chat), the automatic HTTP enrichment of assets, the egress connectivity probes, the HTTP custom tools, the request repeater, the GitHub self-update and the optional `harvest_static.py` / `spider_mpa.py` all pick randomly from 20 browser UA samples by default, without exposing the tool name. Go picks one value per logical request and reuses the same value for redirects and for the direct-connection retry after a proxy failure in WebFetch; the Python scripts pick one value per run, and the entry point, the download and the retries stay consistent. The random selection allows duplicates and does not depend on an AI service. A fixed value can be specified with `ARTEX_HTTP_USER_AGENT`; an empty or invalid value falls back to the random strategy. Export the environment variable and restart the service to apply it directly; under Docker, configure it in `.env` and recreate the container. The explicit `--user-agent VALUE` of Python, and the explicit UA in the custom tools and the repeater, take precedence, and an explicit empty value still omits the header. The value is stripped of leading and trailing whitespace and only printable ASCII is accepted. The recording proxy preserves the existing UA and the semantics of an explicit omission. Randomizing the UA does not change TLS, cookies or other browser characteristics in sync and does not guarantee that the client is unidentifiable. This setting does not affect the browser, the SDK web search, the LLM / MCP / Webhook service traffic or external standalone tools; this repository does not include phpfinger, whose `--user-agent` has to be configured in that tool separately.
 
-完整排查范围、额外发现及未接管的服务通信见 [HTTP 请求标识排查](HTTP_USER_AGENT.md)。
+See [HTTP Request Identity Audit](HTTP_USER_AGENT.md) for the full troubleshooting scope, the additional findings and the service traffic that is not covered.
 
-**并发**：每个任务的 work agent 数在「系统设置」里配置（默认 3）。
+**Concurrency**: The number of work agents per task is configured in **System Settings** (default `3`).
 
-**常用参数**：`./start.sh -addr :8787 -proxy :8788`（`-addr` 前端+API，`-proxy` 流量录制代理）。启动脚本会把参数原样透传给 `artex`。
+**Common flags**: `./start.sh -addr :8787 -proxy :8788` (`-addr` for the frontend + API, `-proxy` for the traffic recording proxy). The startup script forwards the flags verbatim to `artex`.
 
-### 可选的 HTTP Basic Auth 访问验证
+### Optional HTTP Basic Auth Access Protection
 
-在 **系统配置 → HTTP Basic Auth** 中填写独立的验证用户名和密码，打开「启用访问验证」并点击「保存访问验证」。默认关闭，保存后立即生效，无需重启；密码至少 8 位、最多 72 字节，用户名不能包含冒号。
+Under **System Settings → HTTP Basic Auth**, enter a dedicated user name and password, turn on **Enable access protection** and click **Save access protection**. It is disabled by default and takes effect immediately after saving, without a restart; the password must be at least 8 characters and at most 72 bytes, and the user name must not contain a colon.
 
-开启后，访客先完成浏览器原生账号密码验证，再进入原有 ARTEX 登录页。网页、静态资源和 API 均受保护（MCP 服务端的 `/mcp` 端点除外：它不经过 Basic Auth，也不能用 Basic 账号密码访问，只认访问令牌，见下文「MCP 服务端」），`/api/health` 的 GET/HEAD 健康检查同样需要通过 Basic Auth，未认证时返回 `401`；通过后仅返回 `{"ok":true}`，不暴露应用名称或版本。健康检查不额外要求管理员 JWT；外部探针需要配置相同的 Basic Auth 凭据，例如使用 `curl --fail --user '验证用户名' http://127.0.0.1:8787/api/health` 并按提示输入密码。未启用 Basic Auth 时保留原有的无需凭据探活行为。版本号由需要管理员 JWT 的 `/api/version` 提供，启用访问验证后该接口同时受 Basic Auth 保护。未认证请求的 Basic Auth realm 使用通用名称 `Restricted`；通过访问验证仍需登录 ARTEX 才能使用业务 API。公网部署请通过 HTTPS 访问。
+Once it is enabled, visitors first complete the browser's native user name / password prompt and only then reach the existing ARTEX login page. Web pages, static assets and APIs are all protected (except the `/mcp` endpoint of the MCP server: it does not go through Basic Auth and cannot be accessed with Basic credentials either, it only accepts access tokens — see "MCP Server" below); the GET/HEAD health check of `/api/health` also requires Basic Auth and returns `401` when it is not authenticated. After passing the check it only returns `{"ok":true}` and exposes neither the application name nor the version. The health check does not additionally require the administrator JWT; external probes have to be configured with the same Basic Auth credentials, for example `curl --fail --user '<user name>' http://127.0.0.1:8787/api/health`, entering the password when prompted. While Basic Auth is disabled the previous credential-free liveness behavior is preserved. The version number is provided by `/api/version`, which requires the administrator JWT, and that endpoint is protected by Basic Auth as well once access protection is enabled. The Basic Auth realm of unauthenticated requests uses the generic name `Restricted`; passing the access verification still requires logging into ARTEX before the business APIs can be used. Use HTTPS for deployments on the public internet.
 
-从仍使用 `/api/health` 读取版本的旧版网页升级到此版本时，旧页面可能无法自动判断升级完成；服务重启后手动刷新页面即可。新版网页的版本显示和升级轮询均使用 `/api/version`。
+When upgrading from an older web UI that still reads the version from `/api/health`, the old page may not be able to detect the upgrade automatically; refresh the page manually after the service has restarted. The version display and the upgrade polling of the new web UI both use `/api/version`.
 
-配置持久化到数据库，密码仅保存 bcrypt 哈希，界面不会回显。保存时密码留空表示不修改；关闭后保留凭据，方便再次开启。独立的 HttpOnly 验证 Cookie 有效期为 12 小时，兼容现有 JWT 和 SSE。验证过期时，后台请求会触发当前页面重新验证，保留 ARTEX 登录状态，无需新开标签页；保存配置会使其他浏览器的旧验证 Cookie 失效，当前管理员浏览器保持访问。浏览器可能缓存 Basic Auth 凭据，可用新的无痕窗口检查验证弹窗。
+The configuration is persisted in the database, only the bcrypt hash of the password is stored, and the interface never echoes it back. Leaving the password empty when saving means "do not modify"; disabling it keeps the credentials so that it can be enabled again quickly. The independent HttpOnly verification cookie is valid for 12 hours and is compatible with the existing JWT and SSE. When the verification expires, background requests trigger a re-verification of the current page, keeping the ARTEX login state and without needing a new tab; saving the configuration invalidates the old verification cookies of the other browsers, while the current administrator browser keeps its access. Browsers may cache the Basic Auth credentials, so you can check the verification dialog with a new incognito window.
 
-Docker 和内嵌前端二进制直接支持此功能。`next dev` 的认证检查仅向本机回环后端转发凭据（`localhost`、`127.0.0.1` 或 `::1`）；前端与后端应使用同一主机名。远程开发后端未开启验证时仍可使用；开启后请通过内嵌前端访问远程服务，避免跨域验证 Cookie 问题。
+Docker and the embedded-frontend binary support this feature directly. The authentication check of `next dev` only forwards the credentials to the local loopback backend (`localhost`, `127.0.0.1` or `::1`); the frontend and the backend should use the same host name. A remote development backend can still be used while the verification is disabled; once it is enabled, access the remote service through the embedded frontend to avoid cross-origin verification cookie problems.
 
-若遗忘独立验证密码，可在服务器连接应用数据库后执行以下语句并重启 ARTEX，关闭这层访问验证，再用原有 ARTEX 账号登录后重新配置：
+If you forget the dedicated verification password, connect to the application database on the server, execute the following statement and restart ARTEX to disable this access protection, then log in with the original ARTEX account and configure it again:
 
 ```sql
 UPDATE settings
@@ -381,23 +380,23 @@ SET value = jsonb_set(value::jsonb, '{enabled}', 'false'::jsonb)::text,
 WHERE key = 'auth.http_basic';
 ```
 
-### MCP 服务端（供外部智能体编排任务）
+### MCP Server (For External Agent Orchestration)
 
-ARTEX 可以作为 MCP 服务端，让外部智能体（个人助手、bot 等）查看任务与漏洞、创建任务、暂停或恢复任务。
+ARTEX can run as an MCP server, allowing external agents (personal assistants, bots, etc.) to inspect the tasks and findings, create tasks, and pause or resume tasks.
 
-注意区分：「系统 → MCP」页面管理的是 ARTEX 自己的 agent **去调用**的外部 MCP；本文说的是 ARTEX **对外提供**的 MCP 端点。
+Note the distinction: the **System → MCP** page manages the external MCP servers that ARTEX's own agents *call*; this section describes the MCP endpoint that ARTEX *exposes*.
 
-#### 开启与接入
+#### Enabling & Connecting
 
-1. 「系统设置 → 系统与账号 → MCP 服务端」打开开关。默认关闭，关闭时 `/mcp` 返回 404。
-2. 在同一处「新建令牌」，选择权限范围。令牌只显示一次。
-3. 在智能体里配置：
+1. Turn on the switch under **System Settings → System & Account → MCP Server**. It is disabled by default; while it is off, `/mcp` returns 404.
+2. In the same place, click "new token" and select the permission scopes. The token is only shown once.
+3. Configure it in your agent:
 
-| 项 | 值 |
+| Field | Value |
 | --- | --- |
-| 地址 | `https://<你的 ARTEX 地址>/mcp` |
-| 传输 | Streamable HTTP（无状态，只响应 `application/json`，不提供 SSE，不支持 stdio） |
-| 鉴权 | 请求头 `Authorization: Bearer artex_mcp_...` |
+| URL | `https://<your ARTEX address>/mcp` |
+| Transport | Streamable HTTP (stateless, only answers `application/json`, no SSE, no stdio) |
+| Auth | Request header `Authorization: Bearer artex_mcp_...` |
 
 ```bash
 curl -s https://artex.example.com/mcp \
@@ -405,65 +404,65 @@ curl -s https://artex.example.com/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-#### 无法使用 HTTP Basic Auth
+#### HTTP Basic Auth Is Not Supported
 
-`/mcp` **不经过** HTTP Basic Auth 验证，也**不接受** Basic 账号密码、ARTEX 登录密码或管理员登录后的 JWT，只认访问令牌。
+`/mcp` **bypasses** the HTTP Basic Auth verification and also **does not accept** Basic credentials, the ARTEX login password or the JWT of an administrator who has logged in; it only accepts access tokens.
 
-原因：一个 HTTP 请求只有一个 `Authorization` 头，外部智能体无法同时带上 Basic 凭证和 Bearer 令牌。因此：
+The reason: an HTTP request has only one `Authorization` header, so an external agent cannot carry the Basic credentials and the Bearer token at the same time. Therefore:
 
-- 即使启用了 HTTP Basic Auth，`/mcp` 仍可直接凭访问令牌访问，Basic Auth 不会给它加一层保护。
-- 需要限制谁能连 `/mcp` 的话，请用下文的「来源白名单」，不要依赖 Basic Auth。
-- 公网暴露请使用 HTTPS，令牌是明文放在请求头里的。
+- Even when HTTP Basic Auth is enabled, `/mcp` stays directly accessible with an access token; Basic Auth does not add a layer of protection to it.
+- If you have to restrict who may connect to `/mcp`, use the **source allowlist** described below and do not rely on Basic Auth.
+- Use HTTPS for public exposure; the token is sent in plaintext in the request header.
 
-#### 来源白名单
+#### Source Allowlist
 
-在「MCP 服务端」卡片的「来源白名单」里填写允许调用 `/mcp` 的来源地址，每行一个 IP 或 CIDR（如 `203.0.113.7`、`10.0.0.0/8`，支持 IPv6）。留空表示不限制来源。
+Enter the source addresses that are allowed to call `/mcp` in the **source allowlist** of the **MCP Server** card, one IP or CIDR per line (for example `203.0.113.7`, `10.0.0.0/8`; IPv6 is supported). Leaving it empty means that the source is not restricted.
 
-- 白名单在令牌之前检查：不在名单内的来源即使持有有效令牌也会被拒绝，返回 `403`，响应里带有服务器看到的来源地址，便于排查。
-- 白名单只作用于 `/mcp`，不影响网页和管理 API，填错不会把自己锁在后台之外。
-- **部署在反向代理之后**：此时直连地址永远是代理。需要把代理地址填进「可信代理」，ARTEX 才会改用 `X-Forwarded-For` 里的地址作为来源（从右往左取第一个不属于可信代理的地址）。不填可信代理时该请求头一律忽略，避免调用方伪造来源。代理需要把真实来源追加到该请求头，例如 nginx 的 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`。
-- 卡片里会显示「服务器看到的你当前的来源地址」，可用来确认可信代理是否配置正确。
+- The allowlist is checked before the token: a source that is not on the list is rejected even with a valid token, and the response contains the source address as seen by the server, which makes troubleshooting easier.
+- The allowlist only applies to `/mcp`; it does not affect the web pages and the management API, so a mistake cannot lock you out of the back office.
+- **Deployed behind a reverse proxy**: the direct address is then always the proxy. You have to enter the proxy address in **trusted proxies** so that ARTEX uses the address from `X-Forwarded-For` as the source (the first address from the right that is not a trusted proxy). Without trusted proxies this header is ignored, so that callers cannot spoof their source. The proxy has to append the real source to that header, for example nginx's `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- The card displays "the source address the server sees for you right now", which you can use to verify that the trusted proxies are configured correctly.
 
-#### 权限范围与工具
+#### Permission Scopes and Tools
 
-令牌只能看到、调用它的权限范围内的工具。
+A token can only see and call the tools within its permission scopes.
 
-| 权限范围 | 工具 | 说明 |
+| Scope | Tools | Description |
 | --- | --- | --- |
-| `read` | `list_tasks` | 列出任务，可按 `company_id`、`category_id`、`status` 筛选 |
-| `read` | `get_task` | 单个任务的状态、运行时长、目标完成数、漏洞数；用它轮询进度 |
-| `read` | `get_task_graph` | 任务的探索图总览 |
-| `read` | `list_task_findings` | 任务的确认漏洞（不含原始请求/响应流量） |
-| `read` | `list_companies` / `list_task_categories` / `list_llm_profiles` | 建任务时可选的企业、分类、模型配置（不含 API Key） |
-| `task:create` | `spawn_task` | 新建并启动任务，可带 `company_ids`、`category_id` |
-| `task:control` | `pause_task` / `resume_task` / `add_task_hint` | 暂停、恢复、补充提示 |
+| `read` | `list_tasks` | List the tasks, filterable by `company_id`, `category_id`, `status` |
+| `read` | `get_task` | The status, runtime, number of completed goals and number of findings of a single task; use it to poll the progress |
+| `read` | `get_task_graph` | The overview of the exploration graph of the task |
+| `read` | `list_task_findings` | The confirmed findings of the task (without the raw request/response traffic) |
+| `read` | `list_companies` / `list_task_categories` / `list_llm_profiles` | The companies, categories and model configurations available when creating a task (without the API keys) |
+| `task:create` | `spawn_task` | Create and start a task, optionally with `company_ids` and `category_id` |
+| `task:control` | `pause_task` / `resume_task` / `add_task_hint` | Pause, resume or add hints |
 
-ARTEX 没有独立的「项目」实体。智能体说的“某个项目”对应某个企业或某个任务分类下的一组任务。
+ARTEX has no separate "project" entity. What an agent calls "a certain project" corresponds to a group of tasks under a certain company or task category.
 
-不会暴露的能力：建/改自定义工具、MCP、skill，workspace 文件读写，LLM 密钥，系统设置。
+Capabilities that are never exposed: creating/modifying custom tools, MCP servers and skills; reading and writing workspace files; the LLM keys; the system settings.
 
-#### 令牌的限制项
+#### Token Restrictions
 
-- **限定企业**：勾选后，令牌只能在这些企业下建任务（必须带 `company_ids`，且目标地址须归属这些企业的范围），也只能看到、控制这些企业下的任务，其余任务对它表现为不存在。这是把任务绑定到企业的资产范围，不是网络层拦截；要硬性限制任务能访问什么，请配合资产拦截规则。
-- **未结束任务上限**：该令牌创建的、尚未结束的任务数（含暂停和排队）。
-- **每小时建任务上限**：按该令牌过去一小时创建的任务数计，任务删除后仍计入。
-- **有效期**与**吊销**：吊销立即生效，不可恢复。
+- **Restricted companies**: when checked, the token can only create tasks under these companies (it must carry `company_ids`, and the targets must belong to the asset scope of these companies), and it can only see and control the tasks of these companies; all other tasks appear non-existent to it. This binds the tasks to the asset scope of a company; it is not a network-level interception. To hard-limit what a task may reach, combine it with the asset interception rules.
+- **Limit on unfinished tasks**: the number of tasks created by this token that have not finished yet (including paused and queued ones).
+- **Limit on tasks created per hour**: counted by the tasks the token created in the past hour; deleted tasks still count.
+- **Expiration** and **revocation**: a revocation takes effect immediately and cannot be undone.
 
-#### 审计
+#### Audit
 
-每次工具调用都会记录：令牌、工具、参数、是否成功、失败原因、来源地址、时间，包括因权限不足被拒绝的调用。在设置页的「调用审计」查看，保留最近 20000 条。
+Every tool call is recorded: the token, the tool, the arguments, whether it succeeded, the failure reason, the source address and the time, including the calls that were rejected for lack of permissions. They can be viewed under **Call Audit** in the settings page, which keeps the most recent 20,000 entries.
 
-#### 安全提示
+#### Security Notes
 
-- 创建任务会对目标发起真实的安全测试，只把 `task:create` 令牌交给可信的智能体，并尽量限定企业、设置限额。
-- 任务描述、漏洞摘要等返回内容可能包含来自被测目标的文本，对智能体而言是不可信输入，可能夹带提示注入。
-- 带 `Origin` 头的跨源浏览器请求会被拒绝（403），`/mcp` 不发送 CORS 头。
+- Creating a task performs real security testing against the targets; only hand `task:create` tokens to trusted agents, restrict the companies as much as possible and set quotas.
+- The task descriptions, the finding summaries and other returned content may contain text coming from the tested target; it is untrusted input for the agent and may contain a prompt injection.
+- Cross-origin browser requests with an `Origin` header are rejected (403), and `/mcp` does not send any CORS headers.
 
-### 反向代理部署（HTTPS / 只开放 443）
+### Reverse Proxy Deployment (HTTPS / Port 443 Only)
 
-前端和 API/SSE 都由同一个后端端口（默认 `:8787`）提供，实时活动流默认走**同源**地址，因此**无需配置 `NEXT_PUBLIC_SSE_BASE`**，公网只开放 443、把 8787 留在内网即可。
+Both the frontend and the API/SSE are served from the same backend port (default `:8787`), and the live activity stream uses the **same origin** by default, so **there is no need to configure `NEXT_PUBLIC_SSE_BASE`**; you can expose only port 443 publicly and keep 8787 on the internal network.
 
-SSE 是长连接 + 持续推送，反代**必须关闭缓冲**，否则浏览器能连上却收不到事件（表现为活动流一直转圈）。Nginx 示例：
+Because SSE is a long-lived connection with continuous pushes, the reverse proxy **must disable buffering**, otherwise the browser can connect but never receives the events (the activity stream spins forever). Nginx example:
 
 ```nginx
 server {
@@ -476,7 +475,7 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
 
-        # SSE 关键项：关缓冲、长超时、HTTP/1.1
+        # Essential for SSE: no buffering, long timeout, HTTP/1.1
         proxy_buffering off;
         proxy_cache off;
         proxy_read_timeout 3600s;
@@ -484,7 +483,8 @@ server {
         proxy_set_header Connection "";
     }
 
-    # 一键备份 / 恢复：允许大体积备份流式上传与下载，避免触发默认 1m 限制与请求体缓冲
+    # One-click backup / restore: allow large streaming uploads and downloads so that the
+    # default 1m limit and the request body buffering are not triggered
     location /api/system/backup/ {
         proxy_pass http://127.0.0.1:8787;
         proxy_set_header Host $host;
@@ -502,83 +502,83 @@ server {
 }
 ```
 
-> 仅当 SSE 需要走与页面不同的来源（如独立子域）时，才在**构建期**设置 `NEXT_PUBLIC_SSE_BASE`（该变量在 `next build` 时固化进静态包，容器运行时再设无效）。
+> Only set `NEXT_PUBLIC_SSE_BASE` at **build time** when the SSE has to use a different origin than the pages (for example a dedicated subdomain); the variable is frozen into the static bundle by `next build` and has no effect at container runtime.
 
 ---
 
 
 
-## 开发
+## Development
 
-### 同一漏洞归并与统一报告
+### AI-Driven Vulnerability Deduplication & Unified Reports
 
-发现页默认「按漏洞」。原始上报、按任务及按资产保留原来的表格、状态和操作按钮，仅已归并记录改为可展开的漏洞文件夹。同一任务内，Reporter 依据目标、接口参数、权限边界、根因及验证证据由 AI 直接判断是否属于同一实际缺陷并自动完成合并；仅类型或名称相同不会作为自动归并依据。严重程度、接口、后端或读写影响不同仍可能是同一漏洞；反之，共用登录入口或令牌不能单独证明同一根因。证据不足以确认同一根因时保持独立记录，不再生成需要人工勾选确认的合并建议。文件夹的 `严/高/中/低` 数量按原始记录统计，例如 `0/1/1/1`；发现页的独立漏洞数按文件夹去重，等级数量按原始上报统计，列表及文件夹详情不显示统一评级标签。原始上报内容、评级、状态、报告及证据不被覆盖。
+The Findings page defaults to **By Vulnerability**. The raw findings, the by-task and the by-asset views keep their original tables, statuses and action buttons; only the merged records become expandable vulnerability folders. Within a task, the Reporter decides with the help of the AI whether the reports describe the same actual flaw, based on the target, the interface parameters, the privilege boundary, the root cause and the verification evidence, and completes the merge automatically; the same type or the same name alone is never a basis for an automatic merge. Findings with a different severity, interface, backend or read/write impact can still be the same vulnerability; conversely, sharing a login portal or a token does not prove the same root cause on its own. When the evidence is insufficient to confirm the same root cause, the records stay independent and no merge suggestions that would need a manual confirmation are generated any more. The `Crit/High/Med/Low` counts of a folder are counted from the original records, for example `0/1/1/1`; the number of individual findings on the findings page is deduplicated by folder, the severity counts are counted from the original reports, and neither the list nor the folder details show a unified rating label. The original report content, the ratings, the statuses, the reports and the evidence are never overwritten.
 
-点击箭头展开原始记录，点击文件夹标题查看统一报告、原始记录及归并历史。若对 AI 自动合并结果有异议，可在文件夹成员中移出成员；移出后，这些关系不会被 Agent 自动再次归并。移出成员不删除原漏洞，不足两条时解散文件夹并保留历史。继承任务的漏洞组保持只读。
+Click the arrow to expand the original records, and click the folder title to see the unified report, the original records and the merge history. If you disagree with an automatic AI merge, you can remove a member from the folder; after the removal, the agent will not merge that relation automatically again. Removing a member does not delete the original finding; when fewer than two members remain, the folder is dissolved and the history is kept. The vulnerability groups of inherited tasks stay read-only.
 
-新上报由现有 Reporter 生成独立报告并自动检查、完成重复归并。升级后自动停用旧版人工确认建议工具并刷新运行指引，保留自定义提示词及触发设置；已删除或停用的 Reporter 不会重建、启用。历史记录可在发现页或任务详情的「发现」页签直接点击「AI 自动合并」，无需人工勾选漏洞，系统按任务自动排队由 AI 判断并完成合并，可查看执行记录及失败信息。同一任务已有排队或运行中的合并整理时自动跳过或拒绝重复提交。历史整理以只读方式复用原报告，禁止覆盖原报告或补绑证据；已有报告为空或过期时如实说明，单独通过报告撰写流程处理。结束前需提交每条记录的根因判断（`merged` 或 `independent`），检查读取范围、归并状态及统一报告完整性，通过验收才显示完成。文件夹详情可重新生成统一报告；需要启用 Reporter 并配置可用模型。判断和写作会消耗模型 token，候选检索先分页返回摘要，详情证据按需读取，不重新探测目标。
+Newly reported findings get an independent report from the existing Reporter, which then automatically checks for and completes duplicate merges. After the upgrade, the old manual-confirmation suggestion tool is deactivated automatically and the running instructions are refreshed, while the custom prompts and the trigger settings are preserved; deleted or deactivated Reporters are not recreated or re-enabled. Historical records can be deduplicated directly on the findings page or in the "Findings" tab of the task details by clicking **AI Auto-Merge**, without manually ticking the findings; the system queues the work per task, lets the AI judge it and completes the merge, and the execution records and the failure information can be viewed. When a task already has a queued or running merge, duplicate submissions are skipped or rejected automatically. The historical cleanup reuses the original reports in read-only mode and must not overwrite the original reports or bind additional evidence; if an existing report is empty or outdated, that is stated honestly and handled through the separate report writing process. Before finishing, a root cause verdict (`merged` or `independent`) has to be submitted for every record; the read scope, the merge state and the completeness of the unified report are checked and only then is the completion shown. The unified report can be regenerated from the folder details; this requires an enabled Reporter and a usable model. The judgement and the writing consume model tokens; the candidate retrieval returns summaries page by page and the detailed evidence is read on demand, so the targets are not probed again.
 
-成员、报告或证据变化后统一报告标记待更新，写入时校验实际读取版本。导出默认每组一份统一报告及未归并记录，可勾选「包含原始子报告」；统一报告未生成或过期时附明确说明及全部原始材料。原始上报显示所属任务、资产及时间；按任务先展开任务，再展开漏洞文件夹；按资产保留资产树，命中任一成员即展示整个文件夹，展开时标明未命中筛选的成员。折叠状态只读取轻量摘要，不加载成员报告。升级沿用启动时幂等数据库迁移，无需执行独立 SQL。
+After the members, the report or the evidence change, the unified report is marked as pending an update and the version that was actually read is validated when writing. The export contains one unified report per group plus the unmerged records by default, and **Include original sub-reports** can be ticked; when the unified report has not been generated or is outdated, a clear explanation and all the original material are attached. The original reports show the task, the asset and the time they belong to; by task, you first expand the task and then the vulnerability folder; by asset, the asset tree is kept and the whole folder is shown as soon as one member matches, with the members that did not match the filter marked when it is expanded. The collapsed state only reads a lightweight summary and does not load the member reports. The upgrade uses the idempotent database migration from the startup, and no separate SQL has to be executed.
 
-### 手动漏洞复测
+### Manual Vulnerability Retesting
 
-任务详情的「复测」页签可分页选择本任务的漏洞、查看历次结论和证据，并手动发起复测。启动后保留当前页签，显示转圈图标和「复测中」；确认修复后同步更新漏洞状态。
+The **Retests** tab of the task details lets you paginate through the findings of this task, look at the previous conclusions and evidence, and start a retest manually. After it is started the current tab is kept and shows a spinner and "Retesting"; once the fix is confirmed the status of the finding is updated in sync.
 
-在漏洞列表每行操作区点击「复测」，或在漏洞详情的「漏洞复测」区域点击「发起复测」，填写可选的修复版本、测试条件或限制，系统会创建独立的复测 Agent 会话，启动后保留当前页面。列表的平铺、按任务分组和资产视图均支持该入口；复测运行时显示转圈图标和「复测中」，需要查看时点击进入对应会话，结束后恢复「复测」。复测无需重新启动原扫描任务，结论分为「仍可复现」「已修复」「无法确认」，每次的结论、证据和会话链接保存在漏洞详情中。
+Click **Retest** in the action area of each row of the findings list, or click **Start Retest** in the **Vulnerability Retest** area of the findings details, fill in the optional fix version, test conditions or restrictions, and the system creates an independent retest agent session; the current page is kept once it has started. The flat list, the by-task grouping and the asset view all offer this entry point; while the retest runs a spinner and "Retesting" are shown, and clicking it opens the corresponding session. After the retest ends, **Retest** is shown again. A retest does not have to restart the original scan task; the conclusions are **Still Reproducible**, **Fixed** or **Inconclusive**, and the conclusion, the evidence and the session link of every run are stored in the findings details.
 
-新版后端首次启动会预置可编辑的「漏洞复测」（`retester`）Agent，可在 Agent 管理中配置提示词、LLM、运行预算和工具。默认使用其绑定的 LLM，未绑定则使用全局激活配置。复测会话成功完成且结论为「已修复」时，系统自动将漏洞处置状态改为「已修复」；执行中、失败、停止或其他结论保留原状态。原始证据和报告始终保留。也可在状态下拉菜单中手动选择「已修复」。同一漏洞正在复测时复用已有会话，停止、失败或服务重启后可重新发起。
+On the first startup of the new backend, an editable **Vulnerability Retest** (`retester`) agent is preset; its prompt, LLM, run budget and tools can be configured in Agent Management. It uses its own bound LLM by default and falls back to the globally active configuration when none is bound. When a retest session completes successfully with the conclusion **Fixed**, the system automatically changes the handling status of the finding to "Fixed"; while it is running, when it fails, when it is stopped and for the other conclusions the original status is kept. The original evidence and the report are always kept. You can also select "Fixed" manually in the status drop-down. While the same finding is being retested the existing session is reused; after a stop, a failure or a restart of the service it can be started again.
 
-本版历史记录通过漏洞详情和会话查看，暂未纳入漏洞报告导出或任务归档包，也未自动关联流量包。演示模式只生成明确标注的模拟记录，不请求真实目标。
+In this version the history is viewed through the findings details and the sessions; it is not included in the findings report export or in the task archive packages for now, and it is not automatically linked to the traffic packages either. The demo mode only generates clearly marked mock records and never requests a real target.
 
-### 自定义 IP 探测服务
+### Custom IP Probe Service
 
-在「系统配置 → 流量与安全」展开「自定义 IP 探测服务（可选）」，填写可访问的 HTTP / HTTPS 回显服务后点击「保存探测服务」。服务需返回纯文本 IP 或 `{"ip":"1.2.3.4"}` 格式的 JSON。支持内网地址，保留对本机、链路本地地址及跨主机重定向的限制。
+Under **System Settings → Traffic & Security**, expand **Custom IP Probe Service (Optional)**, fill in a reachable HTTP / HTTPS echo service and click **Save probe service**. The service has to return a plain text IP or JSON in the `{"ip":"1.2.3.4"}` format. Intranet addresses are supported, while the restrictions on the local machine, on the link-local addresses and on cross-host redirects are kept.
 
-保存后，顶栏出口 IP、代理测试、代理池健康检查和自动重连均使用该地址，刷新页面或重启后仍生效；自定义服务失败时不会再尝试默认公网服务。清空地址并保存可恢复默认的 api.ipify.org / ifconfig.me。修改后也可先点击「测试代理」临时验证，测试不会保存地址。
+After saving, the egress IP in the top bar, the proxy test, the proxy pool health checks and the automatic reconnection all use that address, and it stays in effect after a page refresh or a restart; when the custom service fails, the default public service is not tried any more. Clearing the address and saving restores the default api.ipify.org / ifconfig.me. After the change you can also click **Test Proxy** to verify it temporarily; the test does not save the address.
 
-### 本地运行与测试
+### Local Run & Testing
 
 ```bash
-./dev.sh    # 后端(:8787) + 流量代理(:8788) + 前端 next dev(:5173) → http://localhost:5173
+./dev.sh    # Backend (:8787) + Traffic proxy (:8788) + Next.js dev (:5173) → http://localhost:5173
 ```
 
-- 后端：`go run ./cmd/artex`（不带 `-tags embedui` 则不内嵌前端）
-- 前端：`cd web && npm run dev`（`/api` 反代到后端，带热更新）
-- 测试：`go test ./...`
-- Mock 预览（无后端）：`cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
+- Backend: `go run ./cmd/artex` (without `-tags embedui` the frontend is not embedded)
+- Frontend: `cd web && npm run dev` (proxies `/api` to the backend, with hot reload)
+- Tests: `go test ./...`
+- Mock Preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
 
 ---
 
-## 系统技术架构
+## System Architecture
 
-ARTEX 是一套 **LLM 多 agent 驱动的自主渗透系统**：Go 单体后端（内嵌 Next.js 前端）+ PostgreSQL，agent 能力由 [`norma`](https://github.com/Autumn-27/norma) SDK 提供（`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`）。核心是**双图架构**，以及围绕它的两条自主性机制：**worker 间过程级信息交换**与 **planner 多轮共享 todolist 稳定攻击链路**。
+ARTEX is an **LLM multi-agent autonomous penetration testing system**: a Go monolithic backend (with the embedded Next.js frontend) + PostgreSQL, where the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is the **dual-graph architecture**, plus two autonomy mechanisms around it: **process-level information exchange between workers** and a **shared multi-turn planner todolist for stable attack chains**.
 
-### 总体分层
+### Overall Layers
 
 ```mermaid
 flowchart TB
-  subgraph FE["前端 Next.js（go:embed 内嵌单二进制）"]
-    UI["仪表盘 · 任务 · 资产 · 覆盖图 · 流量 · 工作空间 · 系统配置"]
+  subgraph FE["Frontend Next.js (go:embed single binary)"]
+    UI["Dashboard · Tasks · Assets · Coverage Graph · Traffic · Workspace · Settings"]
   end
-  subgraph SRV["server（Go net/http）"]
-    API["REST /api/*　JWT 鉴权　SSE"]
-    ENG["engine 调度循环"]
-    MGR["Manager　任务/引擎/store 生命周期"]
+  subgraph SRV["server (Go net/http)"]
+    API["REST /api/*  JWT Auth  SSE"]
+    ENG["engine scheduling loop"]
+    MGR["Manager  Task / Engine / Store lifecycle"]
   end
-  subgraph AG["agent（norma SDK）"]
-    GO["goals　目标分解 + 提取范围"]
-    PL["planner　规划者（唯一意图生成者）"]
-    WK["worker　执行者 ×N"]
-    MA["mainagent　人在环路"]
+  subgraph AG["agent (norma SDK)"]
+    GO["goals  Goal decomposition & scope extraction"]
+    PL["planner  Sole intent producer"]
+    WK["worker  Executors ×N"]
+    MA["mainagent  Human-in-the-loop"]
   end
   subgraph DB["PostgreSQL"]
-    AGRAPH["资产图　assets / companies / task_scope"]
-    EGRAPH["探索图　exploration_nodes / anchors / activity"]
+    AGRAPH["Asset Graph  assets / companies / task_scope"]
+    EGRAPH["Exploration Graph  exploration_nodes / anchors / activity"]
   end
-  subgraph SUB["支撑子系统"]
-    PROXY["流量记录代理　MITM + CA 留痕"]
-    GUARD["guard / intercept　工具审批门"]
-    ENR["enrich　DNS / HTTP 异步补全"]
+  subgraph SUB["Supporting Subsystems"]
+    PROXY["Recording Proxy  MITM + CA + Transparent Gateway"]
+    GUARD["guard / intercept  Tool approval gate"]
+    ENR["enrich  Async DNS / HTTP enrichment"]
     EXT["MCP · skills · memory · report"]
   end
 
@@ -592,7 +592,7 @@ flowchart TB
   WK --> DB
   MA --> DB
   GO --> DB
-  WK -->|"Bash / HTTP 全程留痕"| PROXY
+  WK -->|"Full Bash / HTTP / L4 capture"| PROXY
   WK --> GUARD
   WK --> ENR
   PL -.-> EXT
@@ -600,38 +600,38 @@ flowchart TB
   MA -.-> EXT
 ```
 
-| 层 | 职责 |
+| Layer | Responsibility |
 | --- | --- |
-| **前端** | Next.js 静态导出，`go:embed` 内嵌进单二进制；可视化任务/资产/探索链路/覆盖图，人在环路对话 |
-| **server** | `net/http` 路由 + JWT 鉴权 + SSE；`Manager` 托管任务、引擎、DB store 的生命周期 |
-| **engine** | 每任务一个 `plannerLoop` + N 个 worker goroutine；意图领取、超时/暂停/drain |
-| **agent** | goals / planner / worker / mainagent，`ToolSet` 把双图暴露成 LLM 工具 |
-| **db** | 双图的 Postgres 落地（pgx）；schema 随 `go:embed` 每次启动幂等建表 |
-| **支撑** | 记录型 MITM 代理、审批门、异步补全、MCP/技能/记忆/报告 |
+| **Frontend** | Statically exported Next.js app embedded via `go:embed`; visualizes tasks, assets, exploration chains, coverage graphs and human-in-the-loop chat |
+| **server** | `net/http` routing + JWT auth + SSE; the `Manager` owns the lifecycles of the tasks, the engines and the DB store |
+| **engine** | One `plannerLoop` + N worker goroutines per task; intent claiming, timeout/pause/drain |
+| **agent** | `goals` / `planner` / `worker` / `mainagent`; the `ToolSet` exposes both graphs as LLM tools |
+| **db** | PostgreSQL persistence (`pgx`) of both graphs; the idempotent `schema.sql` is embedded via `go:embed` and creates the tables on every startup |
+| **Subsystems** | Recording MITM proxy and transparent gateway, approval gate, async enrichment, MCP/skills/memory/reports |
 
-### 双图架构：探索图 + 资产图
+### Dual-Graph Architecture: Exploration Graph + Asset Graph
 
-系统把「**目标是什么**」和「**测到了什么程度**」拆成两张相互独立、又通过锚点相连的图：
+The system splits **"what the targets are"** and **"how thoroughly they have been tested"** into two graphs that are independent of each other and connected by anchors:
 
-- **资产图（Asset Graph，全局共享）**：跨任务同一份的资产真值库。节点为 `root_domain / subdomain / ip / service / app / endpoint`，归属公司；域名→子域→服务→端点的父子关系与去重 key 全部由程序计算，agent 只提交原始信息。
-- **探索图（Exploration Graph，每任务独立）**：一次任务的“思考与推进”过程。节点为 `goal（目标）/ intent（意图）/ fact（事实）/ finding（漏洞）/ hint（提示）`，靠 `spawns / derived_from / yields / proves` 等边连成**血缘链**，回答“哪个方向派生自哪些事实、产出了什么”。
-- **两图靠锚点相连**：`exploration_anchors(node_id, asset_id)` 把意图/事实/漏洞锚定到具体资产上——于是既能从“探索方向”看它打的是哪些资产，也能从“某个资产”反查它在本任务被哪些意图测过、得出过哪些事实。这也支撑了**资产测试覆盖度**与**资产覆盖图**（范围内资产 + 已测高亮）。
+- **Asset Graph (globally shared)**: The ground truth of the assets, shared across tasks. The nodes are `root_domain / subdomain / ip / service / app / endpoint` and they belong to a company; the parent-child relations from domain → subdomain → service → endpoint and the deduplication keys are all computed by the program, the agents only submit the raw information.
+- **Exploration Graph (independent per task)**: The "thinking and progress" of a single task. The nodes are `goal (objective) / intent (intention) / fact (fact) / finding (vulnerability) / hint (hint)`, connected into a **lineage chain** by edges such as `spawns / derived_from / yields / proves`, answering "which direction was derived from which facts and what did it produce".
+- **The two graphs are connected by anchors**: `exploration_anchors(node_id, asset_id)` anchors the intents, facts and findings to the concrete assets — so you can look at the assets an exploration direction attacks, and also look up from an asset which intents tested it in this task and which facts came out of it. This also supports the **asset test coverage** and the **asset coverage graph** (the assets in scope + the tested highlight).
 
 ```mermaid
 flowchart LR
-  subgraph EG["探索图（每任务独立 · 推进链）"]
+  subgraph EG["Exploration Graph (per task · progression chain)"]
     direction TB
-    G["goal 目标"]
-    I1["intent 意图 A"]
-    F1["fact 事实"]
-    I2["intent 意图 B"]
-    FD["finding 漏洞"]
+    G["goal objective"]
+    I1["intent A"]
+    F1["fact"]
+    I2["intent B"]
+    FD["finding vulnerability"]
     G -->|spawns| I1
     I1 -->|yields| F1
     F1 -->|derived_from| I2
     I2 -->|proves| FD
   end
-  subgraph AG["资产图（全局共享 · 真值库）"]
+  subgraph AG["Asset Graph (globally shared · ground truth)"]
     direction TB
     RD["root_domain"]
     SD["subdomain"]
@@ -645,138 +645,138 @@ flowchart LR
   FD -. anchor .-> EP
 ```
 
-> 分工：**planner** 读探索图态势、判目标、只在有未覆盖的新方向时派**意图**进 frontier；**worker** 领**一条意图**、用真实工具执行、把新资产/事实/漏洞写回两图后即停。资产图是共享事实，探索图是每任务的推进链。
+> Division of labor: the **planner** reads the state of the exploration graph, judges the objectives and only dispatches an **intent** into the frontier when there is an uncovered new direction; the **worker** claims **one intent**, executes it with real tools, writes the new assets/facts/findings back into both graphs and then stops. The asset graph is the shared facts, the exploration graph is the progression chain of each task.
 
-### 引擎与意图生命周期（一次探索的闭环）
+### Engine & Intent Lifecycle (the closed loop of one exploration)
 
-引擎是**事件驱动**的闭环：图一变就唤醒 planner，planner 派意图，worker 领意图执行并写回，写回又触发下一轮——直到目标被证明（`prove_goal`）。
+The engine is an **event-driven** closed loop: a change of the graph wakes the planner, the planner dispatches intents, the workers claim the intents, execute them and write back, and the write-back triggers the next round—until the objective is proven (`prove_goal`).
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant EV as 图变更 debounce
+  participant EV as Graph change debounce
   participant P as planner
-  participant FR as frontier 意图队列
+  participant FR as frontier Intent queue
   participant W as worker
-  participant PX as 记录代理
-  participant DB as 双图 + activity
+  participant PX as Recording proxy
+  participant DB as Dual graphs + activity
 
-  EV-->>P: 唤醒
-  P->>DB: 读态势(graph_overview 预取 + coverage/scope)
-  P->>FR: 派 0..N 个意图(带 asset_ids)
-  Note over P,FR: 大多数唤醒派 0 个——无新方向即结束
-  W->>FR: claimNext 领一条意图
-  W->>DB: 取意图 asset_ids 的原始资产作为初始信息
-  W->>PX: 真实工具执行(Kali / Bash / HTTP)
-  PX-->>W: 响应(全程留痕 + CA 验证)
-  W->>DB: 写回 fact / asset / finding + 每步 activity
-  DB-->>EV: 图变更
-  EV-->>P: 再次唤醒(闭环)
+  EV-->>P: Wake up
+  P->>DB: Read the state (graph_overview prefetch + coverage/scope)
+  P->>FR: Dispatch 0..N intents (with asset_ids)
+  Note over P,FR: Most wakeups dispatch 0 — no new direction means the end
+  W->>FR: claimNext one intent
+  W->>DB: Load the raw assets of the asset_ids of the intent as initial information
+  W->>PX: Execute real tools (Kali / Bash / HTTP)
+  PX-->>W: Responses (fully captured + CA verified)
+  W->>DB: Write back fact / asset / finding + an activity per step
+  DB-->>EV: The graph changed
+  EV-->>P: Wake up again (closed loop)
 ```
 
-### worker 间的过程级信息交换
+### Process-Level Information Exchange Between Workers
 
-一次深入的探索里，很多有价值的观察（某个报错、某段响应、某个隐藏参数）出现在一个 worker 的**执行过程**中，却未必被写成正式 fact。为避免重复劳动、让链路上的 worker 能站在彼此的肩膀上，worker 具备**跨 work 检索过程**的能力：
+In a deep exploration many valuable observations (an error message, a piece of a response, a hidden parameter) appear in the **execution process** of one worker but are not necessarily written down as a formal fact. To avoid duplicated work and to let the workers on a chain stand on each other's shoulders, the workers can **search the processes of the other works**:
 
-- `search_all_worker_traces(q)`：在**本任务其他 work 的执行过程**里按关键字检索（自动排除自己这条意图的步骤），命中项带 `intent_id`；
-- `list_worker_traces` / `get_worker_trace(intent_id, step_ids=[…])`：先看有哪些 work 跑过，再取某个 work 具体几步的完整内容做细节交换。
+- `search_all_worker_traces(q)`: searches by keyword in the **execution process of the other works of this task** (the steps of the caller's own intent are excluded automatically); the hits carry `intent_id`;
+- `list_worker_traces` / `get_worker_trace(intent_id, step_ids=[…])`: first see which works have run and then fetch the complete content of specific steps of a work for a detailed exchange.
 
-这样即便探索图上还没有对应的 fact，后续 worker 也能复用他人过程中的观察——**信息在 worker 之间以“执行过程”为粒度流动**，而边界不变（每个 worker 仍只做自己领到的那条意图）。
+This way, even when the exploration graph does not have the corresponding fact yet, a later worker can reuse the observations of the others — **the information flows between workers at the granularity of the "execution process"**, while the boundary stays the same (each worker still only does the one intent it claimed).
 
 ```mermaid
 flowchart LR
-  WA["worker A（意图 #12）"] -->|"每步 activity"| ACT[("探索图 · activity 过程库")]
-  WB["worker B（意图 #34）"] -->|"每步 activity"| ACT
-  WC["worker C（意图 #56）"] ==>|"1) search_all_worker_traces(q)"| ACT
-  ACT ==>|"2) 命中 A/B 的步骤（排除自己）"| WC
+  WA["worker A (intent #12)"] -->|"activity per step"| ACT[("Exploration Graph · activity process store")]
+  WB["worker B (intent #34)"] -->|"activity per step"| ACT
+  WC["worker C (intent #56)"] ==>|"1) search_all_worker_traces(q)"| ACT
+  ACT ==>|"2) hits in the steps of A/B (self excluded)"| WC
   WC ==>|"3) get_worker_trace(id, step_ids)"| ACT
-  ACT ==>|"4) 返回完整过程内容"| WC
+  ACT ==>|"4) returns the complete process content"| WC
 ```
 
-### planner 多轮共享 todolist → 稳定的攻击链路
+### Shared Multi-Turn Planner Todolist → Stable Attack Chains
 
-真实攻击链往往是**有前后依赖的多步序列**（如：发现注入点 → 拿到凭据 → 横向 → 提权），一次性把这些并行派下去只会乱套。planner 因此持有一份**按任务保留、跨唤醒共享的规划待办（todolist）**：
+Real attack chains are often **multi-step sequences with dependencies on each other** (e.g. finding an injection point → obtaining credentials → lateral movement → privilege escalation), and dispatching all of them in parallel at once only leads to chaos. The planner therefore keeps a **planning todolist that is persisted per task and shared across the wakeups**:
 
-- planner 是事件驱动的——图一变就被唤醒，但**每次唤醒是全新会话**；共享的 todolist 让它把一条串行利用链**记录一次**、然后在后续多轮里**按依赖逐步派意图**，而不是把整条链在一轮里全部前置展开；
-- 每轮只对「前置步骤已完成、其依赖的 fact 已存在」的下一步派意图，并随进展更新清单（把已被 fact 满足的步骤标完成）。
+- The planner is event-driven—it is woken up whenever the graph changes, but **every wakeup is a fresh session**; the shared todolist lets it **record a serial exploitation chain once** and then **dispatch the intents step by step according to the dependencies** in the later rounds, instead of expanding the whole chain up front in a single round;
+- Every round only dispatches the next step whose prerequisites are completed and whose dependency facts exist, and the list is updated along the way (the steps that are already satisfied by a fact are marked as completed).
 
 ```mermaid
 flowchart TB
-  subgraph TODO["共享 todolist（按任务保留 · 跨唤醒常驻）"]
+  subgraph TODO["Shared todolist (persisted per task · resident across wakeups)"]
     direction LR
-    T1["1 注入点　[已完成]"]
-    T2["2 取凭据　[进行中]"]
-    T3["3 横向　[待前置]"]
-    T4["4 提权　[待前置]"]
-    T1 -.前置满足.-> T2 -.-> T3 -.-> T4
+    T1["1 Injection point  [Done]"]
+    T2["2 Get credentials  [In progress]"]
+    T3["3 Lateral move  [Waiting for prerequisite]"]
+    T4["4 Privilege escalation  [Waiting for prerequisite]"]
+    T1 -.prereq met.-> T2 -.-> T3 -.-> T4
   end
-  R1["第 1 轮唤醒　派意图①"] --> T1
-  R2["第 2 轮（①产出 fact）　派意图②"] --> T2
-  R3["第 3 轮（②产出 fact）　派意图③"] --> T3
+  R1["Wakeup 1  dispatch intent ①"] --> T1
+  R2["Wakeup 2 (① yields a fact)  dispatch intent ②"] --> T2
+  R3["Wakeup 3 (② yields a fact)  dispatch intent ③"] --> T3
 ```
 
-于是攻击链在“事件驱动 + 无状态会话”的环境下依然**稳定推进、不重复、不错序**——这是 ARTEX 能自主走完多步利用链的关键。
+The attack chain therefore keeps **advancing stably in an "event-driven + stateless session" environment, without repetitions and without a wrong order**—this is the key to ARTEX being able to walk a multi-step exploitation chain autonomously.
 
 ---
 
-## 交流群
+## Community
 
-扫码关注微信公众号 **SecSentry**，在公众号后台私信即可入群交流。
+Scan to follow the WeChat Official Account **SecSentry** and send a direct message to join the community group.
 
 <div align="center">
 
-<img src="screenshots/wx.png" alt="微信公众号 SecSentry" width="480" />
+<img src="screenshots/wx.png" alt="WeChat Official Account SecSentry" width="480" />
 
 </div>
 
 ---
-## 参考
+## References
 
 https://github.com/oritera/Cairn
 
 
-## 许可与免责声明
+## License & Disclaimer
 
-### 开源协议
+### Open-Source License
 
-本项目 Fork 自 [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX)，保留原始提交历史与上游版权归属，现由 [ChainReactors](https://www.chainreactors.ai) 维护。本项目在个人学习与教育研究场景下采用 **GNU Affero General Public License v3.0（AGPL-3.0）** 授权，完整条款见仓库根目录的 [LICENSE](LICENSE) 文件。
+This project is forked from [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX), keeps the original commit history and the upstream copyright attribution, and is maintained by [ChainReactors](https://www.chainreactors.ai). For personal learning and educational research it is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**; see the [LICENSE](LICENSE) file in the repository root for the full terms.
 
-这意味着任何人都可以自由使用、修改和分发本项目，但**衍生作品必须同样以 AGPL-3.0 开源**；特别地，**若你修改本项目并通过网络（如部署为在线服务）向用户提供，也必须向这些用户公开对应的完整源码**。
+This means that anyone is free to use, modify and distribute this project, but **derivative works must also be open-sourced under AGPL-3.0**; in particular, **if you modify this project and make it available to users over a network (for example by deploying it as an online service), you must also publish the corresponding complete source code to those users**.
 
-**商业使用与合作**：如希望在商业或闭源环境中使用本项目且不受 AGPL-3.0 开源义务限制，请联系 [business@chainreactors.ai](mailto:business@chainreactors.ai) 获取商业授权或洽谈合作。
+**Commercial Use and Partnerships**: If you want to use this project in a commercial or closed-source environment without being bound by the AGPL-3.0 open-source obligations, contact [business@chainreactors.ai](mailto:business@chainreactors.ai) to obtain a commercial license or to discuss a partnership.
 
-**贡献声明**：提交 Pull Request 即表示你同意你的贡献可同时在 AGPL-3.0 与本项目的商业许可下使用。
+**Contribution Notice**: By submitting a Pull Request you agree that your contributions may be used under both AGPL-3.0 and the commercial license of this project.
 
 **ARTEX (forked from [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX)), maintained by [ChainReactors](https://www.chainreactors.ai)**
 
-> ⚠️ **重要提示**：开源协议本身不限制软件的使用用途。以下的「使用限制」与「免责声明」是作者对使用者的额外约定与郑重声明，请务必遵守。
+> ⚠️ **Important Notice**: The open-source license itself does not restrict the field of use. The "usage restrictions" and the "disclaimer" below are additional agreements and a formal declaration from the authors to the users; you must comply with them strictly.
 
-**ARTEX 仅供个人学习、代码研究与本地技术验证使用，不得用于对任何线上系统或网站发起实际测试。**
+**ARTEX is only for personal learning, code research and local technical verification, and must not be used to launch real tests against any online system or website.**
 
-### 允许使用范围
+### Permitted Use
 
-- 仅可用于**阅读、学习与研究本项目源码**，以及在**本地隔离环境**中进行技术原理验证；
-- 适用于个人学习、学术研究、代码审阅等非攻击性用途。
+- Only for **reading, learning and researching the source code of this project**, and for verifying technical principles in a **locally isolated environment**;
+- Suitable for personal learning, academic research, code review and other non-offensive uses.
 
-### 禁止事项
+### Prohibited Conduct
 
-- **严禁使用本工具对任何网站、线上服务或联网系统发起扫描、探测、利用或攻击**（无论是否获得授权、是否为自有资产）；
-- 严禁将本工具用于任何实际的渗透测试、攻防对抗或生产环境；
-- 严禁将本工具用于非法入侵、数据窃取、勒索、拒绝服务或任何破坏性、犯罪性活动；
-- 严禁利用本工具从事违反所在国家/地区法律法规的行为。
+- **It is strictly forbidden to use this tool to scan, probe, exploit or attack any website, online service or networked system** (regardless of whether authorization was obtained or whether it is your own asset);
+- It is strictly forbidden to use this tool for any real penetration testing, adversarial exercise or production environment;
+- It is strictly forbidden to use this tool for illegal intrusion, data theft, ransomware, denial of service or any destructive or criminal activity;
+- It is strictly forbidden to use this tool to violate the laws and regulations of the country/region you are in.
 
-### 合规责任
+### Legal Compliance
 
-使用者须自行遵守所在国家/地区关于网络安全、数据保护与计算机犯罪的全部法律法规（在中国大陆包括但不限于《网络安全法》《数据安全法》《个人信息保护法》及相关司法解释）。**因使用本工具产生的一切法律责任与后果，均由使用者自行承担。**
+The user has to comply on their own with all the laws and regulations of their country/region regarding cybersecurity, data protection and computer crime (in Mainland China this includes, but is not limited to, the Cybersecurity Law, the Data Security Law, the Personal Information Protection Law and the relevant judicial interpretations). **All legal responsibilities and consequences arising from the use of this tool rest with the user alone.**
 
-### 免责声明
+### Disclaimer
 
-本项目按“现状（AS IS）”提供，不附带任何明示或默示的担保。作者及贡献者不对使用本工具（无论使用方式是否得当）所导致的任何直接或间接损失、数据丢失、系统损坏或法律纠纷承担责任。**下载、安装或使用本项目，即表示你已阅读、理解并同意上述全部条款。**
+This project is provided "AS IS", without any express or implied warranty. The authors and the contributors are not liable for any direct or indirect loss, data loss, system damage or legal dispute caused by the use of this tool (regardless of whether the way of using it is proper or not). **Downloading, installing or using this project means that you have read, understood and agreed to all of the terms above.**
 
-### 任务情报
+### Task Intelligence
 
-在「系统配置 → 任务情报」开启 **Agent 自动记录**，即可在任务详情的「任务情报」中集中查看凭据、重要线索和敏感数据。此开关默认关闭；关闭时不向 Agent 注入情报工具、附加字段或提示，不启动额外总结 Agent，已有记录仍可查看。开启会增加提示及上报的 Token 消耗，对后续 Agent 执行生效；已在运行的会话可能仍保留旧工具描述，关闭后服务端立即拒绝新增情报。
+Turn on **Agent Auto-Record** under **System Settings → Task Intelligence** to view the credentials, the important leads and the sensitive data of a task centrally in the **Task Intelligence** tab of the task details. This switch is disabled by default; while it is off, no intelligence tools, extra fields or prompts are injected into the agent, no extra summarizing agent is started, and the existing records can still be viewed. Turning it on increases the token consumption of the prompts and the reports and takes effect for the subsequent agent runs; the sessions that are already running may still keep the old tool descriptions, and after it is turned off the server immediately rejects new intelligence.
 
-Worker 可调用 `record_intelligence`，或在 `record_fact` 的单条/批量事实中附带 `intelligence` 数组一起提交。`insert_assets` 本次提交的服务 `auth` 自动登记为未验证凭据，避免重复上报。任务、执行节点由系统绑定，记录需要真实来源证据；获取凭据不等于登录成功。
+A worker can call `record_intelligence`, or attach an `intelligence` array to the single/batch facts of `record_fact` and submit them together. The service `auth` of the assets submitted with `insert_assets` is automatically registered as an unverified credential, which avoids duplicated reports. The task and the execution node are bound by the system, and a record requires real source evidence; obtaining a credential does not mean that the login succeeded.
 
-页面支持分类、标题/上报者搜索、状态筛选、分页、状态更新及来源查看。凭据、敏感数据的正文和来源证据直接展示在列表及详情中，无需额外点击显示。直接关联任务的记录标明继承且只读；在资产页选择一项资产后点击「关联情报」可查看同一份记录。情报随任务归档、恢复和删除；新版归档格式为 v4，仍支持读取 v1–v3。此功能不自动补提取历史会话。
+The page supports categories, a title/reporter search, status filters, paging, status updates and viewing the source. The body and the source evidence of credentials and sensitive data are displayed directly in the list and in the details, without an extra click to show them. The records that are directly linked to a task are marked as inherited and read-only; after selecting an asset on the assets page, clicking **Related Intelligence** shows the same record. The intelligence travels with the task archive, restore and delete; the new archive format is v4 and v1–v3 can still be read. This feature does not automatically re-extract historical sessions.

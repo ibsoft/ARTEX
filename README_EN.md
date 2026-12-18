@@ -4,7 +4,7 @@
 
 AI Autonomous Penetration Testing System (Go Backend + Next.js Frontend)
 
-[简体中文](README.md) | **English**
+[Simplified Chinese](README.md) | **English**
 
 <p>
   <a href="https://www.chainreactors.ai" target="_blank" rel="noopener noreferrer">

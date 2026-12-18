@@ -1,0 +1,362 @@
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing official release tag, e.g. v0.3.15"
+        required: true
+        type: string
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Validate release version
+        id: version
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          ARTEX_DOCKER_IMAGE: ${{ vars.ARTEX_DOCKER_IMAGE }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "An official release must be vMAJOR.MINOR.PATCH, e.g. v0.3.15" >&2
+            exit 1
+          fi
+          if [[ ! "$ARTEX_DOCKER_IMAGE" =~ ^[a-z0-9][a-z0-9_-]*/[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+            echo "Configure the Actions variable ARTEX_DOCKER_IMAGE first; the format is <dockerhub-user>/<image>" >&2
+            exit 1
+          fi
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+      - name: Pin release commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # (1) Static frontend export (once); the artifacts are reused by the cross-compilation
+  frontend:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build:static
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/out
+
+  # (2) Cross-compilation for the five platforms (with the embedded frontend) + zip packaging
+  binaries:
+    needs: [prepare, frontend]
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: server/webui/dist
+      - name: Build and package with build.sh
+        env:
+          ARTEX_TARGET_OS: ${{ matrix.goos }}
+          ARTEX_TARGET_ARCH: ${{ matrix.goarch }}
+          ARTEX_BUILD_VERSION: ${{ needs.prepare.outputs.tag }}
+          ARTEX_SKIP_FRONTEND: "1"
+          ARTEX_SKIP_NPM_CI: "1"
+          # A UPX self-extracting ELF crashes under some Linux kernels, virtualization environments
+          # and security policies.
+          # The release uses Go linker stripping and zip compression, prioritizing portability.
+          ARTEX_COMPRESS: "0"
+          ARTEX_PACKAGE: "1"
+          ARTEX_PACKAGE_DIR: dist
+        run: |
+          ./build.sh --target "${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}"
+      - name: Smoke test Linux amd64 binary
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: dist/artex-linux-amd64/artex -h
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: "dist/*.zip"
+      # The Linux binaries are uploaded separately so that the docker job can reuse them
+      # (no need to rebuild the frontend + Go inside the image)
+      - if: matrix.goos == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-linux-${{ matrix.goarch }}
+          path: dist/artex-linux-${{ matrix.goarch }}/artex
+
+  # (3) Collect all the zip archives -> create the GitHub Release
+  release:
+    needs: [prepare, binaries, docker-publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          merge-multiple: true
+          path: dist
+      - name: Generate checksums
+        working-directory: dist
+        run: |
+          version="${RELEASE_TAG#v}"
+          for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
+            test -s "artex-${version}-${target}.zip"
+          done
+          sha256sum *.zip > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Replace release only when the tag moved to a new commit
+        env:
+          RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          if gh release view "$RELEASE_TAG" --json isDraft,targetCommitish > /tmp/artex-release.json 2>/tmp/artex-release.err; then
+            draft=$(jq -r .isDraft /tmp/artex-release.json)
+            target=$(jq -r '.targetCommitish // empty' /tmp/artex-release.json)
+            if [[ "$draft" != "true" ]]; then
+              if [[ "$target" == "$RELEASE_COMMIT" ]]; then
+                echo "This version has already been published and points at the current commit; refusing to publish it again" >&2
+                exit 1
+              fi
+              echo "The tag moved to a new commit; deleting the old Release and recreating $RELEASE_TAG"
+              gh release delete "$RELEASE_TAG" --yes
+            fi
+          elif ! grep -qi 'release not found\|HTTP 404' /tmp/artex-release.err; then
+            cat /tmp/artex-release.err >&2
+            exit 1
+          fi
+      - name: Build release notes body
+        env:
+          DOCKER_IMAGE: ${{ vars.ARTEX_DOCKER_IMAGE }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          changelog_section="$(awk -v prefix="## [${version}]" '
+            index($0, prefix) == 1 { found=1; next }
+            found && index($0, "## [") == 1 { exit }
+            found { print }
+          ' CHANGELOG.md | sed -e '/./,$!d')"
+          {
+            if [ -n "$changelog_section" ]; then
+              printf '%s\n\n---\n\n' "$changelog_section"
+            fi
+            cat <<EOF
+          ### Docker Hub images (Linux AMD64 / ARM64)
+
+          - Control plane: \`${DOCKER_IMAGE}:${RELEASE_TAG}\` (\`latest\` is provided as well)
+          - Transparent proxy gateway: \`${DOCKER_IMAGE}-gateway:${RELEASE_TAG}\` (\`latest\` is provided as well)
+          - Sandbox execution environment: \`${DOCKER_IMAGE}-sandbox:${RELEASE_TAG}\` (\`latest\` is provided as well)
+
+          The packages cover Linux and macOS for AMD64 / ARM64 as well as Windows AMD64 and come with \`SHA256SUMS\`. See the README of this repository for the deployment, container sandbox upgrade and online update notes.
+          EOF
+          } > /tmp/release-body.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ needs.prepare.outputs.commit }}
+          draft: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS
+          generate_release_notes: true
+          body_path: /tmp/release-body.md
+      - name: Publish complete release
+        run: gh release edit "$RELEASE_TAG" --draft=false --latest
+
+  # A Release published with GITHUB_TOKEN does not trigger the release: published workflow again.
+  # Depending on the release job directly guarantees that the demo is only updated after the ZIP
+  # archives, the checksum file and the images have all been published successfully.
+  demo:
+    needs: [prepare, release]
+    uses: ./.github/workflows/demo.yml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+      commit: ${{ needs.prepare.outputs.commit }}
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  # (4) Build and test on the native AMD64 / ARM64 runners, then push the per-architecture images.
+  docker:
+    needs: [prepare, binaries]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: artex
+          POSTGRES_PASSWORD: artex-ci-test
+          POSTGRES_DB: artex
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U artex -d artex"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4 # fetch the Dockerfile and skills/
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin-linux-${{ matrix.arch }}
+          path: dist/${{ matrix.arch }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build image for native smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          tags: artex:smoke
+          cache-from: type=gha,scope=docker-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}
+      - name: Test application startup and embedded frontend
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          docker run --rm --entrypoint /app/artex artex:smoke -h
+          docker run -d --name artex-smoke --network host \
+            -e ARTEX_PG_DSN='postgres://artex:artex-ci-test@127.0.0.1:5432/artex?sslmode=disable' artex:smoke
+          trap 'docker logs artex-smoke; docker rm -f artex-smoke' EXIT
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 --max-time 3 \
+            http://127.0.0.1:8787/api/health > /tmp/artex-health.json
+          jq -e '. == {"ok": true}' /tmp/artex-health.json
+          curl --fail -H 'Content-Type: application/json' \
+            --data '{"password":"smoke-test-admin-password"}' \
+            http://127.0.0.1:8787/api/auth/init > /tmp/artex-auth.json
+          token=$(jq -er '.token' /tmp/artex-auth.json)
+          echo "::add-mask::$token"
+          curl --fail -H "Authorization: Bearer $token" \
+            http://127.0.0.1:8787/api/version > /tmp/artex-version.json
+          jq -e --arg version "${RELEASE_TAG#v}" '.version == $version' /tmp/artex-version.json
+          curl --fail http://127.0.0.1:8787/ > /tmp/artex-index.html
+          grep -qi '<!doctype html' /tmp/artex-index.html
+      - name: Push tested control-plane architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          tags: ${{ vars.ARTEX_DOCKER_IMAGE }}:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.commit }}
+            org.opencontainers.image.licenses=AGPL-3.0
+          cache-from: type=gha,scope=docker-${{ matrix.arch }}
+      - name: Build and push transparent gateway architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.gateway
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          tags: ${{ vars.ARTEX_DOCKER_IMAGE }}-gateway:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.commit }}
+            org.opencontainers.image.licenses=AGPL-3.0
+          cache-from: type=gha,scope=docker-gateway-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=docker-gateway-${{ matrix.arch }}
+      - name: Build and push sandbox worker architecture image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.sandbox
+          platforms: linux/${{ matrix.arch }}
+          push: true
+          tags: ${{ vars.ARTEX_DOCKER_IMAGE }}-sandbox:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.commit }}
+            org.opencontainers.image.licenses=AGPL-3.0
+          cache-from: type=gha,scope=docker-sandbox-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=docker-sandbox-${{ matrix.arch }}
+
+  # (5) The multi-architecture images (control plane + transparent gateway + sandbox execution
+  # environment) are only published after both architectures passed the startup verification.
+  docker-publish:
+    needs: [prepare, docker]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish multi-platform images (control-plane + gateway + sandbox-worker)
+        env:
+          IMAGE: ${{ vars.ARTEX_DOCKER_IMAGE }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          # 1. Control-plane slim image
+          docker buildx imagetools create \
+            --tag "$IMAGE:$RELEASE_TAG" --tag "$IMAGE:latest" \
+            "$IMAGE:$RELEASE_TAG-amd64" "$IMAGE:$RELEASE_TAG-arm64"
+          docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" --raw > /tmp/artex-manifest.json
+          jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | index("amd64") != null and index("arm64") != null' /tmp/artex-manifest.json
+
+          # 2. Transparent gateway image
+          docker buildx imagetools create \
+            --tag "$IMAGE-gateway:$RELEASE_TAG" --tag "$IMAGE-gateway:latest" \
+            "$IMAGE-gateway:$RELEASE_TAG-amd64" "$IMAGE-gateway:$RELEASE_TAG-arm64"
+
+          # 3. Sandbox worker image
+          docker buildx imagetools create \
+            --tag "$IMAGE-sandbox:$RELEASE_TAG" --tag "$IMAGE-sandbox:latest" \
+            "$IMAGE-sandbox:$RELEASE_TAG-amd64" "$IMAGE-sandbox:$RELEASE_TAG-arm64"

@@ -59,7 +59,7 @@ func caseHTTPError(w http.ResponseWriter, err error) {
 func decodeCaseRequest(w http.ResponseWriter, r *http.Request, a any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	if err := json.NewDecoder(r.Body).Decode(a); err != nil {
-		writeErr(w, 400, "无效请求正文")
+		writeErr(w, 400, "invalid request body")
 		return false
 	}
 	return true
@@ -134,18 +134,18 @@ func (s *Server) findingCaseAccess(w http.ResponseWriter, r *http.Request, mutat
 		return nil, false
 	}
 	if c == nil {
-		writeErr(w, 404, "漏洞组不存在")
+		writeErr(w, 404, "vulnerability group does not exist")
 		return nil, false
 	}
 	if ctx := r.URL.Query().Get("context_task"); ctx != "" {
 		t := s.m.ResolveTask(ctx)
 		_, inherited, allowed := findingProvenanceInTask(t, c.TaskID)
 		if !allowed {
-			writeErr(w, 404, "任务中没有该漏洞组")
+			writeErr(w, 404, "the task does not contain this vulnerability group")
 			return nil, false
 		}
 		if mutation && inherited {
-			writeErr(w, 403, "继承漏洞组只读")
+			writeErr(w, 403, "inherited vulnerability groups are read-only")
 			return nil, false
 		}
 	}
@@ -199,7 +199,7 @@ func (s *Server) removeFindingCaseMember(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if strings.TrimSpace(body.Reason) == "" {
-		body.Reason = "人工移出归并组"
+		body.Reason = "manually removed from the merged group"
 	}
 	if err := s.m.pg.RemoveFindingCaseMember(r.Context(), c.ID, fid, body.Reason); err != nil {
 		caseHTTPError(w, err)
@@ -227,7 +227,7 @@ func (s *Server) resolveCaseSuggestion(w http.ResponseWriter, r *http.Request) {
 	for _, raw := range a.ExcludeIDs {
 		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 		if err != nil || id <= 0 {
-			caseHTTPError(w, errors.New("无效的排除记录编号"))
+			caseHTTPError(w, errors.New("invalid excluded finding ID"))
 			return
 		}
 		exclude = append(exclude, id)
@@ -272,16 +272,16 @@ func (s *Server) updateCaseReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) findingCaseTools() []actool.CoreTool {
-	props := map[string]any{"finding_id": idParam("独立 findings 记录 ID，不是探索节点 ID"), "finding_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "独立漏洞记录 ID 列表"}, "task_id": idParam("同一来源任务 ID"), "case_id": idParam("归并组 ID"), "version": idParam("get_finding_case 实际读取的 version"), "page": idParam("分页，从1开始，每页20条"), "title": strParam("同一实际缺陷的名称"), "reason": strParam("具体证据与归并理由，不能仅类型相同"), "report": strParam("全部成员证据的完整统一 Markdown 报告"), "severity": strParam("critical|high|medium|low"), "severity_reason": strParam("基于已验证影响的评级依据，不直接取最高等级")}
+	props := map[string]any{"finding_id": idParam("ID of the standalone finding record, not the exploration node ID"), "finding_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "List of standalone finding record IDs"}, "task_id": idParam("ID of the common source task"), "case_id": idParam("ID of the merged group"), "version": idParam("The version actually read by get_finding_case"), "page": idParam("Pagination, starting at 1, 20 records per page"), "title": strParam("Name of the same real defect"), "reason": strParam("Concrete evidence and the merge rationale; matching type alone is not enough"), "report": strParam("The complete unified Markdown report covering the evidence of all members"), "severity": strParam("critical|high|medium|low"), "severity_reason": strParam("Rating rationale based on verified impact; never simply take the highest level")}
 	specs := []struct {
 		name, desc string
 		required   []string
 	}{
-		{"search_finding_duplicates", "只读检索同任务候选摘要与资产，按分数排序并返回 score、tier、hit_reasons：strong=同漏洞类型且资产重叠，weak=未同时具备同漏洞类型和资产重叠，请结合 hit_reasons 核对，仅作参考。等级不同也可能重复。支持分页，按需读取详情。", []string{"finding_id"}},
-		{"get_finding_record", "读取独立漏洞完整原始证据和报告，返回探索节点编号以便追溯执行记录。", []string{"finding_id"}},
-		{"merge_finding_records", "AI 依据证据判断属于同一实际缺陷时直接完成归并；保留所有原始记录。不跨任务、不改变原评级，不可绕过人工移出后的归并屏蔽。", []string{"task_id", "finding_ids", "title", "reason"}},
-		{"get_finding_case", "读取归并组和成员分页。先记录version，再读取成员的原报告、证据及流量；版本变化必须重新读取。", []string{"case_id"}},
-		{"update_finding_case_report", "保存统一报告及评级理由，version必须来自实际读取。保留各条原报告，不新建漏洞。", []string{"case_id", "version", "title", "report", "severity", "severity_reason"}},
+		{"search_finding_duplicates", "Read-only search of candidate summaries and assets from the same task, sorted by score and returning score, tier and hit_reasons: strong=same vulnerability type with overlapping assets, weak=not both the same vulnerability type and overlapping assets; cross-check with hit_reasons and treat the result as a reference only. Records with a different severity may still be duplicates. Supports pagination; read details on demand.", []string{"finding_id"}},
+		{"get_finding_record", "Read the complete original evidence and report of a standalone finding, and return the exploration node ID so the execution log can be traced.", []string{"finding_id"}},
+		{"merge_finding_records", "When the evidence shows that records belong to the same real defect, perform the merge directly; keep every original record. Do not merge across tasks, do not change the original severity, and do not bypass the merge block applied after a manual removal.", []string{"task_id", "finding_ids", "title", "reason"}},
+		{"get_finding_case", "Read a merged group and a page of its members. Record the version first, then read the members' original reports, evidence and traffic; a changed version must be read again.", []string{"case_id"}},
+		{"update_finding_case_report", "Save the unified report and the rating rationale; the version must come from an actual read. Keep every original report and do not create a new finding.", []string{"case_id", "version", "title", "report", "severity", "severity_reason"}},
 	}
 	out := []actool.CoreTool{}
 	for _, spec := range specs {
@@ -337,14 +337,14 @@ func (s *Server) performFindingCaseTool(ctx context.Context, name string, a find
 		}
 		items, total, strongTotal, err := s.m.pg.FindingCaseCandidates(fid, page, 20, scopes...)
 		return map[string]any{"items": items, "total": total, "strong_total": strongTotal, "page": page, "page_size": 20,
-			"note": "按分数排序；weak 表示未同时具备同漏洞类型和资产重叠，请结合 hit_reasons 核对，仅作参考，不能仅凭此归并"}, err
+			"note": "Sorted by score; weak means the record is not both the same vulnerability type and an overlapping asset, so cross-check with hit_reasons and treat it as a reference only, never merge on this alone"}, err
 	case "get_finding_record":
 		f, err := s.m.pg.GetFinding(fid)
 		if err != nil {
 			return nil, err
 		}
 		if f == nil {
-			return nil, errors.New("漏洞不存在")
+			return nil, errors.New("finding does not exist")
 		}
 		dto := s.caseFindingDTO(f)
 		cid, err := s.m.pg.FindingCaseID(f.ID)
@@ -369,7 +369,7 @@ func (s *Server) performFindingCaseTool(ctx context.Context, name string, a find
 			return nil, err
 		}
 		if c == nil {
-			return nil, errors.New("漏洞组不存在")
+			return nil, errors.New("vulnerability group does not exist")
 		}
 		fs, total, err := s.m.pg.FindingCaseMembers(cid, page, 20)
 		members := []FindingDTO{}
@@ -384,13 +384,13 @@ func (s *Server) performFindingCaseTool(ctx context.Context, name string, a find
 		err := s.m.pg.UpdateFindingCaseReport(ctx, cid, a.Version, a.Title, a.Report, a.Severity, a.SeverityReason)
 		return map[string]bool{"ok": err == nil}, err
 	}
-	return nil, errors.New("未知归并工具")
+	return nil, errors.New("unknown merge tool")
 }
 func idParam(desc string) map[string]any {
 	return map[string]any{"type": "integer", "description": desc}
 }
 func (s *Server) seedFindingCaseTools() {
-	_, _ = s.m.pg.Exec(`UPDATE finding_case_review_runs SET state='failed',error='服务重启中断，请重新提交整理' WHERE state IN ('queued','running')`)
+	_, _ = s.m.pg.Exec(`UPDATE finding_case_review_runs SET state='failed',error='interrupted by a service restart, please resubmit the triage' WHERE state IN ('queued','running')`)
 	a, err := s.m.pg.GetAgentByKey("reporter")
 	if err != nil || a == nil {
 		return
@@ -436,7 +436,7 @@ func (s *Server) seedFindingCaseTools() {
 	_ = s.m.pg.SetSetting(flag, "true")
 }
 
-const findingCaseReviewTaskMessage = "AI 自动合并整理（只读原始记录）：本任务待判断 finding_ids=%s。逐条读取已有报告，由 AI 直接判断是否属于同一实际根因；证据明确指向同一缺陷（相同端点/路由、处理器或后端组件、参数或缺失检查等实际根因）时，直接调用 merge_finding_records 完成归并，不再提交待人工确认的建议。证据表明属于不同代码路径，或缺少足够证据确认同一根因时，保持 independent（仅类型、资产、标题、令牌或登录入口相同不足以归并）。已有或新建组应尽力更新统一报告；统一报告暂缺或待更新不阻塞 complete_finding_case_review，可由后续运行或人工补齐。禁止生成或覆盖原始报告、改评级状态、补绑证据，不归并本次范围外记录，不探测目标，遵守已撤销/否决的归并屏蔽。结束前调用 complete_finding_case_review 提交逐条判断（仅 merged 或 independent）并通过验收。"
+const findingCaseReviewTaskMessage = "AI automatic merge triage (read-only over the original records): the finding_ids=%s of this task await a decision. Read the existing reports one by one and let the AI judge directly whether they share the same real root cause; when the evidence clearly points at the same defect (the same endpoint/route, handler or backend component, parameter or missing check, and any other real root cause), call merge_finding_records directly to complete the merge instead of submitting a suggestion that waits for manual confirmation. When the evidence shows different code paths, or when there is not enough evidence to confirm a shared root cause, keep the verdict independent (matching type, assets, title, token or login entry point alone is not enough to merge). For an existing or newly created group, try to update the unified report; a missing or outdated unified report does not block complete_finding_case_review and may be completed by a later run or by hand. Never generate or overwrite the original report, change the severity status, or attach extra evidence; do not merge records outside the scope of this run, do not probe the target, and honour the revoked or rejected merge blocks. Before finishing, call complete_finding_case_review to submit the per-record verdict (merged or independent only) and pass acceptance."
 
 const maxAutoReviewPerTask = 200
 
@@ -445,7 +445,7 @@ func (s *Server) reviewFindingCases(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0 {
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		if err := json.NewDecoder(r.Body).Decode(&a); err != nil && !errors.Is(err, io.EOF) {
-			writeErr(w, 400, "无效请求正文")
+			writeErr(w, 400, "invalid request body")
 			return
 		}
 	}
@@ -455,16 +455,16 @@ func (s *Server) reviewFindingCases(w http.ResponseWriter, r *http.Request) {
 	if explicitCase {
 		cid := parseProfileID(a.CaseID)
 		if cid <= 0 {
-			writeErr(w, 400, "漏洞组不可用")
+			writeErr(w, 400, "vulnerability group is unavailable")
 			return
 		}
 		c, err := s.m.pg.GetFindingCase(cid)
 		if err != nil || c == nil || !c.Active {
-			writeErr(w, 400, "漏洞组不可用")
+			writeErr(w, 400, "vulnerability group is unavailable")
 			return
 		}
 		if ctx := r.URL.Query().Get("context_task"); ctx != "" && (c.TaskID == nil || ctx != i64s(*c.TaskID)) {
-			writeErr(w, 403, "继承漏洞组只读")
+			writeErr(w, 403, "inherited vulnerability groups are read-only")
 			return
 		}
 		fs, _, err := s.m.pg.FindingCaseMembers(cid, 1, 100000)
@@ -477,19 +477,19 @@ func (s *Server) reviewFindingCases(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, f.ID)
 		}
 		if len(ids) == 0 {
-			writeErr(w, 400, "漏洞组没有可整理的原始上报")
+			writeErr(w, 400, "the vulnerability group has no original reports to triage")
 			return
 		}
 	} else if explicitIDs {
 		if len(ids) == 0 || len(ids) > maxAutoReviewPerTask {
-			writeErr(w, 400, "请选择1至200条原始上报")
+			writeErr(w, 400, "please select between 1 and 200 original reports")
 			return
 		}
 	}
 
 	reporter, err := s.m.pg.GetAgentByKey("reporter")
 	if err != nil || reporter == nil || !reporter.Enabled || s.chatAgentRef() == nil {
-		writeErr(w, 409, "报告 Agent 未启用或模型不可用")
+		writeErr(w, 409, "the reporting agent is disabled or the model is unavailable")
 		return
 	}
 
@@ -547,7 +547,7 @@ func (s *Server) reviewFindingCases(w http.ResponseWriter, r *http.Request) {
 		for _, fid := range ids {
 			f, err := s.m.pg.FindingCaseSummary(fid)
 			if err != nil || f == nil || f.TaskID == nil {
-				writeErr(w, 400, "所选漏洞来源任务不可用")
+				writeErr(w, 400, "the source task of the selected finding is unavailable")
 				return
 			}
 			batches[*f.TaskID] = append(batches[*f.TaskID], fid)
@@ -556,7 +556,7 @@ func (s *Server) reviewFindingCases(w http.ResponseWriter, r *http.Request) {
 		for taskID := range batches {
 			t, ok := s.m.Task(i64s(taskID))
 			if !ok {
-				writeErr(w, 409, "任务不可用")
+				writeErr(w, 409, "the task is unavailable")
 				return
 			}
 			taskContexts[taskID] = triggeredRun{taskDesc: t.Description, taskGoal: t.Goal}
@@ -574,9 +574,9 @@ func (s *Server) reviewFindingCases(w http.ResponseWriter, r *http.Request) {
 		taskContext := taskContexts[taskID]
 		raw, _ := json.Marshal(fids)
 		msg := fmt.Sprintf(findingCaseReviewTaskMessage, raw)
-		title := "漏洞整理 · task#" + i64s(taskID)
+		title := "Finding triage · task#" + i64s(taskID)
 		if autoMode {
-			title = "AI 漏洞合并 · task#" + i64s(taskID)
+			title = "AI finding merge · task#" + i64s(taskID)
 		}
 		item := triggeredRun{agentKey: "reporter", title: title, message: msg, taskID: taskID, taskDesc: taskContext.taskDesc, taskGoal: taskContext.taskGoal, conversationID: reservation.ConversationID}
 		cfg := s.readTriggerBehavior("reporter")
@@ -633,7 +633,7 @@ func (s *Server) checkCaseReviewScope(ctx context.Context, name string, a findin
 		return err
 	}
 	if string(conclusion) != "{}" && (name == "merge_finding_records" || name == "update_finding_case_report") {
-		return errors.New("整理判断已提交，不能在验收后继续修改")
+		return errors.New("the triage verdict has been submitted and cannot be changed after acceptance")
 	}
 	allowed := map[int64]bool{}
 	for _, id := range ids {
@@ -642,15 +642,15 @@ func (s *Server) checkCaseReviewScope(ctx context.Context, name string, a findin
 	switch name {
 	case "search_finding_duplicates":
 		if !allowed[parseProfileID(a.FindingID)] {
-			return errors.New("历史整理只能检索所选记录的候选")
+			return errors.New("a historical triage may only search candidates of the selected records")
 		}
 	case "update_finding_report", "bind_finding_traffic", "report_finding":
-		return errors.New("历史整理禁止修改原始报告、上报或证据；只能写归并关系及统一报告")
+		return errors.New("a historical triage must not modify the original report, the finding record or the evidence; it may only write the merge relation and the unified report")
 	case "merge_finding_records":
 		checkIDs := a.ids()
 		for _, id := range checkIDs {
 			if !allowed[id] {
-				return errors.New("本次整理只能归并范围内的记录")
+				return errors.New("this triage may only merge records inside its scope")
 			}
 		}
 	case "update_finding_case_report":
@@ -665,7 +665,7 @@ func (s *Server) checkCaseReviewScope(ctx context.Context, name string, a findin
 			}
 		}
 		if !found {
-			return errors.New("该漏洞组不属于本次整理范围")
+			return errors.New("this vulnerability group is outside the scope of the triage")
 		}
 	}
 	return nil

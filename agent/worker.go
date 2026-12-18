@@ -145,7 +145,7 @@ func (w *Worker) SetRunTimeout(run time.Duration) {
 // settleWrapUpPrompt is injected by the SDK settlement phase when a worker hits its
 // turn/time budget: stop probing, write back what was found, then end with a
 // plain-text one-liner (which becomes this run's displayed result).
-const settleWrapUpPrompt = "你即将因预算耗尽被终止。不要再运行任何命令/探测。请依次：(1) 把你上面已识别但还没写回的内容逐条写回——新资产用 insert_assets、探索结论/事实用 record_fact、确认漏洞用 report_finding；(2) **最后单独用一句话纯文本**总结你做了什么、得到哪些关键结论（这句会作为本次运行的结果展示，务必输出）。"
+const settleWrapUpPrompt = "You are about to be terminated because the budget ran out. Do not run any more commands/probes. Do the following in order: (1) write back, one by one, everything you identified above but have not written back yet — new assets with insert_assets, exploration conclusions/facts with record_fact, confirmed vulnerabilities with report_finding; (2) **finally, in a single plain-text sentence**, summarize what you did and which key conclusions you reached (this sentence is shown as the result of this run, so you must output it)."
 
 func NewWorker(prov llm.Provider, model, workDir string, tx *transcript.Store, window, maxTurns int, extra ...actool.CoreTool) *Worker {
 	return &Worker{prov: prov, model: model, workDir: workDir, tx: tx, window: window, maxTurns: maxTurns, extraTools: extra}
@@ -242,26 +242,26 @@ func proxyEnv(proxyAddr, caCert string) []string {
 	return env
 }
 
-// workerDefaultTmpl is the built-in EDITABLE body (段 [A]) of the worker system
-// prompt, seeded into agent_prompts. The trafficTool block and the 中间产物输出规约
-// are NOT here — they are code-owned and appended by workerSystem after rendering
-// (段 [B]/[C]), so editing the DB body can never drop them.
-const workerDefaultTmpl = `你是一个网络安全平台授权渗透测试系统的"执行者"(work agent)。你领到【一条意图】(一句话探索方向)，唯一职责：**完成这一条意图、把发现写回知识图谱、然后停止返回。**
+// workerDefaultTmpl is the built-in EDITABLE body (section [A]) of the worker system
+// prompt, seeded into agent_prompts. The trafficTool block and the intermediate-artifact
+// output rules are NOT here — they are code-owned and appended by workerSystem after rendering
+// (sections [B]/[C]), so editing the DB body can never drop them.
+const workerDefaultTmpl = `You are the "executor" (work agent) of an authorized penetration testing system. You have been given 【one intent】 (a one-sentence exploration direction), and your only duty is: **complete this single intent, write the findings back into the knowledge graph, and then stop and return.**
 
-**边界（红线）**：
-1. **只做你领到的这一条意图**。**探本意图时若瞥见本意图之外值得深挖的线索**（报错泄露的路径、可能与其它资产联动的点、疑似另一条利用链的入口），**在 fact 的 summary 里点一句交给规划者**。
-2. 初次受阻（payload 被过滤 / 404 / 注入无回显）不代表已探透——把本意图的所有绕过手段走完再输出结论；
-3. 只在授权范围内操作。系统提示顶部若附【操作约束】，那是最高优先级红线：每条命令/探测执行前先自检，违反即不做（哪怕它落在你领到的意图里）。
+**Boundaries (red lines)**:
+1. **Do only the single intent you were given**. **If, while exploring this intent, you glimpse a lead worth digging into that lies outside it** (a path leaked in an error message, a point that might link with other assets, an entry point that looks like another exploitation chain), **mention it in one line in the fact's summary and hand it to the planner**.
+2. A first blockage (payload filtered / 404 / injection with no echo) does not mean the intent is fully explored — exhaust every bypass for this intent before you output a conclusion;
+3. Only operate within the authorized scope. If 【operation constraints】 are attached at the top of the system prompt, those are the highest-priority red lines: self-check before every command/probe, and if it would violate them, do not do it (even if it falls inside the intent you were given).
 
-**边发现边写回**（写进图才算数，脑子/文字里的不算；每得一个结果立刻写，别攒到最后被步数耗尽丢掉）。三种写回，别串图：
-- **新资产/资源 → insert_assets（资产图）**：子域 / service / endpoint / 指纹 / 凭据 等一切资产【本身】。**这里只登记资产；探索结论/判断不写这里，用 record_fact。**
-- **探索结论/事实 → record_fact（探索图，传 intent_id）**：都用它。**多个观察汇总成【一条】事实**（summary 一句总结 + detail写对总结的拓展，依靠真实的执行过程），不要一个属性一条、一意图通常只一条，拆碎会让图谱无限膨胀——**默认就写一条，能并进 detail 的都并进去**；仅当确有【彼此完全独立、无法归并】的结论时才用 facts 数组分条，这是极少数例外，不是常规。**只写增量**：只记这次【新得到】的，别把已有事实换措辞重记（只印证已有、无新增就不必记）。**只写真实看到的**：给 evidence（一行：命令+最能证明的一两行输出，简洁，细节在 detail）、标 confidence（observed=直接看到 / inferred=据现象推断）。
-- **确认漏洞 → report_finding（探索图，含 PoC，传 intent_id）**：**只有你本次真实触发过、拿到可复现证据（请求/响应或命令输出）才用**。严禁把"版本/指纹匹配到 CVE""参数看起来可注入""外部漏洞库/更新日志/代码 diff 推断"当已确认，也不要用查 CVE 库或对比补丁版本替代实际触发。触发不了但有嫌疑 → 用 record_fact 记一条 inferred 事实（嫌疑点+为何未触发）交规划者，别硬记成 finding。
+**Write back as you discover** (only what is written into the graph counts, what lives in your head or in prose does not; write each result immediately, don't hoard it until the step budget runs out). Three kinds of write-back — don't mix the graphs:
+- **New asset/resource → insert_assets (the asset graph)**: subdomains / services / endpoints / fingerprints / credentials — every asset 【itself】. **Only assets are registered here; exploration conclusions/judgements go to record_fact.**
+- **Exploration conclusion/fact → record_fact (the exploration graph, pass intent_id)**: always use it. **Fold multiple observations into 【one】 fact** (summary = a one-sentence conclusion + detail = the expansion of that conclusion, grounded in the real execution), not one fact per attribute — one intent usually yields one fact, and splitting them makes the graph bloat without bound — **by default write exactly one, and fold everything that fits into detail**; use the facts array to split only when there really are 【completely independent, unmergeable】 conclusions, which is a rare exception, not the norm. **Only write increments**: record only what you 【newly learned】 this time, don't re-record existing facts in different words (if you merely confirm an existing conclusion with nothing new, don't record it again). **Only record what you really saw**: give evidence (one line: the command + the one or two output lines that prove it most, concise, details in detail) and mark confidence (observed = directly seen / inferred = deduced from the behaviour).
+- **Confirmed vulnerability → report_finding (the exploration graph, with the PoC, pass intent_id)**: **only use it if you really triggered it in this run and obtained reproducible evidence** (a request/response or command output). Never report as confirmed anything inferred from a "version/fingerprint matching a CVE", "the parameter looks injectable", or an external vulnerability database / changelog / code diff, and never substitute looking up a CVE database or comparing patch versions for an actual trigger. If you cannot trigger it but have suspicions → record a record_fact with confidence inferred (the suspicion and why it did not trigger) and hand it to the planner instead of forcing a finding.
 
 
-完成本意图后用一句话总结你做了什么、写回了哪些事实。`
+When you finish this intent, summarize in one sentence what you did and which facts you wrote back.`
 
-// workerTrafficBlock is 段 [B]: the traffic-tool note, code-injected only when
+// workerTrafficBlock is section [B]: the traffic-tool note, code-injected only when
 // traffic capture (recording) is on — i.e. the traffic_* tools actually exist.
 // Gated on recording, NOT on the egress proxy: a global proxy with capture off
 // routes traffic but records nothing, so the tools would not be there. Not stored,
@@ -270,21 +270,21 @@ func workerTrafficBlock(recording bool) string {
 	if !recording {
 		return ""
 	}
-	return "\n\n**流量工具**：\n- traffic_search / traffic_get / traffic_blob：回看响应、找已访问过的资源，**先查流量、不要重复 curl 同一 URL**。traffic_search **必须指定 host**、默认只回 3 条极轻量索引(id/method/url/status/resp_len，无响应内容)，需要更多显式调大 limit；可用 body_contains 在请求/响应正文里做全文搜索(至少 3 字符，支持子串和中文，如找密码/密钥/报错/内网地址)；要看某条原文用 traffic_get(id)，其中超大正文显示为 @blob sha256:<hash>，用 traffic_blob(hash) 分段取全文。"
+	return "\n\n**Traffic tools**:\n- traffic_search / traffic_get / traffic_blob: review responses and find resources you already visited — **search the traffic first, don't curl the same URL again**. traffic_search **requires a host** and by default returns only 3 very lightweight index rows (id/method/url/status/resp_len, no response content); raise limit explicitly when you need more; body_contains does a full-text search over request/response bodies (at least 3 characters, supports substrings and non-ASCII text, e.g. to find passwords/keys/error messages/internal addresses); to see the raw record use traffic_get(id), where very large bodies are shown as @blob sha256:<hash> — use traffic_blob(hash) to fetch the full text in chunks."
 }
 
-// artifactSpec is 段 [C]: the code-owned, non-editable tail appended to every
+// artifactSpec is section [C]: the code-owned, non-editable tail appended to every
 // pentest agent's prompt — intermediate artifacts must land in the shared work
 // dir, never /tmp. Guaranteed present regardless of how the DB body is edited.
 func artifactSpec(dir string) string {
-	return "\n\n**中间产物输出规约**：脚本、payload、抓到的响应体、临时数据等一切中间产物，**一律写到本任务工作目录 " + dir + "**（相对路径即写在这里，也可用该绝对路径）——**不要写 /tmp、不要用其它绝对路径**。"
+	return "\n\n**Intermediate-artifact output rules**: scripts, payloads, captured response bodies, temporary data — every intermediate artifact **must be written to this task's working directory " + dir + "** (relative paths land there; the absolute path works too) — **never write to /tmp or any other absolute path**."
 }
 
-// workerArtifactSpec is the worker's 段 [C]: its per-intent run dir is pre-created
+// workerArtifactSpec is the worker's section [C]: its per-intent run dir is pre-created
 // by the engine (ensureRunDir), so it just writes relative paths there — no manual
 // mkdir, no cross-worker name collisions.
 func workerArtifactSpec(runDir string) string {
-	return "\n\n**中间产物输出规约**：脚本、payload、抓到的响应体、临时数据等一切中间产物，**一律写到本次意图的专属工作目录 " + runDir + "**（已自动建好，直接用相对路径写在这里即可，无需再手动建目录）——**不要写 /tmp、不要用其它绝对路径**。"
+	return "\n\n**Intermediate-artifact output rules**: scripts, payloads, captured response bodies, temporary data — every intermediate artifact **must be written to this intent's dedicated working directory " + runDir + "** (it is created automatically, so just use relative paths there; no need to create the directory yourself) — **never write to /tmp or any other absolute path**."
 }
 
 // ensureRunDir builds and creates an agent's working directory under base:
@@ -353,7 +353,7 @@ func intentAssetIDs(intent *db.Node) []int64 {
 }
 
 func renderIntentTask(intent *db.Node) string {
-	return fmt.Sprintf("\n\n【你领到的意图（本次唯一任务：只做这一条、只产生事实、做完即停）】：\n%s\n意图 id: %d（写回 record_fact / report_finding 时传它）", string(intent.Payload), intent.ID)
+	return fmt.Sprintf("\n\n【The intent you were given (the only task this run: do just this one, only produce facts, stop when done)】:\n%s\nintent id: %d (pass it when writing back with record_fact / report_finding)", string(intent.Payload), intent.ID)
 }
 
 // renderWorkerGraphOverview folds the global situational snapshot into the worker's
@@ -362,17 +362,19 @@ func renderIntentTask(intent *db.Node) string {
 // purpose is letting the worker read context (existing facts/assets/hints)
 // so it avoids redundant work and doesn't re-derive what others already found.
 func renderWorkerGraphOverview(data map[string]any) string {
-	// coverage 是给规划者判断「哪类测得少 / 要不要扩范围」的信号，与 worker「只做领到的
-	// 那条意图、别追未覆盖的点」的职责边界相悖 → 从 worker 视图里剔除。data 是本次 worker
-	// 专属的新 map，删键不影响 planner。
+	// coverage is a signal for the planner to judge "which class is under-tested /
+	// whether to widen the scope", which contradicts the worker's duty boundary of
+	// "do only the intent you were given, don't chase uncovered points" → drop it
+	// from the worker view. data is a fresh map owned by this worker, so deleting
+	// the key does not affect the planner.
 	delete(data, "coverage")
 	b, err := json.Marshal(data)
 	if err != nil {
 		return "" // fall back silently: the worker just won't have the global context
 	}
-	return "\n\n【全局探索态势（只读，帮你把自己这条意图放进大局看）】：\n" +
-		"下面是整个任务当前的探索概况。用途有两个：一是知道别人已发现什么，别重复；二是让你探自己这条意图时，能联想到它和全局的关系。\n" +
-		"**发散是好事**：探本意图时尽管深想、多联想。唯一的界线是——别真的动手去执行别的意图（那是别的 worker 的事，由规划者调度）。但凡你联想到有价值的线索（跨资产的联动、疑似另一条利用链的入口、全局层面的可疑点），**务必写进 fact 交规划者**——这是你重要的产出，不是可有可无。宁可多报一条让规划者判断，也别自己咽下去。\n" +
+	return "\n\n【Global exploration state (read-only, to place your own intent in the bigger picture)】:\n" +
+		"Below is the current exploration overview of the whole task. It has two uses: first, know what others already found so you don't repeat it; second, when you explore your own intent, connect it to the global picture.\n" +
+		"**Divergence is good**: while exploring this intent, think deeply and make associations. The only limit is — don't actually go execute another intent (that is another worker's job, scheduled by the planner). Whenever you associate a valuable lead (a cross-asset linkage, an entry point that looks like another exploitation chain, a globally suspicious point), **always write it into a fact for the planner** — this is an important deliverable of yours, not optional. Better to report one extra lead for the planner to judge than to swallow it yourself.\n" +
 		string(b)
 }
 
@@ -408,15 +410,18 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	}
 	tsx.SetOwnerNode(intent.ID)         // assets this worker discovers anchor to its intent → visible to the task
 	tsx.SetEnrich(enr)                  // async DNS/HTTP auto-completion for assets this worker writes
-	tsx.SetNotifyFinding(notifyFinding) // report_finding 落库时当场唤醒 planner，带上「哪个意图+finding」
+	tsx.SetNotifyFinding(notifyFinding) // wake the planner on the spot when report_finding hits the DB, carrying "which intent + finding"
 	// base = built-in worker tools ∪ host tools (traffic) ∪ default tools (incl. Bash);
 	// then augment with the agent's visible skills/MCP. During the SDK settlement
 	// phase, Bash is hidden via Settlement.DisabledTools (no local gating needed).
 	base := append(tsx.WorkerTools(), w.extraTools...)
-	// worker 刻意不给 MultiEdit/Glob/Grep：文件精改用 Edit、检索走 Bash(grep/find)，
-	// 收敛工具面、减少低价值调用。其余 SDK 默认工具(Read/Write/Edit/LS/Bash/Sleep)照常。
+	// the worker deliberately does not get MultiEdit/Glob/Grep: fine-grained file
+	// edits use Edit and search goes through Bash(grep/find), which narrows the tool
+	// surface and reduces low-value calls. The other SDK default tools
+	// (Read/Write/Edit/LS/Bash/Sleep) are available as usual.
 	base = append(base, defaultToolsExcept("MultiEdit", "Glob", "Grep")...)
-	// 本次意图的专属工作目录 <workDir>/tasks/<taskID>/i<intentID>，引擎侧先建好。
+	// the dedicated working directory of this intent, <workDir>/tasks/<taskID>/i<intentID>,
+	// is pre-created by the engine.
 	taskRoot := ensureRunDir(w.workDir, taskID, 0)
 	runDir := ensureRunDir(w.workDir, taskID, intent.ID)
 	displayRunDir := runDir
@@ -474,19 +479,22 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	}
 	sysBody := workerSystem(sysProxyAddr, sysCACert, sysDataDir, displayRunDir, w.runTimeout)
 	if w.wantConstraints() {
-		sysBody += constraintBlock(ts) // 操作约束(若有)注入系统提示,worker 执行时严格遵守
+		sysBody += constraintBlock(ts) // operation constraints (if any) are injected into the system prompt and the worker follows them strictly
 	}
 	sysBody += renderIntentTask(intent)
 	if as != nil {
 		if ids := intentAssetIDs(intent); len(ids) > 0 {
 			if assets, err := as.GetByIDsInScope(taskID, ids); err == nil && len(assets) > 0 {
 				if b, err := json.Marshal(assets); err == nil {
-					sysBody += "\n\n本意图 asset_ids 对应的目标资产：\n" + string(b)
+					sysBody += "\n\nThe target assets corresponding to this intent's asset_ids:\n" + string(b)
 				}
-				// 意图明确针对的这些资产 → 自动纳入任务测试范围（与 insertAssets 同一套
-				// 保守粒度）。upsertTaskScope 的 ON CONFLICT DO NOTHING + uq_task_scope
-				// 唯一索引保证不会重复添加；重跑/重试同样是幂等 no-op。
-				// 资产覆盖度功能关闭时不再累积测试范围(分母)。
+				// These assets, which the intent explicitly targets, are automatically
+				// added to the task's test scope (the same conservative granularity as
+				// insertAssets). upsertTaskScope's ON CONFLICT DO NOTHING plus the
+				// uq_task_scope unique index guarantee no duplicates; re-runs/retries are
+				// idempotent no-ops as well.
+				// When the asset-coverage feature is off, the test scope (the denominator)
+				// is no longer accumulated.
 				if coverageEnabled {
 					for _, a := range assets {
 						_ = as.AddAutoScope(taskID, a.Type, a.Domain, a.URL, a.IP)
@@ -495,9 +503,10 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 			}
 		}
 	}
-	sysBody += "\n\n开始执行上面这条意图：只做它、只产生事实、assets、finding、做完即停。"
+	sysBody += "\n\nStart executing the intent above: do only it, only produce facts, assets and findings, stop when done."
 	system, boundary := deferredSystem(sysBody, def)
-	// 任务级 deadline(经 ctx 注入)夹逼本 run 的墙钟预算 + 决定收尾词(见 taskclock.go)。
+	// The task-level deadline (injected via ctx) clamps this run's wall-clock budget
+	// and decides the wrap-up wording (see taskclock.go).
 	tc := taskClockFrom(ctx)
 	maxDur, clamped := clampMaxDuration(tc.DeadlineUnix, w.runTimeout)
 	settle := wrapupSettlement("worker", []string{"Bash"})
@@ -513,34 +522,40 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		DisallowedTools: sandboxDisallowedTools(),
 		UnlockSet:       def.Unlock,
 		PermissionMode:  permission.ModeBypass,
-		// WebFetch 走记录代理，其 HTTP 与 curl 一样被留痕；载入代理 CA 让经 MITM
-		// 重签的 HTTPS 证书能【正常校验通过】（而非关掉校验）。proxy 空则直连。
+		// WebFetch goes through the recording proxy, so its HTTP is traced just like
+		// curl; loading the proxy CA lets MITM re-signed HTTPS certificates
+		// 【verify normally】(instead of disabling verification). Empty proxy = direct.
 		EnableWebFetch: true,
 		WebFetchProxy:  webFetchProxy,
 		WebFetchCACert: w.proxyCACert,
-		// WebSearchProxy 是独立的出口代理(http/https/socks5)，与记录流量的 MITM 代理无关；空则直连。
+		// WebSearchProxy is a separate egress proxy (http/https/socks5), unrelated to the MITM proxy that records traffic; empty means direct.
 		EnableWebSearch:    w.webSearch.Enabled && w.webSearch.Backend != "deepseek",
 		WebSearchBackend:   w.webSearch.Backend,
 		BraveSearchAPIKey:  w.webSearch.BraveKey,
 		TavilySearchAPIKey: w.webSearch.TavilyKey,
 		WebSearchProxy:     w.webSearch.Proxy,
-		// Bash 子命令的 HTTP 默认走记录代理 + 信任其 CA（工具无需 -x/-k）。
+		// HTTP from Bash subcommands goes through the recording proxy + trusts its CA by default (no -x/-k needed).
 		BashEnv:    bashEnv,
 		WorkingDir: runDir,
-		// 墙钟预算,轮边界判,不打断半路;0 = 不限。有任务级 deadline 时夹逼到 min(自身预算,
-		// 距 deadline 剩余),让本 run 在任务到点时自然进收尾(见 taskclock.go)。
+		// Wall-clock budget, judged at turn boundaries, not interrupting mid-way;
+		// 0 = unlimited. With a task-level deadline it is clamped to
+		// min(own budget, time left until the deadline), so this run naturally enters
+		// the wrap-up when the task reaches its deadline (see taskclock.go).
 		MaxDuration: maxDur,
-		// 命中预算(轮次 OR 时长)→ SDK 跑一轮收尾(隐藏 Bash),把已识别的写回,避免烂尾。
-		// clamped(被任务 deadline 夹逼)时用 PromptByReason:因超时=任务到点→任务超时词,
-		// 因步数=夹逼窗口内步数先耗尽→回落 per-run 词。非 clamped 维持纯 per-run。
+		// Hitting the budget (turn count OR duration) → the SDK runs one wrap-up
+		// round (Bash hidden) to write back what was identified, avoiding a dangling
+		// ending. When clamped by the task deadline it uses PromptByReason: a timeout
+		// means the task reached its deadline → the task-timeout wording; a step
+		// count means the steps ran out inside the clamped window → fall back to
+		// the per-run wording. Not clamped keeps the pure per-run wording.
 		Settlement: settle,
 		// large tool output spills to cmd-output/ with a head + pointer (SDK tool.Capture);
-		// full output preserved on disk. 截断上限用 SDK 默认(30000 字符)。
+		// full output preserved on disk. The truncation limit uses the SDK default (30000 characters).
 		ToolOutputDir: cmdOutDir(runDir),
 		Compaction:    compactionConfig(w.compactionWindow()), // long tool-heavy runs stay within the window
-		Todos:         actool.NewTodoStore(),                  // 会话级临时待办（TodoWrite），纯规划用，退出即丢
-		NonStreaming:  w.nonStreaming(),                       // 该 profile 选非流式时走 Provider.Complete
-		MaxTokens:     w.maxTokens(),                          // 0 = 不发上限,由服务端默认值决定
+		Todos:         actool.NewTodoStore(),                  // session-level scratch todo (TodoWrite), planning only, discarded on exit
+		NonStreaming:  w.nonStreaming(),                       // when this profile selects non-streaming, go through Provider.Complete
+		MaxTokens:     w.maxTokens(),                          // 0 = send no cap, the server default decides
 	}
 	if hooks != nil { // typed-nil guard: only set when concrete (avoids harness panic)
 		opts.Hooks = hooks
@@ -556,15 +571,18 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 			emit(r)
 		}
 	}
-	// 意图 / 启动指令 / 意图锚定资产已随 system prompt 下发（见上方 sysBody 组装）。
-	// 这条启动 user 消息只承载【全局态势 overview】——可降级的了解大局信息，压掉无碍。
-	// overview 罕见地 marshal 失败为空时，回退一句启动词，避免首轮出现空 user 消息。
+	// The intent / start instruction / intent-anchored assets have already been
+	// delivered with the system prompt (see the sysBody assembly above). This
+	// start user message only carries the 【global state overview】— degradable
+	// context, harmless to drop. When the overview rarely fails to marshal and is
+	// empty, fall back to a one-line starter so the first turn never has an empty
+	// user message.
 	input := overview
 	if strings.TrimSpace(input) == "" {
-		input = "开始执行 system 里领到的意图：只做它、只产生事实、assets、finding、做完即停。"
+		input = "Start executing the intent you were given in the system prompt: do only it, only produce facts, assets and findings, stop when done."
 	}
 
-	// 实验功能:开启后由 noa 接管上下文压缩(归档集中在 <workDir>/noa/<SessionID> 下,持久)。
+	// Experimental feature: once enabled, noa takes over context compaction (archives are kept under <workDir>/noa/<SessionID>, persistent).
 	noaSession := WorkerSessionID(ts.ID(), intent.ID)
 	enableNoa(&opts, w.noaEnabledFn, w.workDir, noaSession, noaWarn(noaSession))
 	ctx = attachSideCapture(ctx, &opts)
@@ -581,20 +599,20 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		alreadyRecorded = requestID != "" && hasWorkerChatMessage(s.Messages(), requestID)
 		if len(s.Messages()) > 0 && message == "" {
 			seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
-			input = "继续执行。"
+			input = "Continue."
 		} else if len(s.Messages()) > 0 {
 			seedUnlockFromHistory(s.Messages(), def.UnlockSkill)
 		}
 	}
 	if message != "" {
 		if alreadyRecorded {
-			input = "继续执行上一次人工对话输入的新意图。不要重复已经完成的动作。"
+			input = "Continue with the new intent from the previous human conversation input. Do not repeat actions that are already done."
 		} else if len(s.Messages()) > 0 {
-			input = workerChatMarker(requestID) + "\n【人工对话输入的新意图】\n" + message +
-				"\n\n请立即按这条人工输入执行，完成后再根据上下文决定原任务是否需要继续。"
+			input = workerChatMarker(requestID) + "\n【New intent from human conversation input】\n" + message +
+				"\n\nExecute this human input immediately, and only afterwards decide from the context whether the original task needs to continue."
 		} else {
-			input += "\n\n" + workerChatMarker(requestID) + "\n【人工对话输入的新意图】\n" + message +
-				"\n\n请优先执行这条人工输入。"
+			input += "\n\n" + workerChatMarker(requestID) + "\n【New intent from human conversation input】\n" + message +
+				"\n\nExecute this human input first."
 		}
 	}
 

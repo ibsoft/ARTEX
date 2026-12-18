@@ -104,15 +104,15 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 		defer s.concMu.Unlock()
 		current, exists := s.m.Task(t.ID)
 		if !exists || current != t || s.engine.IsDeleting(t.ID) {
-			return out, fmt.Errorf("任务正在删除，无法控制")
+			return out, fmt.Errorf("The task is being deleted and cannot be controlled")
 		}
 		if !s.engine.beginTaskOperation(t.ID) {
-			return out, fmt.Errorf("任务正在删除，无法控制")
+			return out, fmt.Errorf("The task is being deleted and cannot be controlled")
 		}
 		defer s.engine.decInflight(t.ID)
 		lifecycle := t.lifecycleSnapshot()
 		if isTerminalStatus(lifecycle.Status) {
-			return out, fmt.Errorf("终态任务不能执行暂停")
+			return out, fmt.Errorf("A terminal task cannot be paused")
 		}
 		if lifecycle.Paused {
 			if pauseCause != agent.AbortPausedBySchedule {
@@ -145,7 +145,7 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 				out.Status = "paused"
 				return out, nil
 			}
-			return out, fmt.Errorf("任务已经暂停")
+			return out, fmt.Errorf("The task is already paused")
 		}
 		wasQueued := lifecycle.Queued
 		wasEnginePaused := s.engine.IsPaused(t.ID)
@@ -189,7 +189,7 @@ func (s *Server) applyTaskControlWithCause(t *Task, action string, pauseCause er
 	default:
 		return out, fmt.Errorf("action must be pause|resume")
 	}
-	log.Printf("[task] #%s %s", t.ID, map[string]string{"pause": "已暂停", "resume": "已继续"}[action])
+	log.Printf("[task] #%s %s", t.ID, map[string]string{"pause": "paused", "resume": "resumed"}[action])
 	return out, nil
 }
 
@@ -209,10 +209,10 @@ func (s *Server) resumeOrReopenTask(t *Task, cause error) (taskControlResult, er
 			return s.applyTaskControlWithCause(t, "resume", cause)
 		}
 		if lifecycle.Queued {
-			return out, fmt.Errorf("任务当前已在排队等待运行，无需恢复")
+			return out, fmt.Errorf("The task is already queued and waiting to run, there is nothing to resume")
 		}
 		if s.engine.Started(t.ID) {
-			return out, fmt.Errorf("任务当前正在运行，无需恢复")
+			return out, fmt.Errorf("The task is already running, there is nothing to resume")
 		}
 		mode := s.resumeAdmissionMode(t)
 		queued, err := s.admitTask(t, mode)
@@ -225,13 +225,13 @@ func (s *Server) resumeOrReopenTask(t *Task, cause error) (taskControlResult, er
 	}
 
 	if !s.engine.beginTaskOperation(t.ID) {
-		return out, fmt.Errorf("任务正在删除，无法恢复")
+		return out, fmt.Errorf("The task is being deleted and cannot be resumed")
 	}
 	defer s.engine.decInflight(t.ID)
 
 	current, exists := s.m.Task(t.ID)
 	if !exists || current != t || s.engine.IsDeleting(t.ID) {
-		return out, fmt.Errorf("任务正在删除，无法恢复")
+		return out, fmt.Errorf("The task is being deleted and cannot be resumed")
 	}
 	lifecycle = t.lifecycleSnapshot()
 	if !isTerminalStatus(lifecycle.Status) {
@@ -257,7 +257,7 @@ func (s *Server) resumeOrReopenTask(t *Task, cause error) (taskControlResult, er
 		if gErr == nil && len(goals) == 0 && lifecycle.FirstRunAt == 0 {
 			mode = "bootstrap"
 		} else {
-			return out, fmt.Errorf("任务所有目标均已达成且没有待执行(open)的意图，无法直接恢复；请先通过 set_goals/set_task_goals 新增目标，或通过 add_intent/add_task_intent 下发新意图（系统会自动将任务拉回运行态）")
+			return out, fmt.Errorf("All goals of the task have been met and there is no open intent left to execute, so it cannot be resumed directly; add a goal first with set_goals/set_task_goals, or dispatch a new intent with add_intent/add_task_intent (the system then pulls the task back into the running state)")
 		}
 	}
 	queued, err := s.admitTask(t, mode)
@@ -266,16 +266,17 @@ func (s *Server) resumeOrReopenTask(t *Task, cause error) (taskControlResult, er
 	}
 	out.Queued = queued
 	out.Status = map[bool]string{true: "queued", false: "running"}[queued]
-	summary := "任务已重新打开，继续执行剩余探索任务"
+	summary := "The task was reopened and continues with the remaining exploration tasks"
 	if queued {
-		summary = "任务已重新打开并进入排队，等待运行槽位"
+		summary = "The task was reopened and queued, waiting for a run slot"
 	}
 	s.engine.emitActivity(t, db.Activity{Worker: "system", Kind: "text", Summary: summary})
-	log.Printf("[task] #%s 已重新打开继续运行 (from=%s status=%s)", t.ID, lifecycle.Status, out.Status)
+	log.Printf("[task] #%s reopened and running again (from=%s status=%s)", t.ID, lifecycle.Status, out.Status)
 	return out, nil
 }
 
-// intentSummaryOf 取意图 payload 里的 summary,供删除通知在意图节点消失(真删除)前留档。
+// intentSummaryOf reads the summary from the intent payload so the deletion notice can
+// keep a copy before the intent node disappears (a hard delete).
 func intentSummaryOf(n *db.Node) string {
 	if n == nil {
 		return ""
@@ -297,7 +298,7 @@ func (s *Server) applyIntentControl(ctx context.Context, t *Task, iid int64, act
 	}
 	if node == nil {
 		if inherited, sourceErr := t.Store.GetNodeWithSources(iid); sourceErr == nil && inherited != nil && inherited.Inherited {
-			return out, fmt.Errorf("继承意图为只读，不能控制")
+			return out, fmt.Errorf("An inherited intent is read-only and cannot be controlled")
 		}
 		return out, fmt.Errorf("intent not found")
 	}
@@ -307,7 +308,7 @@ func (s *Server) applyIntentControl(ctx context.Context, t *Task, iid int64, act
 	switch action {
 	case "pause":
 		if node.State != "running" {
-			return out, fmt.Errorf("仅运行中的意图可以暂停")
+			return out, fmt.Errorf("Only a running intent can be paused")
 		}
 		if err := s.engine.ControlWork(ctx, iid, "pause"); err != nil {
 			return out, err
@@ -315,30 +316,33 @@ func (s *Server) applyIntentControl(ctx context.Context, t *Task, iid int64, act
 		out.State = "paused"
 	case "resume":
 		if node.State != "paused" {
-			return out, fmt.Errorf("仅已暂停的意图可以恢复")
+			return out, fmt.Errorf("Only a paused intent can be resumed")
 		}
 		changed, err := t.Store.CompareAndSetIntentState(iid, "paused", "open")
 		if err != nil {
 			return out, err
 		}
 		if !changed {
-			return out, fmt.Errorf("%w: 意图不再是 paused 状态", db.ErrIntentStateConflict)
+			return out, fmt.Errorf("%w: the intent is no longer paused", db.ErrIntentStateConflict)
 		}
 		t.Notify()
 		out.State = "open"
 	case "cancel":
-		// 删除支持两种模式:
-		//   soft(默认,假删除):意图停到 state='deleted'、删除原因记入 delete_reason 字段,
-		//     保留意图节点与全部产出/血缘,不再在图上另挂 fact。
-		//   hard(真删除):物理删除该意图及"仅由它支撑"的独占子孙节点(级联到叶子),避免留下
-		//     孤立数据;共享节点、goal、任务根事实保留。
-		// 两种模式都用 cancelled 触发告知 planner(意图内容 + 删除原因),让它据此重规划。
+		// Deletion supports two modes:
+		//   soft (default, logical delete): the intent stops at state='deleted' and the
+		//     deletion reason is stored in the delete_reason field; the intent node and all
+		//     of its output/lineage are kept and no extra fact is attached to the graph.
+		//   hard (physical delete): the intent and the exclusive descendants that are
+		//     supported only by it are removed (cascading down to the leaves) so no
+		//     orphan data is left behind; shared nodes, goals and the task root fact stay.
+		// Both modes notify the planner through a cancelled trigger (intent content plus the
+		// deletion reason) so it can replan accordingly.
 		if node.State != "running" && node.State != "paused" && node.State != "open" {
-			return out, fmt.Errorf("仅待领/运行中/已暂停的意图可以删除")
+			return out, fmt.Errorf("Only an open, running or paused intent can be deleted")
 		}
 		reason = strings.TrimSpace(reason)
 		if reason == "" {
-			return out, fmt.Errorf("请填写删除原因")
+			return out, fmt.Errorf("Please provide a deletion reason")
 		}
 		if node.State == "running" {
 			if err := s.engine.ControlWork(ctx, iid, "cancel"); err != nil {
@@ -354,7 +358,7 @@ func (s *Server) applyIntentControl(ctx context.Context, t *Task, iid int64, act
 			s.cancelWorkerSide(t.ID, t.ExpID, iid)
 			t.NotifyCancelled(iid, summary, reason)
 			out.Deleted = &cleanup
-			out.State = "" // 节点已删除,前端据 Deleted 从列表移除
+			out.State = "" // The node is deleted; the frontend removes it from the list based on Deleted
 		} else {
 			if _, err := t.Store.SoftDeleteIntent(iid, reason); err != nil {
 				return out, err
@@ -385,7 +389,7 @@ func (s *Server) controlTasksBatch(w http.ResponseWriter, r *http.Request) {
 	}
 	taskIDs := normalizeBatchTaskIDs(req.TaskIDs)
 	if len(taskIDs) == 0 || len(taskIDs) > maxBatchControlIDs {
-		writeErr(w, 400, fmt.Sprintf("task_ids 数量必须为 1-%d", maxBatchControlIDs))
+		writeErr(w, 400, fmt.Sprintf("task_ids must contain between 1 and %d entries", maxBatchControlIDs))
 		return
 	}
 	items := make([]batchControlItem, 0, len(taskIDs))

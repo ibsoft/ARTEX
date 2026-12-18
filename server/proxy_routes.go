@@ -225,7 +225,7 @@ func (s *Server) validateAndNormalizeProxyRoute(req ProxyRouteInput, prev *Conta
 		if _, raw := s.m.ActivePoolRawURL(); raw == "" {
 			return ContainerProxyRoute{}, &proxyRouteValidationError{
 				code: "proxy_pool_no_available_nodes",
-				msg:  "代理池暂无可用节点，请先在代理设置中添加并启用节点",
+				msg:  "No available nodes in the proxy pool; add and enable nodes in the proxy settings first",
 			}
 		}
 		route.ProxyPoolID = ""
