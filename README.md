@@ -4,53 +4,6 @@
 
 AI Autonomous Penetration Testing System (Go Backend + Next.js Frontend)
 
-**English** | [Simplified Chinese](README_EN.md)
-
-<p>
-  <a href="https://www.chainreactors.ai" target="_blank" rel="noopener noreferrer">
-    <img src="screenshots/chainreactors.png" alt="ChainReactors" height="45" />
-  </a>
-</p>
-
-</div>
-
----
-
-> **ChainReactors Open Source Guardian Program**: Free CYBER AI security testing credits worth ¥30,000/month (3 months complimentary) for open-source infrastructure projects, with hands-on remediation assistance from our security team — zero-barrier support for the open-source community.
-> Link: [chainreactors.ai/guardian](https://www.chainreactors.ai/guardian/)
-
-## Screenshots
-
-> See the [Live Demo](https://artex-insbhrs-demo-ruoji6.vercel.app/) for the full interactive experience.
-
-| Dashboard (Overview / Token Usage / Activity Stream) | Task List |
-| :---: | :---: |
-| ![Dashboard](screenshots/dashboard.png) | ![Tasks](screenshots/tasks.png) |
-
-| Task Execution (Sessions / Tool Calls) | Exploration Graph |
-| :---: | :---: |
-| ![Execution](screenshots/sessions.png) | ![Exploration Graph](screenshots/graph.png) |
-
-| Findings | Assets |
-| :---: | :---: |
-| ![Findings](screenshots/findings.png) | ![Assets](screenshots/assets.png) |
-
-| Asset Coverage Graph (Force-Directed · Tested Highlight · Collapse/Expand) |
-| :---: |
-| ![Asset Coverage Graph](screenshots/assets_test.png) |
-
-| Traffic Recording | Human-in-the-Loop Chat |
-| :---: | :---: |
-| ![Traffic](screenshots/traffic.png) | ![Chat](screenshots/chat.png) |
-
-| Agent Management | LLM Configuration |
-| :---: | :---: |
-| ![Agents](screenshots/agents.png) | ![LLM](screenshots/llm.png) |
-
-| Intercept Approvals | Backend Logs |
-| :---: | :---: |
-| ![Intercept](screenshots/intercept.png) | ![Logs](screenshots/logs.png) |
-
 
 ---
 
