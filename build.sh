@@ -179,9 +179,11 @@ package_binary() {
     cp start.sh "$package_root/"
     chmod +x "$package_root/start.sh"
   fi
-  cp -R skills "$package_root/"
+  # rsync keeps the local build artifacts (__pycache__, *.pyc) out of the archive.
+  rsync -a --exclude '__pycache__' --exclude '*.pyc' --exclude '.DS_Store' skills/ "$package_root/skills/"
   cp config.example.json "$package_root/"
   if [ -f README.md ]; then cp README.md "$package_root/"; fi
+  if [ -f README_EL.md ]; then cp README_EL.md "$package_root/"; fi
   (cd "$ARTEX_INSBHRS_PACKAGE_DIR" && zip -q -r -9 "$(basename "$archive")" "$(basename "$package_root")")
   rm -rf "$package_root"
   ok_l "Release archive: $archive"

@@ -16,6 +16,139 @@ whole run inspectable from the web console.
 > This repository is a fork of [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX)
 > and keeps the original commit history and the upstream attribution. See
 > [License & Disclaimer](#15-license--disclaimer).
+>
+> **Ελληνική έκδοση:** [README_EL.md](README_EL.md)
+
+# ARTEX-InsBhrs — What it does
+
+> This section describes what the platform actually does. The rest of the
+> document is the build and installation guide.
+
+**ARTEX-InsBhrs is an LLM-driven autonomous penetration-testing platform.** You
+give it an objective and an authorization boundary; it plans the engagement,
+drives real tools against the target, proves what it found, and hands you a
+verified report — while you watch every step or step away entirely.
+
+The core of it is a **closed loop between a planner and a pool of workers**,
+grounded in **two graphs** that record what the targets are and how thoroughly
+they have been tested.
+
+### 1. It turns an objective into sub-goals and a test scope
+
+The `goals` role reads the engagement description and decomposes it into
+several **independent, verifiable sub-goals** — not attack steps. It also
+extracts the *operation constraints* (`set_constraints`: what may and must not
+be touched) and the initial **test scope**, so the later exploration cannot
+wander outside the authorized boundary.
+
+### 2. It plans and explores in a closed loop
+
+The engine is **event-driven**. A change in the graph wakes the planner; the
+planner reads the current state and dispatches **0..N intents** into the
+frontier; a worker claims **exactly one** intent, executes it with real tools,
+writes back what it learned, and stops. The write-back wakes the planner again.
+The loop ends when the objective is *proven*, not when the budget runs out.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant EV as Graph change (debounced)
+  participant P as Planner
+  participant FR as Frontier (intent queue)
+  participant W as Worker
+  participant PX as Recording proxy
+  participant DB as Both graphs + activity log
+
+  EV-->>P: Wake up
+  P->>DB: Read the state (overview, coverage, scope)
+  P->>FR: Dispatch 0..N intents
+  Note over P,FR: Most wake-ups dispatch 0 — no new direction means the end
+  W->>FR: Claim one intent
+  W->>DB: Load the raw assets of the intent as its starting point
+  W->>PX: Run real tools (Bash / HTTP / Kali)
+  PX-->>W: Responses, fully captured and CA-verified
+  W->>DB: Write back fact / asset / finding + one activity per step
+  DB-->>EV: The graph changed
+  EV-->>P: Wake up again (closed loop)
+```
+
+Because the planner is woken repeatedly but **each wake-up is a fresh session**,
+it keeps a **planning todolist per task** that survives across wake-ups. That
+is what lets it walk a *multi-step* exploitation chain in the right order —
+finding an injection point, obtaining credentials, moving laterally, escalating
+privileges — instead of expanding the whole chain in parallel and getting lost.
+
+### 3. It reasons over two graphs
+
+| Graph | Scope | Nodes | What it answers |
+| --- | --- | --- | --- |
+| **Exploration graph** | Per task | `goal`, `intent`, `fact`, `finding`, `hint` | *Which direction came from which facts, and what did it produce?* |
+| **Asset graph** | Global, shared | `root_domain`, `subdomain`, `ip`, `service`, `app`, `endpoint` | *What are the targets, and who owns them?* |
+
+The two are linked by **anchors** (`exploration_anchors`): every intent, fact
+and finding is attached to the concrete assets it concerns. That is what makes
+the **asset test coverage** and the **coverage graph** possible — you can look
+at the assets an exploration direction attacks, and look up from an asset which
+intents tested it and what came out of it. The asset hierarchy and the
+deduplication keys are computed by the program; the agents only submit raw
+information.
+
+### 4. It runs real tools, inside a real isolation boundary
+
+Workers do not simulate anything. They run **Bash**, **HTTP tools** and the
+**Kali toolchain** against the target — and they run them inside a **non-root
+sandbox container** (optionally with gVisor kernel-level isolation), with
+cgroup memory and process caps and `no-new-privileges`. The recording proxy
+**MITMs the traffic with a CA**, so every request and response is captured and
+attributable; the transparent gateway additionally funnels the sandbox's raw
+TCP/UDP/DNS.
+
+### 5. It proves what it found
+
+A finding is not a claim, it is a **record with evidence**: the command output
+and the exact traffic that supports it, bound to the finding with
+`bind_finding_traffic`. The evidence carries a **version**, so a report can
+never silently outlive the traffic it was based on.
+
+A separate **retest** role re-runs the verification from the finding detail
+page and saves an independent conclusion, so "is it really fixed?" is answered
+by a fresh check rather than by hope.
+
+### 6. It merges the noise into one report
+
+The Reporter decides — with the help of the AI, using the target, the interface
+parameters, the privilege boundary, the root cause and the verification
+evidence — whether several records describe **the same actual flaw**. The same
+name or the same class is never enough on its own. The original reports are
+**never overwritten**; a merge can be undone, and a folder dissolves when it
+drops below two members.
+
+### 7. It keeps you in the loop — and keeps working when you are not
+
+- The **approval gate** intercepts dangerous calls and asks for a human
+  decision, with the full call detail one click away.
+- You can **steer a running worker** (`steer_work`: "stop going in that
+  direction, focus on this one") or stop it (`kill_work`), and you can drop a
+  **strategic hint** that the planner reads on its next round.
+- **Schedules** run the platform unattended on a timetable.
+- **Notifications** go out over six channel types (DingTalk, Feishu, WeCom,
+  Telegram, e-mail, webhook) when a finding is confirmed or a status changes.
+- An **MCP endpoint** lets external agents list the tasks, read the findings
+  and spawn or control work of their own.
+
+### The roles that do it
+
+| Role | What it owns |
+| --- | --- |
+| `goals` | Decomposes the objective into sub-goals; extracts the constraints and the scope |
+| `planner` | The only producer of intents; reads the state, decides what is still unexplored |
+| `worker` | Claims one intent, executes it with real tools, writes the results back, stops |
+| `mainagent` | The human interface: turns the operator's intent into a hint or a high-priority intent |
+| `auto` | Platform operations: manages tasks and assets, creates and edits skills, tools and MCP servers |
+| `asset_mapper` | Read-only: maps the relations between public, boundary and internal assets from real data |
+| `pentest` | The solo agent: reconnaissance → attack surface → exploitation → verification → wrap-up, by itself |
+| `reporter` | Merges duplicate findings and authors the detailed Markdown report |
+| `retester` | Re-verifies a finding from the finding detail page and saves an independent conclusion |
 
 ---
 
