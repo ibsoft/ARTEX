@@ -4,6 +4,56 @@ The important changes of this project are recorded in this file. The format foll
 
 ## [Unreleased]
 
+## [0.3.42] - 2026-12-18
+
+### Rebrand
+
+The project is now **ARTEX-InsBhrs**. The product name, the binary, the Docker
+images, the internal networks, the Go module path and the HTTP headers carry the
+new brand.
+
+- The display name, the page title and the meta description read `ARTEX-InsBhrs`.
+- The binary is `artex-insbhrs`; the Docker images are `artex-insbhrs`,
+  `artex-insbhrs-gateway` and `artex-insbhrs-sandbox`; the `cmd/artex` and
+  `cmd/artex-gateway` packages are now `cmd/artex-insbhrs` and
+  `cmd/artex-insbhrs-gateway`.
+- The Go module path is `github.com/Autumn-27/artex-insbhrs`.
+- The environment variables move from the `ARTEX_` prefix to `ARTEX_INSBHRS_`,
+  and the internal HTTP headers become `X-Artex-InsBhrs-*`.
+- The release source, the Docker Hub namespace and the download links point at
+  `ibsoft/ARTEX` instead of the upstream publisher.
+- The legacy `*_artex-internal` docker network name is still recognised by the
+  deployment scripts so that the networks of an older release are cleaned up.
+
+### English-only console
+
+The whole project is English: the code comments, the user-facing messages, the
+AI prompt templates, the SQL schema, the shell scripts, the Docker files, the
+CI workflows and the documentation.
+
+- The localisation layer is simplified to a single `en` locale: the message
+  catalogs hold plain English strings, the language switcher is removed and the
+  `zh-CN` locale is gone. The message keys and the API stay stable.
+- The runtime matchers that translate the server messages are re-pointed onto
+  the English strings the server now returns.
+- The built-in agent descriptions in the message catalog match the descriptions
+  the Go side seeds.
+- The reason prefix written by the server is `[Model]`; the approval views strip
+  both the current and the legacy prefix.
+
+### Upgrade Notes
+
+- For Docker deployments, run `./update.sh --upgrade --tag v0.3.42` in the host
+  deployment directory, after overwriting the local `docker-compose.yml`,
+  `update.sh` and `scripts/deploy-lib.sh` with the v0.3.42 ones.
+- **The environment variables were renamed**: every `ARTEX_*` setting is now
+  `ARTEX_INSBHRS_*`. Update the `.env` file before the upgrade, otherwise the
+  new container starts without the database, sandbox or proxy settings.
+- The stored browser preferences move from the `artex_*` keys to the
+  `artex_insbhrs_*` keys; the previous ones are ignored.
+- A database that was created by an earlier release keeps working: the schema
+  is applied idempotently on every startup.
+
 ## [0.3.41] - 2026-12-16
 
 ### Security Fixes (sandbox escape, upgrading is strongly recommended)
