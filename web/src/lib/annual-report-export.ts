@@ -20,12 +20,10 @@ const EN_MONTHS_FULL = [
   "November",
   "December",
 ];
-const ZH_MONTHS = ["1 月", "2 月", "3 月", "4 月", "5 月", "6 月", "7 月", "8 月", "9 月", "10 月", "11 月", "12 月"];
 
-export function formatMonthLabel(month: number, isEn: boolean, full = false): string {
+export function formatMonthLabel(month: number, full = false): string {
   if (month < 1 || month > 12) return "—";
-  if (isEn) return full ? EN_MONTHS_FULL[month - 1] : EN_MONTHS[month - 1];
-  return ZH_MONTHS[month - 1];
+  return full ? EN_MONTHS_FULL[month - 1] : EN_MONTHS[month - 1];
 }
 
 export function formatCompactNumber(value: number): string {
@@ -194,7 +192,6 @@ function drawMiniHeatmap(
 export interface RenderAnnualCardOptions {
   skin: AnnualCardSkin;
   ratio: AnnualCardRatio;
-  isEn: boolean;
   personaLabel: string;
   rankLabel: string;
   logoImg?: HTMLImageElement | null;
@@ -205,7 +202,7 @@ export interface RenderAnnualCardOptions {
  * native Canvas 2D (no external libraries, immune to Tailwind v4 oklch issues).
  */
 export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderAnnualCardOptions): string {
-  const { skin, ratio, isEn, personaLabel, rankLabel, logoImg } = opts;
+  const { skin, ratio, personaLabel, rankLabel, logoImg } = opts;
   const W = ratio === "wide" ? 1200 : 900;
   const H = ratio === "wide" ? 675 : 1360;
   const scale = 2;
@@ -310,10 +307,10 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
 
   const findingsTotal = formatCompactNumber(report.findings.total);
   const streakVal = String(report.rhythm.longest_streak || 0);
-  const bestMonthVal = formatMonthLabel(report.rhythm.best_month || report.findings.peak_month, isEn, false);
+  const bestMonthVal = formatMonthLabel(report.rhythm.best_month || report.findings.peak_month);
   const hoursInfo = formatExplorationHours(report.tasks.active_run_seconds);
   const tokensVal = formatCompactNumber(report.arsenal.total_tokens);
-  const activeDaysPill = isEn ? `${report.rhythm.active_days} Active Days` : `活跃 ${report.rhythm.active_days} 天`;
+  const activeDaysPill = `${report.rhythm.active_days} Active Days`;
 
   const monthlyFindings = report.rhythm.monthly.map((m) => m.findings);
   const maxMonthFinding = Math.max(1, ...monthlyFindings);
@@ -328,9 +325,9 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
 
   // Breakdown strip: prefer top_vuln_classes, fallback to severity counts
   let breakdown = computeTopBreakdown(report.findings.top_vuln_classes, 5);
-  let breakdownTitle = isEn ? "TOP VULN CLASSES" : "高频漏洞类型";
+  let breakdownTitle = "TOP VULN CLASSES";
   if (breakdown.length === 0) {
-    breakdownTitle = isEn ? "ASSET BREAKDOWN" : "覆盖资产分布";
+    breakdownTitle = "ASSET BREAKDOWN";
     breakdown = computeTopBreakdown(report.assets.by_type, 5);
   }
 
@@ -395,7 +392,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(0, rx, 44, 456, 250, 26);
     ctx.fillStyle = tileSub[0];
     ctx.font = `800 15px ${fontSans}`;
-    ctx.fillText(isEn ? "FINDINGS" : "发现漏洞", rx + 26, 80);
+    ctx.fillText("FINDINGS", rx + 26, 80);
 
     ctx.fillStyle = tileText[0];
     ctx.font = `900 76px ${fontHeavy}`;
@@ -419,13 +416,13 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(1, rx + 474, 44, 266, 250, 26);
     ctx.fillStyle = tileSub[1];
     ctx.font = `800 15px ${fontSans}`;
-    ctx.fillText(isEn ? "STREAK" : "连续活跃", rx + 500, 80);
+    ctx.fillText("STREAK", rx + 500, 80);
     ctx.fillStyle = tileText[1];
     ctx.font = `900 84px ${fontHeavy}`;
     ctx.fillText(streakVal, rx + 500, 198);
     ctx.fillStyle = tileSub[1];
     ctx.font = `800 19px ${fontSans}`;
-    ctx.fillText(isEn ? "days in a row" : "天连击记录", rx + 500, 240);
+    ctx.fillText("days in a row", rx + 500, 240);
 
     // Row 2: 3 equal blocks (y=312, h=180)
     const y2 = 312;
@@ -435,7 +432,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(2, rx, y2, bw, 180, 26);
     ctx.fillStyle = tileSub[2];
     ctx.font = `800 14px ${fontSans}`;
-    ctx.fillText(isEn ? "BEST MONTH" : "最高产月份", rx + 24, y2 + 36);
+    ctx.fillText("BEST MONTH", rx + 24, y2 + 36);
     ctx.fillStyle = tileText[2];
     ctx.font = `900 44px ${fontHeavy}`;
     ctx.fillText(bestMonthVal, rx + 24, y2 + 128);
@@ -444,15 +441,15 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(3, rx + 253, y2, bw, 180, 26);
     ctx.fillStyle = tileSub[3];
     ctx.font = `800 14px ${fontSans}`;
-    ctx.fillText(isEn ? "EXPLORE HOURS" : "探索时长", rx + 277, y2 + 36);
+    ctx.fillText("EXPLORE HOURS", rx + 277, y2 + 36);
     ctx.fillStyle = tileText[3];
     ctx.font = `900 44px ${fontHeavy}`;
     ctx.fillText(hoursInfo.value, rx + 277, y2 + 128);
 
     // 5. Blue: LLM Tokens (or Tasks if 0 tokens)
     const showTokens = report.arsenal.total_tokens > 0;
-    let fifthLabel = isEn ? "TASKS RUN" : "累计任务";
-    if (showTokens) fifthLabel = isEn ? "LLM TOKENS" : "算力消耗";
+    let fifthLabel = "TASKS RUN";
+    if (showTokens) fifthLabel = "LLM TOKENS";
     drawTile(4, rx + 506, y2, bw, 180, 26);
     ctx.fillStyle = tileSub[4];
     ctx.font = `800 14px ${fontSans}`;
@@ -527,7 +524,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(0, 54, 322, 792, 252, 28);
     ctx.fillStyle = tileSub[0];
     ctx.font = `800 17px ${fontSans}`;
-    ctx.fillText(isEn ? "VULNERABILITIES DISCOVERED" : "全年发现漏洞", 86, 364);
+    ctx.fillText("VULNERABILITIES DISCOVERED", 86, 364);
     ctx.fillStyle = tileText[0];
     ctx.font = `900 92px ${fontHeavy}`;
     ctx.fillText(findingsTotal, 86, 466);
@@ -550,7 +547,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(1, 54, 594, 386, 212, 28);
     ctx.fillStyle = tileSub[1];
     ctx.font = `800 16px ${fontSans}`;
-    ctx.fillText(isEn ? "LONGEST STREAK" : "最长连续活跃", 84, 636);
+    ctx.fillText("LONGEST STREAK", 84, 636);
     ctx.fillStyle = tileText[1];
     ctx.font = `900 76px ${fontHeavy}`;
     ctx.fillText(`${streakVal}d`, 84, 738);
@@ -558,7 +555,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(2, 460, 594, 386, 212, 28);
     ctx.fillStyle = tileSub[2];
     ctx.font = `800 16px ${fontSans}`;
-    ctx.fillText(isEn ? "BEST MONTH" : "最高产月份", 490, 636);
+    ctx.fillText("BEST MONTH", 490, 636);
     ctx.fillStyle = tileText[2];
     ctx.font = `900 62px ${fontHeavy}`;
     ctx.fillText(bestMonthVal, 490, 738);
@@ -567,14 +564,14 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     drawTile(3, 54, 826, 386, 200, 28);
     ctx.fillStyle = tileSub[3];
     ctx.font = `800 16px ${fontSans}`;
-    ctx.fillText(isEn ? "ACTIVE EXPLORATION" : "有效探索时长", 84, 868);
+    ctx.fillText("ACTIVE EXPLORATION", 84, 868);
     ctx.fillStyle = tileText[3];
     ctx.font = `900 64px ${fontHeavy}`;
     ctx.fillText(hoursInfo.value, 84, 962);
 
     const showTokens = report.arsenal.total_tokens > 0;
-    let fifthLabel = isEn ? "TASKS RUN" : "累计运行任务";
-    if (showTokens) fifthLabel = isEn ? "LLM TOKENS" : "全年算力消耗";
+    let fifthLabel = "TASKS RUN";
+    if (showTokens) fifthLabel = "LLM TOKENS";
     drawTile(4, 460, 826, 386, 200, 28);
     ctx.fillStyle = tileSub[4];
     ctx.font = `800 16px ${fontSans}`;
@@ -644,65 +641,38 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
  */
 export function buildAnnualMarkdownSummary(
   report: AnnualReport,
-  opts: { isEn: boolean; personaLabel: string; rankLabel: string },
+  opts: { personaLabel: string; rankLabel: string },
 ): string {
-  const { isEn, personaLabel, rankLabel } = opts;
+  const { personaLabel, rankLabel } = opts;
   const hours = formatExplorationHours(report.tasks.active_run_seconds).value;
-  const bestMonth = formatMonthLabel(report.rhythm.best_month || report.findings.peak_month, isEn, true);
+  const bestMonth = formatMonthLabel(report.rhythm.best_month || report.findings.peak_month, true);
   const topClasses = report.findings.top_vuln_classes
     .slice(0, 5)
     .map((c) => `${c.name} (${c.count})`)
     .join(", ");
 
-  if (isEn) {
-    const lines = [
-      `# ARTEX ${report.year} Annual Wrapped`,
-      "",
-      `> Count-only summary (zero domains, IPs, companies, task names, or finding titles)`,
-      "",
-      `- **Rank & Persona**: ${rankLabel} · ${personaLabel}`,
-      `- **Active Days / Longest Streak**: ${report.rhythm.active_days} days / ${report.rhythm.longest_streak} days in a row`,
-      `- **Most Productive Month**: ${bestMonth}`,
-      `- **Findings**: ${report.findings.total} total (Critical ${report.findings.critical} / High ${report.findings.high} / Medium ${report.findings.medium} / Low ${report.findings.low})`,
-      `- **Verification & Retests**: Confirmed ${report.findings.confirmed}, Fixed ${report.findings.fixed}, Retests ${report.findings.retests_total} (${report.findings.retests_fixed} verified fixed)`,
-      `- **Tasks & Exploration**: ${report.tasks.total} tasks (${report.tasks.completed} completed), ${hours} active runtime, ${formatCompactNumber(report.tasks.exploration_nodes)} exploration nodes`,
-      `- **Covered Assets**: ${formatCompactNumber(report.assets.total)}`,
-      `- **Conversations**: ${report.conversations.total} chats, ${formatCompactNumber(report.conversations.turns)} turns, ${report.conversations.side_questions} follow-ups`,
-      `- **AI Arsenal**: ${formatCompactNumber(report.arsenal.tool_calls_total)} tool calls, ${formatCompactNumber(report.arsenal.skill_calls_total)} skill triggers, ${formatCompactNumber(report.arsenal.total_tokens)} LLM tokens (${report.arsenal.cache_hit_rate}% cache hit)`,
-    ];
-    if (report.traffic.available) {
-      lines.push(
-        `- **Captured Traffic**: ${formatCompactNumber(report.traffic.total_records)} records (${formatCompactNumber(report.traffic.http_exchanges)} HTTP / ${formatCompactNumber(report.traffic.net_flows)} flows / ${formatCompactNumber(report.traffic.dns_queries)} DNS)`,
-      );
-    }
-    if (topClasses) {
-      lines.push(`- **Top Vulnerability Classes**: ${topClasses}`);
-    }
-    return `${lines.join("\n")}\n`;
-  }
-
   const lines = [
-    `# ARTEX ${report.year} 年度总结报告`,
+    `# ARTEX ${report.year} Annual Wrapped`,
     "",
-    `> 纯计数摘要（不含任何域名、IP、企业名、任务名或漏洞标题）`,
+    `> Count-only summary (zero domains, IPs, companies, task names, or finding titles)`,
     "",
-    `- **年度段位与标签**：${rankLabel} · ${personaLabel}`,
-    `- **活跃天数 / 最长连击**：${report.rhythm.active_days} 天 / 连续 ${report.rhythm.longest_streak} 天`,
-    `- **最高产月份**：${bestMonth}`,
-    `- **发现漏洞总数**：${report.findings.total}（严重 ${report.findings.critical} / 高危 ${report.findings.high} / 中危 ${report.findings.medium} / 低危 ${report.findings.low}）`,
-    `- **确认与复测闭环**：已确认 ${report.findings.confirmed}、已修复 ${report.findings.fixed}、复测 ${report.findings.retests_total} 次（复测确认修复 ${report.findings.retests_fixed} 次）`,
-    `- **任务与探索**：运行任务 ${report.tasks.total} 个（已完成 ${report.tasks.completed} 个），有效探索 ${hours}，探索节点 ${formatCompactNumber(report.tasks.exploration_nodes)} 个`,
-    `- **覆盖资产总数**：${formatCompactNumber(report.assets.total)}`,
-    `- **对话协作**：${report.conversations.total} 次对话，${formatCompactNumber(report.conversations.turns)} 轮交互，${report.conversations.side_questions} 次追问`,
-    `- **AI 军火库**：工具调用 ${formatCompactNumber(report.arsenal.tool_calls_total)} 次，Skill 触发 ${formatCompactNumber(report.arsenal.skill_calls_total)} 次，LLM 消耗 ${formatCompactNumber(report.arsenal.total_tokens)} Tokens（缓存命中率 ${report.arsenal.cache_hit_rate}%）`,
+    `- **Rank & Persona**: ${rankLabel} · ${personaLabel}`,
+    `- **Active Days / Longest Streak**: ${report.rhythm.active_days} days / ${report.rhythm.longest_streak} days in a row`,
+    `- **Most Productive Month**: ${bestMonth}`,
+    `- **Findings**: ${report.findings.total} total (Critical ${report.findings.critical} / High ${report.findings.high} / Medium ${report.findings.medium} / Low ${report.findings.low})`,
+    `- **Verification & Retests**: Confirmed ${report.findings.confirmed}, Fixed ${report.findings.fixed}, Retests ${report.findings.retests_total} (${report.findings.retests_fixed} verified fixed)`,
+    `- **Tasks & Exploration**: ${report.tasks.total} tasks (${report.tasks.completed} completed), ${hours} active runtime, ${formatCompactNumber(report.tasks.exploration_nodes)} exploration nodes`,
+    `- **Covered Assets**: ${formatCompactNumber(report.assets.total)}`,
+    `- **Conversations**: ${report.conversations.total} chats, ${formatCompactNumber(report.conversations.turns)} turns, ${report.conversations.side_questions} follow-ups`,
+    `- **AI Arsenal**: ${formatCompactNumber(report.arsenal.tool_calls_total)} tool calls, ${formatCompactNumber(report.arsenal.skill_calls_total)} skill triggers, ${formatCompactNumber(report.arsenal.total_tokens)} LLM tokens (${report.arsenal.cache_hit_rate}% cache hit)`,
   ];
   if (report.traffic.available) {
     lines.push(
-      `- **捕获流量记录**：${formatCompactNumber(report.traffic.total_records)} 条（HTTP ${formatCompactNumber(report.traffic.http_exchanges)} / 非 HTTP 流 ${formatCompactNumber(report.traffic.net_flows)} / DNS ${formatCompactNumber(report.traffic.dns_queries)}）`,
+      `- **Captured Traffic**: ${formatCompactNumber(report.traffic.total_records)} records (${formatCompactNumber(report.traffic.http_exchanges)} HTTP / ${formatCompactNumber(report.traffic.net_flows)} flows / ${formatCompactNumber(report.traffic.dns_queries)} DNS)`,
     );
   }
   if (topClasses) {
-    lines.push(`- **高频漏洞类型**：${topClasses}`);
+    lines.push(`- **Top Vulnerability Classes**: ${topClasses}`);
   }
   return `${lines.join("\n")}\n`;
 }

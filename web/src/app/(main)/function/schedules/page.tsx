@@ -168,8 +168,8 @@ function ScheduleForm({
   onCancel?: () => void;
   saving: boolean;
 }) {
-  const { t: translate, i18n, isEn } = useLiveTranslation();
-  const { weekdays } = scheduleDisplay(translate, i18n.resolvedLanguage ?? "zh-CN");
+  const { t: translate } = useLiveTranslation();
+  const { weekdays } = scheduleDisplay(translate, "en");
   const [draft, setDraft] = React.useState(value);
   const [taskQuery, setTaskQuery] = React.useState("");
   const set = (patch: Partial<ScheduleInput>) => setDraft((v) => ({ ...v, ...patch }));
@@ -370,7 +370,7 @@ function ScheduleForm({
 }
 
 export default function SchedulesPage() {
-  const { t: translate, liveT, i18n, isEn } = useLiveTranslation();
+  const { t: translate, liveT } = useLiveTranslation();
   const {
     periodLabel,
     startLabel,
@@ -380,7 +380,7 @@ export default function SchedulesPage() {
     formatTime,
     statusText,
     scheduleErrorText,
-  } = scheduleDisplay(translate, i18n.resolvedLanguage ?? "zh-CN");
+  } = scheduleDisplay(translate, "en");
   const [items, setItems] = React.useState<TaskSchedule[]>([]);
   const [totalItems, setTotalItems] = React.useState(0);
   const [tasks, setTasks] = React.useState<Task[]>([]);
@@ -849,7 +849,6 @@ export default function SchedulesPage() {
                                   proxy_url: item.proxy_url,
                                   effective_proxy: item.effective_proxy,
                                 },
-                                isEn,
                                 proxyPool,
                               )}
                             >
@@ -860,7 +859,6 @@ export default function SchedulesPage() {
                                   proxy_url: item.proxy_url,
                                   effective_proxy: item.effective_proxy,
                                 },
-                                isEn,
                                 proxyPool,
                               )}
                             </Badge>

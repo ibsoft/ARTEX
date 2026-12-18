@@ -74,9 +74,7 @@ export function SessionSandboxControl({
   sandboxOwnerId?: string;
   running: boolean;
 }) {
-  const { isEn } = useLiveTranslation();
-  const L = (zh: string, en: string) => (isEn ? en : zh);
-
+    
   const scope = sandboxScope === "task" ? "task" : "session";
   const ownerID = sandboxOwnerId ?? `conv-${conversationId}`;
   const taskBound = scope === "task";
@@ -168,11 +166,11 @@ export function SessionSandboxControl({
   const exists = info.state !== "missing";
 
   let stateLabel = info.state;
-  if (info.state === "running") stateLabel = L("沙箱运行中", "Sandbox Running");
-  else if (info.state === "created") stateLabel = L("沙箱启动中", "Sandbox Starting");
-  else if (info.state === "exited") stateLabel = L("沙箱已停止", "Sandbox Stopped");
-  else if (info.state === "missing") stateLabel = L("沙箱未创建", "Sandbox Standby");
-  else if (info.state === "error") stateLabel = L("沙箱异常", "Sandbox Error");
+  if (info.state === "running") stateLabel = "Sandbox Running";
+  else if (info.state === "created") stateLabel = "Sandbox Starting";
+  else if (info.state === "exited") stateLabel = "Sandbox Stopped";
+  else if (info.state === "missing") stateLabel = "Sandbox Standby";
+  else if (info.state === "error") stateLabel = "Sandbox Error";
 
   let dotClass = "bg-muted-foreground/50";
   if (running) dotClass = "bg-emerald-500";
@@ -185,7 +183,7 @@ export function SessionSandboxControl({
       const res = await api.startSandboxContainer(scope, ownerID);
       reqSeqRef.current += 1;
       setInfo(res);
-      toast.success(L(`${boxZh}容器已启动`, `${boxEn} container started`));
+      toast.success(`${boxEn} container started`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -199,7 +197,7 @@ export function SessionSandboxControl({
       const res = await api.stopSandboxContainer(scope, ownerID);
       reqSeqRef.current += 1;
       setInfo(res);
-      toast.success(L(`${boxZh}容器已停止（内存已释放）`, `${boxEn} container stopped`));
+      toast.success(`${boxEn} container stopped`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -218,8 +216,8 @@ export function SessionSandboxControl({
       setInfo(res);
       toast.success(
         wipe
-          ? L(`${boxZh}已重建并清空工作区`, `${boxEn} recreated with clean workspace`)
-          : L(`${boxZh}已重建（工作区文件已保留）`, `${boxEn} recreated`),
+          ? `${boxEn} recreated with clean workspace`
+          : `${boxEn} recreated`,
       );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -234,7 +232,7 @@ export function SessionSandboxControl({
     try {
       await api.removeSandboxContainer(scope, ownerID);
       await fetchInfo(false);
-      toast.success(L(`${boxZh}容器已删除（工作区文件已保留）`, `${boxEn} container removed`));
+      toast.success(`${boxEn} container removed`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -256,52 +254,46 @@ export function SessionSandboxControl({
             <PopoverTitle className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-1.5">
                 <BoxIcon className="size-4" />
-                {L(taskBound ? "任务沙箱" : "对话隔离沙箱", taskBound ? "Task Sandbox" : "Chat Sandbox")}
+                {taskBound ? "Task Sandbox" : "Chat Sandbox"}
               </span>
               <Badge variant={running ? "default" : "secondary"}>{info.state}</Badge>
             </PopoverTitle>
             <PopoverDescription className="text-xs">
               {taskBound
-                ? L(
-                    "本对话调用命令、脚本或浏览器时，实际跑在关联任务的沙箱容器里，不会另开一个对话容器。",
-                    "Commands, scripts, and browser tools in this chat run in the linked task sandbox, not a separate chat container.",
-                  )
-                : L(
-                    "本对话调用命令、脚本或浏览器时将在此独立非 root 容器内执行（按需自动创建，空闲自动停机）。",
-                    "Commands, scripts, and browser tools in this chat run inside this isolated non-root container (created on demand).",
-                  )}
+                ? "Commands, scripts, and browser tools in this chat run in the linked task sandbox, not a separate chat container."
+                : "Commands, scripts, and browser tools in this chat run inside this isolated non-root container (created on demand)."}
             </PopoverDescription>
           </PopoverHeader>
 
           <div className="space-y-1.5 rounded-md border bg-muted/40 p-2.5 font-mono text-[11px]">
             <div className="flex justify-between gap-2">
               <span className="text-muted-foreground">
-                {L(taskBound ? "任务" : "会话", taskBound ? "Task" : "Session")}
+                {taskBound ? "Task" : "Session"}
               </span>
               <span className="truncate">{ownerID}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("容器", "Container")}</span>
+              <span className="text-muted-foreground">{"Container"}</span>
               <span className="truncate">{info.short_id || "-"}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("镜像", "Image")}</span>
+              <span className="text-muted-foreground">{"Image"}</span>
               <span className="truncate" title={info.image}>
                 {info.image}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("网络", "Network")}</span>
+              <span className="text-muted-foreground">{"Network"}</span>
               <span className="truncate">{info.network || "-"}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("活跃执行", "Active runs")}</span>
+              <span className="text-muted-foreground">{"Active runs"}</span>
               <span>{info.active_runs}</span>
             </div>
             {running ? (
               <>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">{L("运行时长", "Uptime")}</span>
+                  <span className="text-muted-foreground">{"Uptime"}</span>
                   <span>{fmtUptime(info.started_at)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -309,7 +301,7 @@ export function SessionSandboxControl({
                   <span>{(info.cpu_percent ?? 0).toFixed(1)}%</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">{L("内存", "Memory")}</span>
+                  <span className="text-muted-foreground">{"Memory"}</span>
                   <span>
                     {fmtBytes(info.mem_usage_bytes)}
                     {info.mem_limit_bytes ? ` / ${fmtBytes(info.mem_limit_bytes)}` : ""}
@@ -338,7 +330,7 @@ export function SessionSandboxControl({
                 onClick={() => void handleStart()}
               >
                 <PlayIcon className="size-3.5" />
-                {busy === "start" ? L("启动中…", "Starting…") : L("启动", "Start")}
+                {busy === "start" ? "Starting…" : "Start"}
               </Button>
             ) : (
               <Button
@@ -349,7 +341,7 @@ export function SessionSandboxControl({
                 onClick={() => void handleStop()}
               >
                 <SquareIcon className="size-3.5" />
-                {busy === "stop" ? L("停止中…", "Stopping…") : L("停止", "Stop")}
+                {busy === "stop" ? "Stopping…" : "Stop"}
               </Button>
             )}
             <Button
@@ -363,7 +355,7 @@ export function SessionSandboxControl({
               }}
             >
               <RotateCcwIcon className="size-3.5" />
-              {busy === "recreate" ? L("重建中…", "Recreating…") : L("重建", "Recreate")}
+              {busy === "recreate" ? "Recreating…" : "Recreate"}
             </Button>
             {exists ? (
               <Button
@@ -372,7 +364,7 @@ export function SessionSandboxControl({
                 className="h-7 w-7 text-destructive hover:text-destructive"
                 disabled={busy !== ""}
                 onClick={() => setRemoveOpen(true)}
-                title={L("删除容器", "Delete container")}
+                title={"Delete container"}
               >
                 <Trash2Icon className="size-3.5" />
               </Button>
@@ -383,7 +375,7 @@ export function SessionSandboxControl({
               className="h-7 w-7"
               disabled={loading}
               onClick={() => void fetchInfo(true)}
-              title={L("刷新", "Refresh")}
+              title={"Refresh"}
             >
               <RefreshCwIcon className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
             </Button>
@@ -395,7 +387,7 @@ export function SessionSandboxControl({
                 href={`/function/tasks/detail?id=${encodeURIComponent(ownerID)}`}
                 className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
               >
-                {L("查看关联任务", "Open task")}
+                {"Open task"}
                 <ExternalLinkIcon className="size-3" />
               </Link>
             ) : (
@@ -405,7 +397,7 @@ export function SessionSandboxControl({
               href="/system/sandbox"
               className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
             >
-              {L("前往沙箱容器管理", "All Sandbox Containers")}
+              {"All Sandbox Containers"}
               <ExternalLinkIcon className="size-3" />
             </Link>
           </div>
@@ -416,21 +408,12 @@ export function SessionSandboxControl({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {L(
-                taskBound ? "重建任务沙箱容器" : "重建对话沙箱容器",
-                taskBound ? "Recreate Task Sandbox" : "Recreate Chat Sandbox",
-              )}
+              {taskBound ? "Recreate Task Sandbox" : "Recreate Chat Sandbox"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {taskBound
-                ? L(
-                    "确定销毁关联任务的沙箱容器，并按最新镜像与资源配额重新创建吗？这会影响该任务，不会另开对话容器。",
-                    "Replace the linked task's sandbox container with a fresh one? This affects that task.",
-                  )
-                : L(
-                    "确定销毁当前对话的旧容器并按最新镜像与资源配额重新创建启动吗？",
-                    "Replace this chat's sandbox container with a fresh one using the latest image and limits?",
-                  )}
+                ? "Replace the linked task's sandbox container with a fresh one? This affects that task."
+                : "Replace this chat's sandbox container with a fresh one using the latest image and limits?"}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex items-start gap-2.5 rounded-md border bg-muted/30 p-3 text-xs">
@@ -442,25 +425,19 @@ export function SessionSandboxControl({
             />
             <Label htmlFor="chat-sandbox-recreate-wipe" className="block cursor-pointer space-y-0.5 font-normal">
               <div className="font-medium text-foreground">
-                {L("同时清空工作区文件 (/workspace)", "Also clear workspace files (/workspace)")}
+                {"Also clear workspace files (/workspace)"}
               </div>
               <div className="text-muted-foreground">
                 {taskBound
-                  ? L(
-                      "默认保留任务工作区；勾选后会清空该任务 /workspace 下的文件，包括已有截图和脚本。",
-                      "Task files are kept by default. Check to wipe this task's /workspace, including screenshots and scripts.",
-                    )
-                  : L(
-                      "默认保留本对话上传与生成的文件；勾选后将清空 /workspace 下所有文件。",
-                      "Session files are preserved by default. Check to wipe /workspace.",
-                    )}
+                  ? "Task files are kept by default. Check to wipe this task's /workspace, including screenshots and scripts."
+                  : "Session files are preserved by default. Check to wipe /workspace."}
               </div>
             </Label>
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>{L("取消", "Cancel")}</AlertDialogCancel>
+            <AlertDialogCancel>{"Cancel"}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void executeRecreate()}>
-              {clearWorkspace ? L("清空并重建", "Wipe & Recreate") : L("确认重建", "Recreate")}
+              {clearWorkspace ? "Wipe & Recreate" : "Recreate"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -470,30 +447,21 @@ export function SessionSandboxControl({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {L(
-                taskBound ? "删除任务沙箱容器" : "删除对话沙箱容器",
-                taskBound ? "Delete Task Sandbox" : "Delete Chat Sandbox",
-              )}
+              {taskBound ? "Delete Task Sandbox" : "Delete Chat Sandbox"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {taskBound
-                ? L(
-                    "确定删除关联任务的沙箱容器吗？任务工作区文件会保留，下次执行命令时会重新创建。",
-                    "Remove the linked task's sandbox container? Task workspace files will be preserved.",
-                  )
-                : L(
-                    "确定删除该对话的沙箱容器吗？宿主机工作区文件会保留，后续调用工具时将自动重新创建。",
-                    "Remove this chat's sandbox container? Host workspace files will be preserved.",
-                  )}
+                ? "Remove the linked task's sandbox container? Task workspace files will be preserved."
+                : "Remove this chat's sandbox container? Host workspace files will be preserved."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{L("取消", "Cancel")}</AlertDialogCancel>
+            <AlertDialogCancel>{"Cancel"}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => void executeRemove()}
             >
-              {L("确认删除", "Delete")}
+              {"Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

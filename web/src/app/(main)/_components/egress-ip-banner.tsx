@@ -125,7 +125,7 @@ function IpValue({ label, check }: { label: string; check: EgressCheck | undefin
   const failed = !!check && !check.skipped && !check.result.ok;
   return (
     <span className="min-w-0 truncate" title={`${label}:${checkMessage(check, t)}`}>
-      <span className="text-muted-foreground">{label}</span> {"· "}
+      <span className="text-muted-foreground">{label}</span> · 
       <span className={cn("font-mono", failed && "text-destructive")}>{checkMessage(check, t)}</span>
     </span>
   );

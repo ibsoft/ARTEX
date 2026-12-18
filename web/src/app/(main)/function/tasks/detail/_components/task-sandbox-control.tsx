@@ -64,9 +64,7 @@ function fmtUptime(startedAt?: string): string {
 }
 
 export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTaskUpdated: () => void }) {
-  const { isEn } = useLiveTranslation();
-  const L = (zh: string, en: string) => (isEn ? en : zh);
-
+    
   const [open, setOpen] = React.useState(false);
   const [info, setInfo] = React.useState<SandboxContainerInfo | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -157,11 +155,11 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
   const exists = info.state !== "missing";
 
   let stateLabel = info.state;
-  if (info.state === "running") stateLabel = L("沙箱运行中", "Sandbox Running");
-  else if (info.state === "created") stateLabel = L("沙箱启动中", "Sandbox Starting");
-  else if (info.state === "exited") stateLabel = L("沙箱已停止", "Sandbox Stopped");
-  else if (info.state === "missing") stateLabel = L("沙箱未创建", "Sandbox Not Created");
-  else if (info.state === "error") stateLabel = L("沙箱异常", "Sandbox Error");
+  if (info.state === "running") stateLabel = "Sandbox Running";
+  else if (info.state === "created") stateLabel = "Sandbox Starting";
+  else if (info.state === "exited") stateLabel = "Sandbox Stopped";
+  else if (info.state === "missing") stateLabel = "Sandbox Not Created";
+  else if (info.state === "error") stateLabel = "Sandbox Error";
 
   let dotClass = "bg-muted-foreground/50";
   if (running) dotClass = "bg-emerald-500";
@@ -174,7 +172,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
       const res = await api.startTaskSandbox(task.id);
       reqSeqRef.current += 1;
       setInfo(res);
-      toast.success(L("沙箱容器已启动", "Sandbox container started"));
+      toast.success("Sandbox container started");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -185,10 +183,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
   const handleStop = async () => {
     if (taskRunning) {
       const ok = window.confirm(
-        L(
-          "当前任务仍在运行，停止容器会同时暂停该任务。确定继续吗？",
-          "This task is running. Stopping its container will pause the task. Continue?",
-        ),
+        "This task is running. Stopping its container will pause the task. Continue?",
       );
       if (!ok) return;
     }
@@ -197,7 +192,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
       const res = await api.stopTaskSandbox(task.id, taskRunning);
       reqSeqRef.current += 1;
       setInfo(res);
-      toast.success(L("沙箱容器已停止（内存已释放）", "Sandbox container stopped"));
+      toast.success("Sandbox container stopped");
       if (taskRunning) onTaskUpdated();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -220,8 +215,8 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
       setInfo(res);
       toast.success(
         wipe
-          ? L("沙箱容器已重建并清空工作区", "Sandbox recreated with clean workspace")
-          : L("沙箱容器已重建（工作区文件已保留）", "Sandbox container recreated"),
+          ? "Sandbox recreated with clean workspace"
+          : "Sandbox container recreated",
       );
       if (taskRunning) onTaskUpdated();
     } catch (e) {
@@ -237,7 +232,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
     try {
       await api.removeSandboxContainer("task", task.id);
       await fetchInfo(false);
-      toast.success(L("沙箱容器已删除（工作区文件已保留）", "Sandbox container removed"));
+      toast.success("Sandbox container removed");
       if (taskRunning) onTaskUpdated();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -261,47 +256,44 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
             <PopoverTitle className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-1.5">
                 <BoxIcon className="size-4" />
-                {L("任务隔离沙箱", "Task Sandbox")}
+                {"Task Sandbox"}
               </span>
               <Badge variant={running ? "default" : "secondary"}>{info.state}</Badge>
             </PopoverTitle>
             <PopoverDescription className="text-xs">
-              {L(
-                "该任务的所有命令、脚本与浏览器均在此隔离容器内运行。",
-                "All commands, scripts, and browser actions for this task run inside this isolated container.",
-              )}
+              {"All commands, scripts, and browser actions for this task run inside this isolated container."}
             </PopoverDescription>
           </PopoverHeader>
 
           <div className="space-y-1.5 rounded-md border bg-muted/40 p-2.5 font-mono text-[11px]">
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("容器", "Container")}</span>
+              <span className="text-muted-foreground">{"Container"}</span>
               <span className="truncate">{info.short_id || "-"}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("镜像", "Image")}</span>
+              <span className="text-muted-foreground">{"Image"}</span>
               <span className="truncate" title={info.image}>
                 {info.image}
               </span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("网络", "Network")}</span>
+              <span className="text-muted-foreground">{"Network"}</span>
               <span className="truncate">{info.network || "-"}</span>
             </div>
             {info.runtime ? (
               <div className="flex justify-between gap-2">
-                <span className="text-muted-foreground">{L("运行时", "Runtime")}</span>
+                <span className="text-muted-foreground">{"Runtime"}</span>
                 <span>{info.runtime}</span>
               </div>
             ) : null}
             <div className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{L("活跃执行", "Active runs")}</span>
+              <span className="text-muted-foreground">{"Active runs"}</span>
               <span>{info.active_runs}</span>
             </div>
             {running ? (
               <>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">{L("运行时长", "Uptime")}</span>
+                  <span className="text-muted-foreground">{"Uptime"}</span>
                   <span>{fmtUptime(info.started_at)}</span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -309,7 +301,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
                   <span>{(info.cpu_percent ?? 0).toFixed(1)}%</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">{L("内存", "Memory")}</span>
+                  <span className="text-muted-foreground">{"Memory"}</span>
                   <span>
                     {fmtBytes(info.mem_usage_bytes)}
                     {info.mem_limit_bytes ? ` / ${fmtBytes(info.mem_limit_bytes)}` : ""}
@@ -338,7 +330,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
                 onClick={() => void handleStart()}
               >
                 <PlayIcon className="size-3.5" />
-                {busy === "start" ? L("启动中…", "Starting…") : L("启动", "Start")}
+                {busy === "start" ? "Starting…" : "Start"}
               </Button>
             ) : (
               <Button
@@ -349,7 +341,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
                 onClick={() => void handleStop()}
               >
                 <SquareIcon className="size-3.5" />
-                {busy === "stop" ? L("停止中…", "Stopping…") : L("停止", "Stop")}
+                {busy === "stop" ? "Stopping…" : "Stop"}
               </Button>
             )}
             <Button
@@ -363,7 +355,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
               }}
             >
               <RotateCcwIcon className="size-3.5" />
-              {busy === "recreate" ? L("重建中…", "Recreating…") : L("重建", "Recreate")}
+              {busy === "recreate" ? "Recreating…" : "Recreate"}
             </Button>
             {exists ? (
               <Button
@@ -372,7 +364,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
                 className="h-7 w-7 text-destructive hover:text-destructive"
                 disabled={busy !== ""}
                 onClick={() => setRemoveOpen(true)}
-                title={L("删除容器", "Delete container")}
+                title={"Delete container"}
               >
                 <Trash2Icon className="size-3.5" />
               </Button>
@@ -383,7 +375,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
               className="h-7 w-7"
               disabled={loading}
               onClick={() => void fetchInfo(true)}
-              title={L("刷新", "Refresh")}
+              title={"Refresh"}
             >
               <RefreshCwIcon className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
             </Button>
@@ -394,7 +386,7 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
               href="/system/sandbox"
               className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
             >
-              {L("前往沙箱容器管理", "All Sandbox Containers")}
+              {"All Sandbox Containers"}
               <ExternalLinkIcon className="size-3" />
             </Link>
           </div>
@@ -404,17 +396,11 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
       <AlertDialog open={recreateOpen} onOpenChange={setRecreateOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{L("重建任务沙箱容器", "Recreate Task Sandbox")}</AlertDialogTitle>
+            <AlertDialogTitle>{"Recreate Task Sandbox"}</AlertDialogTitle>
             <AlertDialogDescription>
               {taskRunning
-                ? L(
-                    "重建容器会暂停当前任务并销毁旧容器，按最新镜像与资源配额重新创建启动。",
-                    "Recreating will pause the running task, destroy the old container, and start a fresh one with the latest image and limits.",
-                  )
-                : L(
-                    "确定销毁旧容器并按最新镜像与资源配额重新创建启动吗？",
-                    "Replace this sandbox container with a fresh one using the latest image and limits?",
-                  )}
+                ? "Recreating will pause the running task, destroy the old container, and start a fresh one with the latest image and limits."
+                : "Replace this sandbox container with a fresh one using the latest image and limits?"}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="flex items-start gap-2.5 rounded-md border bg-muted/30 p-3 text-xs">
@@ -426,20 +412,17 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
             />
             <Label htmlFor="task-sandbox-recreate-wipe" className="block cursor-pointer space-y-0.5 font-normal">
               <div className="font-medium text-foreground">
-                {L("同时清空工作区文件 (/workspace)", "Also clear workspace files (/workspace)")}
+                {"Also clear workspace files (/workspace)"}
               </div>
               <div className="text-muted-foreground">
-                {L(
-                  "默认保留任务工作区文件；勾选后将清空 /workspace 下所有产物与脚本。",
-                  "Workspace files are preserved by default. Check to wipe /workspace.",
-                )}
+                {"Workspace files are preserved by default. Check to wipe /workspace."}
               </div>
             </Label>
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>{L("取消", "Cancel")}</AlertDialogCancel>
+            <AlertDialogCancel>{"Cancel"}</AlertDialogCancel>
             <AlertDialogAction onClick={() => void executeRecreate()}>
-              {clearWorkspace ? L("清空并重建", "Wipe & Recreate") : L("确认重建", "Recreate")}
+              {clearWorkspace ? "Wipe & Recreate" : "Recreate"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -448,26 +431,20 @@ export function TaskSandboxControl({ task, onTaskUpdated }: { task: Task; onTask
       <AlertDialog open={removeOpen} onOpenChange={setRemoveOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{L("删除任务沙箱容器", "Delete Task Sandbox")}</AlertDialogTitle>
+            <AlertDialogTitle>{"Delete Task Sandbox"}</AlertDialogTitle>
             <AlertDialogDescription>
               {taskRunning
-                ? L(
-                    "任务仍在运行，删除容器会同时暂停任务并移除容器（工作区文件保留，下次执行自动重建）。",
-                    "This task is running. Removing the container will pause the task (workspace files are preserved).",
-                  )
-                : L(
-                    "确定删除该任务的沙箱容器吗？宿主机工作区文件会保留，后续执行将按需重新创建。",
-                    "Remove this task's sandbox container? Host workspace files will be preserved.",
-                  )}
+                ? "This task is running. Removing the container will pause the task (workspace files are preserved)."
+                : "Remove this task's sandbox container? Host workspace files will be preserved."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{L("取消", "Cancel")}</AlertDialogCancel>
+            <AlertDialogCancel>{"Cancel"}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => void executeRemove()}
             >
-              {L("确认删除", "Delete")}
+              {"Delete"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

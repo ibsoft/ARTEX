@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { SparklesIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { LanguageSwitcher } from "@/components/language-switcher";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -100,7 +99,6 @@ function MainContentInner({ children }: { children: ReactNode }) {
               <span className="hidden md:inline">{t("annual.topbarButton")}</span>
             </button>
             <UpdateBadge />
-            <LanguageSwitcher />
             <LayoutControls />
             <ThemeSwitcher />
             <AccountSwitcher users={[currentUser]} />

@@ -42,9 +42,9 @@ import type {
 import { useEgressIp } from "../../_components/egress-ip-banner";
 import { ContainerRoutesTab } from "./_components/container-routes-tab";
 export default function ProxyEgressPage() {
-  const { t, isEn, locale } = useLiveTranslation();
-  const L = (zh: string, en: string) => (isEn ? en : zh);
-
+  const { t } = useLiveTranslation();
+  const locale = "en";
+  
   const [loaded, setLoaded] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -153,8 +153,8 @@ export default function ProxyEgressPage() {
       await refreshRoutes().catch(() => undefined);
       toast.success(
         checked
-          ? L("已开启错误流量存储（连接失败/DNS 错误将落库）", "Error traffic storage enabled")
-          : L("已关闭错误流量存储（仅存储正常、透传与拦截流量）", "Error traffic storage disabled (default)"),
+          ? "Error traffic storage enabled"
+          : "Error traffic storage disabled (default)",
       );
     } catch (e) {
       setRoutesState((current) =>
@@ -341,7 +341,7 @@ export default function ProxyEgressPage() {
       .activateProxyPool(id)
       .then(() => refreshProxyPool())
       .then(() => {
-        toast.success(L("已切换当前出口代理", "Switched active egress proxy"));
+        toast.success("Switched active egress proxy");
       })
       .catch((e) => toast.error(t("settings.updateFailedPrefix") + localizedError(e, t)));
   const toggleProxyPoolEntry = (entry: ProxyPoolEntry) =>
@@ -364,8 +364,8 @@ export default function ProxyEgressPage() {
       setBlacklist(next);
       toast.success(
         checked
-          ? L("已开启资产拦截规则同步到网络出口层", "Synced asset intercept rules to network egress")
-          : L("已关闭资产拦截联动", "Disabled asset intercept sync"),
+          ? "Synced asset intercept rules to network egress"
+          : "Disabled asset intercept sync",
       );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -380,7 +380,7 @@ export default function ProxyEgressPage() {
     if (!pat) return;
     const portNum = newPort.trim() ? Number(newPort.trim()) : 0;
     if (!Number.isInteger(portNum) || portNum < 0 || portNum > 65535) {
-      toast.error(L("端口必须是 0–65535 之间的整数", "Port must be an integer between 0 and 65535"));
+      toast.error("Port must be an integer between 0 and 65535");
       return;
     }
     setAddingRule(true);
@@ -396,7 +396,7 @@ export default function ProxyEgressPage() {
       setNewPort("");
       setNewNote("");
       await refreshBlacklist();
-      toast.success(L("出口黑名单规则已添加并即时生效", "Egress blacklist rule added and active"));
+      toast.success("Egress blacklist rule added and active");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -417,7 +417,7 @@ export default function ProxyEgressPage() {
     try {
       await api.deleteEgressBlacklistRule(id);
       await refreshBlacklist();
-      toast.success(L("规则已删除", "Rule deleted"));
+      toast.success("Rule deleted");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
@@ -427,7 +427,7 @@ export default function ProxyEgressPage() {
     try {
       await api.clearEgressBlockEvents();
       await refreshBlacklist();
-      toast.success(L("已清空拦截记录", "Block events cleared"));
+      toast.success("Block events cleared");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
@@ -436,23 +436,23 @@ export default function ProxyEgressPage() {
   const activeProxyEntry = proxyPool.find((p) => p.id === proxyPoolActiveId);
   const activeProxyLabel = activeProxyEntry
     ? activeProxyEntry.name || activeProxyEntry.url
-    : globalProxyInput.trim() || L("直连", "Direct");
+    : globalProxyInput.trim() || "Direct";
 
   const enabledCustomCount = blacklist.rules.filter((r) => r.enabled).length;
   const activeSyncedCount = blacklist.sync_asset_intercept ? blacklist.synced_rules.length : 0;
 
   const kindLabel = (kind: string) => {
-    if (kind === "domain") return L("精确域名", "Domain");
-    if (kind === "suffix") return L("泛域名/后缀", "Suffix");
-    if (kind === "ip") return L("精确 IP", "IP");
-    if (kind === "cidr") return L("CIDR 网段", "CIDR");
+    if (kind === "domain") return "Domain";
+    if (kind === "suffix") return "Suffix";
+    if (kind === "ip") return "IP";
+    if (kind === "cidr") return "CIDR";
     return kind;
   };
 
   const sourceBadge = (source?: string) => {
-    if (source === "ssrf_guard") return <Badge variant="destructive">{L("SSRF 防护", "SSRF Guard")}</Badge>;
-    if (source === "asset_intercept") return <Badge variant="secondary">{L("资产拦截联动", "Asset Sync")}</Badge>;
-    return <Badge variant="outline">{L("自定义黑名单", "Custom")}</Badge>;
+    if (source === "ssrf_guard") return <Badge variant="destructive">{"SSRF Guard"}</Badge>;
+    if (source === "asset_intercept") return <Badge variant="secondary">{"Asset Sync"}</Badge>;
+    return <Badge variant="outline">{"Custom"}</Badge>;
   };
 
   return (
@@ -463,30 +463,24 @@ export default function ProxyEgressPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="flex items-center gap-2 font-semibold text-xl tracking-tight">
               <RadioTowerIcon className="size-5" />
-              {L("代理与出口", "Proxy & Egress")}
+              {"Proxy & Egress"}
             </h1>
             <Badge variant={activeProxyEntry || globalProxyInput.trim() ? "default" : "secondary"}>
-              {L("当前出口：", "Egress: ")}
+              {"Egress: "}
               {activeProxyLabel}
             </Badge>
             <Badge variant="outline">
-              {L(
-                `生效黑名单 ${enabledCustomCount + activeSyncedCount} 条`,
-                `${enabledCustomCount + activeSyncedCount} active block rule(s)`,
-              )}
+              {`${enabledCustomCount + activeSyncedCount} active block rule(s)`}
             </Badge>
           </div>
           <p className="text-muted-foreground text-sm">
-            {L(
-              "集中管理全局出口代理、代理池轮换与健康检查、网络出口层黑名单硬拦截以及拦截审计记录。",
-              "Manage global egress proxy, proxy pool rotation and health checks, network-layer egress blacklist rules, and block audit events.",
-            )}
+            {"Manage global egress proxy, proxy pool rotation and health checks, network-layer egress blacklist rules, and block audit events."}
           </p>
         </div>
 
         <Button size="sm" variant="outline" disabled={refreshing} onClick={() => void loadAll()}>
           <RefreshCwIcon className={`mr-1.5 size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          {L("刷新", "Refresh")}
+          {"Refresh"}
         </Button>
       </div>
 
@@ -502,25 +496,19 @@ export default function ProxyEgressPage() {
         <TabsList>
           <TabsTrigger value="pool" className="gap-1.5">
             <RadioTowerIcon className="size-3.5" />
-            {L(`代理池与出口 (${proxyPool.length})`, `Proxy Pool (${proxyPool.length})`)}
+            {`Proxy Pool (${proxyPool.length})`}
           </TabsTrigger>
           <TabsTrigger value="blacklist" className="gap-1.5">
             <ShieldBanIcon className="size-3.5" />
-            {L(
-              `出口黑名单 (${enabledCustomCount + activeSyncedCount})`,
-              `Egress Blacklist (${enabledCustomCount + activeSyncedCount})`,
-            )}
+            {`Egress Blacklist (${enabledCustomCount + activeSyncedCount})`}
           </TabsTrigger>
           <TabsTrigger value="events" className="gap-1.5">
             <ShieldAlertIcon className="size-3.5" />
-            {L(`拦截记录 (${blacklist.events.length})`, `Block Events (${blacklist.events.length})`)}
+            {`Block Events (${blacklist.events.length})`}
           </TabsTrigger>
           <TabsTrigger value="routes" className="gap-1.5">
             <RouteIcon className="size-3.5" />
-            {L(
-              `容器路由与网关 (${routesState?.routes.length ?? 0})`,
-              `Container Routes (${routesState?.routes.length ?? 0})`,
-            )}
+            {`Container Routes (${routesState?.routes.length ?? 0})`}
           </TabsTrigger>
         </TabsList>
 
@@ -621,13 +609,10 @@ export default function ProxyEgressPage() {
               <div className="flex items-center justify-between gap-4 rounded-md border px-3 py-2">
                 <div className="min-w-0">
                   <Label htmlFor="proxy-store-error-traffic" className="font-normal text-sm">
-                    {L("存储错误流量", "Store error traffic")}
+                    {"Store error traffic"}
                   </Label>
                   <p className="text-muted-foreground text-xs">
-                    {L(
-                      "默认关闭：仅存储放行、透传与拦截流量，不存储连接失败/超时及 DNS 解析错误；也可在「流量」页随时切换。",
-                      "Off by default: stores allowed, passthrough, and blocked traffic while dropping connection/DNS errors. Also configurable on the Traffic page.",
-                    )}
+                    {"Off by default: stores allowed, passthrough, and blocked traffic while dropping connection/DNS errors. Also configurable on the Traffic page."}
                   </p>
                 </div>
                 <Switch
@@ -850,7 +835,7 @@ export default function ProxyEgressPage() {
                             onClick={() => void activateProxyEntry(entry.id)}
                           >
                             <CheckCircle2Icon className="mr-1 size-3.5" />
-                            {L("切换", "Use")}
+                            {"Use"}
                           </Button>
                         )}
                         <Button type="button" variant="ghost" size="sm" onClick={() => testOneProxyPool(entry.id)}>
@@ -990,22 +975,16 @@ export default function ProxyEgressPage() {
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 font-medium text-sm">
                   <ShieldBanIcon className="size-4 text-primary" />
-                  {L("联动全局「资产拦截」规则到网络出口层", "Sync Global Asset Intercept Rules to Network Egress")}
+                  {"Sync Global Asset Intercept Rules to Network Egress"}
                 </div>
                 <p className="text-muted-foreground text-xs">
-                  {L(
-                    "开启后，全局「资产拦截」中启用的域名 / IP / CIDR 规则会自动下发到代理拨号层硬拦截，防止脚本拼接 URL、HTTP 302 跳转或浏览器点击外链绕过工具参数检查。",
-                    "When enabled, active global Asset Intercept domain/IP/CIDR rules are enforced at the proxy dial boundary, stopping scripts, redirects, and browser navigations.",
-                  )}
+                  {"When enabled, active global Asset Intercept domain/IP/CIDR rules are enforced at the proxy dial boundary, stopping scripts, redirects, and browser navigations."}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <Button size="sm" variant="outline" asChild>
                   <Link href="/system/intercept/assets" className="gap-1">
-                    {L(
-                      `管理资产拦截 (${blacklist.synced_rules.length})`,
-                      `Asset Rules (${blacklist.synced_rules.length})`,
-                    )}
+                    {`Asset Rules (${blacklist.synced_rules.length})`}
                     <ExternalLinkIcon className="size-3.5" />
                   </Link>
                 </Button>
@@ -1020,32 +999,29 @@ export default function ProxyEgressPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{L("新增出口黑名单规则", "Add Egress Blacklist Rule")}</CardTitle>
+              <CardTitle className="text-base">{"Add Egress Blacklist Rule"}</CardTitle>
               <CardDescription>
-                {L(
-                  "命中规则的 HTTP/HTTPS 流量在代理层直接返回 403 并中断建连（同时校验域名与 DNS 解析后的真实 IP，保存即热生效，本地和沙箱模式均适用）。",
-                  "Matching destinations are rejected at the proxy with HTTP 403 before dialing (checked against hostname and resolved IPs; takes effect immediately).",
-                )}
+                {"Matching destinations are rejected at the proxy with HTTP 403 before dialing (checked against hostname and resolved IPs; takes effect immediately)."}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={(e) => void handleAddRule(e)} className="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs">{L("匹配类型", "Type")}</Label>
+                  <Label className="text-xs">{"Type"}</Label>
                   <Select value={newKind} onValueChange={(v) => setNewKind(v as "domain" | "suffix" | "ip" | "cidr")}>
                     <SelectTrigger className="h-9 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="domain">{L("精确域名", "Exact Domain")}</SelectItem>
-                      <SelectItem value="suffix">{L("泛域名/后缀", "Wildcard / Suffix")}</SelectItem>
-                      <SelectItem value="ip">{L("精确 IP", "Exact IP")}</SelectItem>
-                      <SelectItem value="cidr">{L("CIDR 网段", "CIDR Subnet")}</SelectItem>
+                      <SelectItem value="domain">{"Exact Domain"}</SelectItem>
+                      <SelectItem value="suffix">{"Wildcard / Suffix"}</SelectItem>
+                      <SelectItem value="ip">{"Exact IP"}</SelectItem>
+                      <SelectItem value="cidr">{"CIDR Subnet"}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1 md:col-span-4">
-                  <Label className="text-xs">{L("目标规则", "Pattern")}</Label>
+                  <Label className="text-xs">{"Pattern"}</Label>
                   <Input
                     value={newPattern}
                     onChange={(e) => setNewPattern(e.target.value)}
@@ -1062,7 +1038,7 @@ export default function ProxyEgressPage() {
                   />
                 </div>
                 <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs">{L("端口（留空全部）", "Port (blank=all)")}</Label>
+                  <Label className="text-xs">{"Port (blank=all)"}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -1074,18 +1050,18 @@ export default function ProxyEgressPage() {
                   />
                 </div>
                 <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs">{L("备注", "Note")}</Label>
+                  <Label className="text-xs">{"Note"}</Label>
                   <Input
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    placeholder={L("如：禁止访问生产库", "e.g. Prod boundary")}
+                    placeholder={"e.g. Prod boundary"}
                     className="h-9 text-xs"
                   />
                 </div>
                 <div className="flex items-end md:col-span-2">
                   <Button type="submit" size="sm" className="h-9 w-full" disabled={addingRule || !newPattern.trim()}>
                     <PlusIcon className="mr-1 size-3.5" />
-                    {L("添加规则", "Add Rule")}
+                    {"Add Rule"}
                   </Button>
                 </div>
               </form>
@@ -1096,19 +1072,19 @@ export default function ProxyEgressPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16">{L("启用", "On")}</TableHead>
-                  <TableHead>{L("类型", "Type")}</TableHead>
-                  <TableHead>{L("匹配规则", "Pattern")}</TableHead>
-                  <TableHead>{L("端口", "Port")}</TableHead>
-                  <TableHead>{L("备注", "Note")}</TableHead>
-                  <TableHead className="text-right">{L("操作", "Action")}</TableHead>
+                  <TableHead className="w-16">{"On"}</TableHead>
+                  <TableHead>{"Type"}</TableHead>
+                  <TableHead>{"Pattern"}</TableHead>
+                  <TableHead>{"Port"}</TableHead>
+                  <TableHead>{"Note"}</TableHead>
+                  <TableHead className="text-right">{"Action"}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {blacklist.rules.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="py-8 text-center text-muted-foreground text-sm">
-                      {L("暂无自定义出口黑名单规则", "No custom egress blacklist rules yet")}
+                      {"No custom egress blacklist rules yet"}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -1122,7 +1098,7 @@ export default function ProxyEgressPage() {
                       </TableCell>
                       <TableCell className="font-mono text-xs">{r.pattern}</TableCell>
                       <TableCell className="font-mono text-muted-foreground text-xs">
-                        {r.port ? r.port : L("全部", "All")}
+                        {r.port ? r.port : "All"}
                       </TableCell>
                       <TableCell className="max-w-[240px] truncate text-muted-foreground text-xs" title={r.note}>
                         {r.note || "-"}
@@ -1133,7 +1109,7 @@ export default function ProxyEgressPage() {
                           variant="ghost"
                           className="h-7 w-7 text-destructive hover:text-destructive"
                           onClick={() => void deleteRule(r.id)}
-                          title={L("删除", "Delete")}
+                          title={"Delete"}
                         >
                           <Trash2Icon className="size-3.5" />
                         </Button>
@@ -1148,10 +1124,7 @@ export default function ProxyEgressPage() {
           {blacklist.sync_asset_intercept && blacklist.synced_rules.length > 0 && (
             <details className="rounded-lg border bg-card px-4 py-3 text-xs">
               <summary className="cursor-pointer select-none font-medium text-muted-foreground">
-                {L(
-                  `已联动的全局资产拦截规则 (${blacklist.synced_rules.length} 条，只读预览)`,
-                  `Synced Global Asset Intercept Rules (${blacklist.synced_rules.length}, read-only)`,
-                )}
+                {`Synced Global Asset Intercept Rules (${blacklist.synced_rules.length}, read-only)`}
               </summary>
               <div className="mt-3 divide-y rounded-md border">
                 {blacklist.synced_rules.map((r) => (
@@ -1172,15 +1145,12 @@ export default function ProxyEgressPage() {
         <TabsContent value="events" className="min-w-0 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-muted-foreground text-xs">
-              {L(
-                "展示代理层近期拦截记录（包含内置 SSRF 防护、自定义出口黑名单与资产拦截联动，最多保留最近 200 条）。",
-                "Recent proxy-layer block events (SSRF guard, custom egress blacklist, and synced asset intercept rules; up to 200 latest entries).",
-              )}
+              {"Recent proxy-layer block events (SSRF guard, custom egress blacklist, and synced asset intercept rules; up to 200 latest entries)."}
             </p>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => void refreshBlacklist()}>
                 <RefreshCwIcon className="mr-1.5 size-3.5" />
-                {L("刷新", "Refresh")}
+                {"Refresh"}
               </Button>
               <Button
                 size="sm"
@@ -1189,7 +1159,7 @@ export default function ProxyEgressPage() {
                 onClick={() => void clearEvents()}
               >
                 <Trash2Icon className="mr-1.5 size-3.5" />
-                {L("清空", "Clear")}
+                {"Clear"}
               </Button>
             </div>
           </div>
@@ -1198,18 +1168,18 @@ export default function ProxyEgressPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{L("时间", "Time")}</TableHead>
-                  <TableHead>{L("拦截来源", "Source")}</TableHead>
-                  <TableHead>{L("目标", "Destination")}</TableHead>
-                  <TableHead>{L("来源 IP", "Client IP")}</TableHead>
-                  <TableHead>{L("原因 / 命中规则", "Reason")}</TableHead>
+                  <TableHead>{"Time"}</TableHead>
+                  <TableHead>{"Source"}</TableHead>
+                  <TableHead>{"Destination"}</TableHead>
+                  <TableHead>{"Client IP"}</TableHead>
+                  <TableHead>{"Reason"}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {blacklist.events.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="py-10 text-center text-muted-foreground text-sm">
-                      {L("暂无出口拦截记录", "No blocked egress events recorded yet")}
+                      {"No blocked egress events recorded yet"}
                     </TableCell>
                   </TableRow>
                 ) : (

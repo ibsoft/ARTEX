@@ -191,9 +191,7 @@ const STATUS_BUCKETS = ["2xx", "3xx", "4xx", "5xx"];
 
 export function TrafficHistory({ taskId }: { taskId?: string }) {
   const { ui, liveUI } = useUITranslation();
-  const { isEn } = useLiveTranslation();
-  const L = (zh: string, en: string) => (isEn ? en : zh);
-  const [protocolTab, setProtocolTab] = React.useState<"http" | "flows" | "dns">("http");
+      const [protocolTab, setProtocolTab] = React.useState<"http" | "flows" | "dns">("http");
 
   const taskScoped = Boolean(taskId);
   const [selectedFlows, setSelectedFlows] = React.useState<Map<string, TrafficExchange>>(() => new Map());
@@ -258,10 +256,8 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
         const updated = await api.updateGatewaySettings({ store_error_traffic: checked });
         setStoreErrorTraffic(Boolean(updated.store_error_traffic));
         setTraffic((cur) => (cur ? { ...cur, store_error_traffic: Boolean(updated.store_error_traffic) } : cur));
-        const enabledMsg = isEn ? "Error traffic storage enabled" : "已开启错误流量存储（连接失败/DNS 错误将落库）";
-        const disabledMsg = isEn
-          ? "Error traffic storage disabled"
-          : "已关闭错误流量存储（默认仅存储正常、透传与拦截流量）";
+        const enabledMsg = "Error traffic storage enabled";
+        const disabledMsg = "Error traffic storage disabled";
         toast.success(updated.store_error_traffic ? enabledMsg : disabledMsg);
       } catch (e) {
         setStoreErrorTraffic(prev);
@@ -270,7 +266,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
         setSavingStoreError(false);
       }
     },
-    [isEn, storeErrorTraffic],
+    [storeErrorTraffic],
   );
 
   // Debounce both filters so we don't refetch on every keystroke.
@@ -589,13 +585,10 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
         </Tabs>
         <div
           className="flex items-center gap-2 rounded-lg border bg-card/60 px-2.5 py-1.5"
-          title={L(
-            "默认关闭：正常、透传与黑名单拦截流量默认存储，连接失败/超时与 DNS 解析错误不落库；与「代理与出口」页配置实时同步。",
-            "Off by default: allowed, passthrough, and blocked traffic are stored while connection/DNS errors are dropped. Synced live with Proxy & Egress.",
-          )}
+          title={"Off by default: allowed, passthrough, and blocked traffic are stored while connection/DNS errors are dropped. Synced live with Proxy & Egress."}
         >
           <Label htmlFor="traffic-store-error" className="cursor-pointer text-xs font-normal text-muted-foreground">
-            {L("存储错误流量", "Store error traffic")}
+            {"Store error traffic"}
           </Label>
           <Switch
             id="traffic-store-error"

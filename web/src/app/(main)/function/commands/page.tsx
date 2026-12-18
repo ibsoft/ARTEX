@@ -283,7 +283,7 @@ export default function CommandsPage() {
               {taskFilter || queryQ ? ui("screen.15f06f8780aa69") : ui("screen.4c1795faba173d")}
               {stats.length > 0 && (
                 <>
-                  {" · "}
+                   · 
                   <span className="tabular-nums">{stats.length}</span> {ui("screen.3863aaa034a4a4")}{" "}
                   <span className="tabular-nums">{statsTotal}</span> {ui("screen.d8762c5105febe")}
                   {statsErrors > 0 && (

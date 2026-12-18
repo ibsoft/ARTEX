@@ -352,7 +352,7 @@ export function McpServerCard() {
                           {token.last_used_at
                             ? t("settings.mcpServer.lastUsed", { time: formatTime(token.last_used_at, locale) })
                             : t("settings.mcpServer.neverUsed")}
-                          {" · "}
+                           · 
                           {token.expires_at
                             ? t("settings.mcpServer.expires", { time: formatTime(token.expires_at, locale) })
                             : t("settings.mcpServer.neverExpires")}
