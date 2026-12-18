@@ -17,7 +17,7 @@ import (
 // because a configurable update source is a remote code execution channel for
 // anyone who can change the configuration, and a penetration testing
 // platform must not offer that hole.
-const Repo = "RuoJi6/ARTEX"
+const Repo = "ibsoft/ARTEX"
 
 // latestURL is GitHub's "latest formal release" endpoint. It skips prereleases
 // and drafts automatically.

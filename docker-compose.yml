@@ -24,7 +24,7 @@ services:
   # This service joins only the artex-insbhrs-internal network, never artex-insbhrs-sandbox, and
   # does not publish port 2375 on the host.
   docker-socket-proxy:
-    image: ${ARTEX_INSBHRS_IMAGE:-ruoji6/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
+    image: ${ARTEX_INSBHRS_IMAGE:-ibsoft/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
     entrypoint: ["/app/artex-insbhrs"]
     command: ["docker-proxy"]
     environment:
@@ -114,7 +114,7 @@ services:
   # The data directory is migrated in one go only when its owner changes (tracked
   # in .artex-insbhrs-owner); skills is tiny and corrected on every run.
   artex-insbhrs-perms:
-    image: ${ARTEX_INSBHRS_IMAGE:-ruoji6/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
+    image: ${ARTEX_INSBHRS_IMAGE:-ibsoft/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
     user: "0:0"
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -142,7 +142,7 @@ services:
     restart: "no"
 
   artex-insbhrs:
-    image: ${ARTEX_INSBHRS_IMAGE:-ruoji6/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
+    image: ${ARTEX_INSBHRS_IMAGE:-ibsoft/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
     # The control plane does not run as root (it must match ARTEX_INSBHRS_SANDBOX_USER so
     # it can read and write the workspace files produced by the sandbox).
     user: ${ARTEX_INSBHRS_RUN_AS:-1000:1000}
@@ -180,7 +180,7 @@ services:
       ARTEX_INSBHRS_DOCKER_PROXY_TOKEN: ${ARTEX_INSBHRS_DOCKER_PROXY_TOKEN:-}
       # Set to 1.43 for host Docker older than 25; leave empty to use the default 1.44
       ARTEX_INSBHRS_DOCKER_API_VERSION: ${ARTEX_INSBHRS_DOCKER_API_VERSION:-}
-      ARTEX_INSBHRS_SANDBOX_IMAGE: ${ARTEX_INSBHRS_SANDBOX_IMAGE:-ruoji6/artex-insbhrs-sandbox:latest}
+      ARTEX_INSBHRS_SANDBOX_IMAGE: ${ARTEX_INSBHRS_SANDBOX_IMAGE:-ibsoft/artex-insbhrs-sandbox:latest}
       ARTEX_INSBHRS_SANDBOX_NETWORK: ${ARTEX_INSBHRS_SANDBOX_NETWORK:-artex-insbhrs-sandbox}
       ARTEX_INSBHRS_SANDBOX_RUNTIME: ${ARTEX_INSBHRS_SANDBOX_RUNTIME:-}
       ARTEX_INSBHRS_SANDBOX_USER: ${ARTEX_INSBHRS_SANDBOX_USER:-1000:1000}
@@ -243,7 +243,7 @@ services:
   # bridge and blocks direct NAT to the outside world, while sandbox containers
   # stay non-root + CapDrop: ALL.
   artex-insbhrs-gateway:
-    image: ${ARTEX_INSBHRS_GATEWAY_IMAGE:-ruoji6/artex-insbhrs-gateway}:${ARTEX_INSBHRS_TAG:-latest}
+    image: ${ARTEX_INSBHRS_GATEWAY_IMAGE:-ibsoft/artex-insbhrs-gateway}:${ARTEX_INSBHRS_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile.gateway

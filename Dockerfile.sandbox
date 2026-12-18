@@ -6,7 +6,7 @@
 # database credentials, and runs as a non-root user.
 #
 # Local build:
-#   docker build -f Dockerfile.sandbox -t ruoji6/artex-insbhrs-sandbox:latest .
+#   docker build -f Dockerfile.sandbox -t ibsoft/artex-insbhrs-sandbox:latest .
 FROM node:22-bookworm-slim AS node-stage
 
 FROM python:3.12-slim-bookworm

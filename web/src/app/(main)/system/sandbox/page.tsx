@@ -881,7 +881,7 @@ export default function SandboxPage() {
                         formDirtyRef.current = true;
                         setImage(e.target.value);
                       }}
-                      placeholder="ruoji6/artex-insbhrs-sandbox:latest"
+                      placeholder="ibsoft/artex-insbhrs-sandbox:latest"
                     />
                   </div>
                   <div className="space-y-1">

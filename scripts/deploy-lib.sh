@@ -223,17 +223,17 @@ unpin_rollback_env(){
   cur="$(env_get ARTEX_INSBHRS_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
     up="$(env_get ARTEX_INSBHRS_UPSTREAM_IMAGE "$file")"
-    env_set ARTEX_INSBHRS_IMAGE "${up:-ruoji6/artex-insbhrs}" "$file"
+    env_set ARTEX_INSBHRS_IMAGE "${up:-ibsoft/artex-insbhrs}" "$file"
   fi
   cur="$(env_get ARTEX_INSBHRS_GATEWAY_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
     up="$(env_get ARTEX_INSBHRS_UPSTREAM_GATEWAY_IMAGE "$file")"
-    env_set ARTEX_INSBHRS_GATEWAY_IMAGE "${up:-ruoji6/artex-insbhrs-gateway}" "$file"
+    env_set ARTEX_INSBHRS_GATEWAY_IMAGE "${up:-ibsoft/artex-insbhrs-gateway}" "$file"
   fi
   cur="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
     up="$(env_get ARTEX_INSBHRS_UPSTREAM_SANDBOX_IMAGE "$file")"
-    env_set ARTEX_INSBHRS_SANDBOX_IMAGE "${up:-ruoji6/artex-insbhrs-sandbox:latest}" "$file"
+    env_set ARTEX_INSBHRS_SANDBOX_IMAGE "${up:-ibsoft/artex-insbhrs-sandbox:latest}" "$file"
   fi
   cur="$(env_get ARTEX_INSBHRS_TAG "$file")"
   if is_snapshot_tag "$cur"; then
@@ -389,9 +389,9 @@ prepare_env_for_docker(){
   local tag="${1:-}" file="${2:-.env}"
   init_base_env "$file"
   unpin_rollback_env "$file"
-  env_ensure ARTEX_INSBHRS_IMAGE "ruoji6/artex-insbhrs" "$file"
-  env_ensure ARTEX_INSBHRS_GATEWAY_IMAGE "ruoji6/artex-insbhrs-gateway" "$file"
-  env_ensure ARTEX_INSBHRS_SANDBOX_IMAGE "ruoji6/artex-insbhrs-sandbox:latest" "$file"
+  env_ensure ARTEX_INSBHRS_IMAGE "ibsoft/artex-insbhrs" "$file"
+  env_ensure ARTEX_INSBHRS_GATEWAY_IMAGE "ibsoft/artex-insbhrs-gateway" "$file"
+  env_ensure ARTEX_INSBHRS_SANDBOX_IMAGE "ibsoft/artex-insbhrs-sandbox:latest" "$file"
   env_set ARTEX_INSBHRS_SANDBOX_MODE "docker" "$file"
   env_ensure ARTEX_INSBHRS_SANDBOX_TRANSPARENT "true" "$file"
   env_ensure ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW "true" "$file"
@@ -519,7 +519,7 @@ validate_sandbox_compose(){
     || ! grep -Eq 'ARTEX_INSBHRS_SANDBOX_MODE' "$file"; then
     warn_l "Detected legacy single-container ${file} (missing docker-socket-proxy / artex-insbhrs-gateway / ARTEX_INSBHRS_SANDBOX_MODE); continuing would leave ARTEX-InsBhrs in local mode."
     warn_l "Update ${file} first and retry (run 'git pull --ff-only' for git clones, or for non-git deployments run):"
-    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/RuoJi6/ARTEX/%s/docker-compose.yml -o %s\n' \
+    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/ibsoft/ARTEX/%s/docker-compose.yml -o %s\n' \
       "$file" "$file" "$tag_hint" "$file" >&2
     die_l "Aborted to prevent running with an outdated compose file."
   fi
@@ -527,7 +527,7 @@ validate_sandbox_compose(){
     || ! grep -Eq 'ARTEX_INSBHRS_DOCKER_PROXY_TOKEN' "$file"; then
     warn_l "Detected outdated ${file} using unauthenticated docker-socket-proxy; sync the latest ${file} before upgrading."
     warn_l "Update ${file} first and retry (run 'git pull --ff-only' for git clones, or for non-git deployments run):"
-    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/RuoJi6/ARTEX/%s/docker-compose.yml -o %s\n' \
+    printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/ibsoft/ARTEX/%s/docker-compose.yml -o %s\n' \
       "$file" "$file" "$tag_hint" "$file" >&2
     die_l "Aborted to avoid running with an unhardened Docker proxy configuration."
   fi
@@ -748,7 +748,7 @@ create_deploy_snapshot(){
     fi
 
     sbx_ref="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE .env)"
-    [ -n "$sbx_ref" ] || sbx_ref="ruoji6/artex-insbhrs-sandbox:latest"
+    [ -n "$sbx_ref" ] || sbx_ref="ibsoft/artex-insbhrs-sandbox:latest"
     if docker image inspect "$sbx_ref" >/dev/null 2>&1; then
       sbx_id="$(docker image inspect --format '{{.Id}}' "$sbx_ref" 2>/dev/null || true)"
       if snapshot_tag_image "$sbx_id" "artex-insbhrs-rollback/sandbox:${snap_id}"; then
@@ -877,8 +877,8 @@ restore_snapshot_images(){
     # The snapshot has no gateway image (e.g. an upgrade from a gateway-less legacy version failed):
     # try the target version, latest and any local gateway image already present on this host, in that
     # order, so compose never tries to pull or build a non-existent snapshot tag.
-    local gw_repo="${orig_gw:-ruoji6/artex-insbhrs-gateway}" fallback_gw="" cand
-    is_rollback_image_ref "$gw_repo" && gw_repo="ruoji6/artex-insbhrs-gateway"
+    local gw_repo="${orig_gw:-ibsoft/artex-insbhrs-gateway}" fallback_gw="" cand
+    is_rollback_image_ref "$gw_repo" && gw_repo="ibsoft/artex-insbhrs-gateway"
     for cand in \
       "$( [ -n "$orig_tag" ] && ! is_snapshot_tag "$orig_tag" && printf '%s:%s' "$gw_repo" "$orig_tag" )" \
       "${gw_repo}:latest" \
@@ -1001,8 +1001,8 @@ resolve_deploy_images(){
     imgs="$(docker compose -f "$compose_file" config --images 2>/dev/null | sed '/^[[:space:]]*$/d' || true)"
   fi
   if [ -z "$imgs" ]; then
-    artex_insbhrs_img="$(env_get ARTEX_INSBHRS_IMAGE "$env_file")"; [ -n "$artex_insbhrs_img" ] || artex_insbhrs_img="ruoji6/artex-insbhrs"
-    gw_img="$(env_get ARTEX_INSBHRS_GATEWAY_IMAGE "$env_file")"; [ -n "$gw_img" ] || gw_img="ruoji6/artex-insbhrs-gateway"
+    artex_insbhrs_img="$(env_get ARTEX_INSBHRS_IMAGE "$env_file")"; [ -n "$artex_insbhrs_img" ] || artex_insbhrs_img="ibsoft/artex-insbhrs"
+    gw_img="$(env_get ARTEX_INSBHRS_GATEWAY_IMAGE "$env_file")"; [ -n "$gw_img" ] || gw_img="ibsoft/artex-insbhrs-gateway"
     artex_insbhrs_tag="$(env_get ARTEX_INSBHRS_TAG "$env_file")"; [ -n "$artex_insbhrs_tag" ] || artex_insbhrs_tag="latest"
     pg_img=""
     if [ -f "$compose_file" ]; then
@@ -1022,7 +1022,7 @@ resolve_deploy_images(){
     imgs="$(printf '%s\n%s:%s\n%s:%s\n' "$pg_img" "$artex_insbhrs_img" "$artex_insbhrs_tag" "$gw_img" "$artex_insbhrs_tag")"
   fi
   sbx_img="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE "$env_file")"
-  [ -n "$sbx_img" ] || sbx_img="ruoji6/artex-insbhrs-sandbox:latest"
+  [ -n "$sbx_img" ] || sbx_img="ibsoft/artex-insbhrs-sandbox:latest"
   printf '%s\n%s\n' "$imgs" "$sbx_img" | awk 'NF && !seen[$0]++'
 }
 

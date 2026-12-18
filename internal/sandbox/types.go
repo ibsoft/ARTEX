@@ -114,7 +114,7 @@ func ConfigFromEnv(dataDir, caCertPath string) Config {
 	}
 	image := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_IMAGE"))
 	if image == "" {
-		image = "ruoji6/artex-insbhrs-sandbox:latest"
+		image = "ibsoft/artex-insbhrs-sandbox:latest"
 	}
 	network := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_NETWORK"))
 	if network == "" {

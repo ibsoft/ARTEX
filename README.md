@@ -70,7 +70,7 @@ Kali-based toolchain — is pulled automatically.
 ## 2. Quick start
 
 ```bash
-git clone https://github.com/RuoJi6/ARTEX.git ARTEX-InsBhrs
+git clone https://github.com/ibsoft/ARTEX.git ARTEX-InsBhrs
 cd ARTEX-InsBhrs
 ./install.sh --docker --yes
 ```
@@ -93,7 +93,7 @@ are for air-gapped hosts, CI and people who want to own the build.
 ### 3.1 Option 1 — One-click install script
 
 ```bash
-git clone https://github.com/RuoJi6/ARTEX.git ARTEX-InsBhrs
+git clone https://github.com/ibsoft/ARTEX.git ARTEX-InsBhrs
 cd ARTEX-InsBhrs
 ./install.sh
 ```
@@ -131,7 +131,7 @@ ARTEX_INSBHRS_SKIP_PULL=1 ./install.sh --docker --yes    # use local images
 ### 3.2 Option 2 — Docker Compose (manual)
 
 ```bash
-git clone https://github.com/RuoJi6/ARTEX.git ARTEX-InsBhrs
+git clone https://github.com/ibsoft/ARTEX.git ARTEX-InsBhrs
 cd ARTEX-InsBhrs
 cp .env.example .env
 $EDITOR .env          # set POSTGRES_PASSWORD, ARTEX_INSBHRS_HOST_DATA_DIR, ARTEX_INSBHRS_GATEWAY_TOKEN
@@ -148,8 +148,8 @@ docker compose logs -f artex-insbhrs
 | `postgres-roles` | `postgres:16-alpine` | Creates the non-superuser app account and moves the table ownership to it |
 | `docker-socket-proxy` | `tecnativa/docker-socket-proxy` | Socket proxy that only exposes the read-only endpoints the platform needs |
 | `artex-insbhrs-perms` | control-plane image | One-shot service that fixes the ownership of the mounted data directory |
-| `artex-insbhrs` | `ruoji6/artex-insbhrs:<tag>` | The console, the API and the recording proxy |
-| `artex-insbhrs-gateway` | `ruoji6/artex-insbhrs-gateway:<tag>` | TUN/netstack transparent gateway for the raw sandbox traffic |
+| `artex-insbhrs` | `ibsoft/artex-insbhrs:<tag>` | The console, the API and the recording proxy |
+| `artex-insbhrs-gateway` | `ibsoft/artex-insbhrs-gateway:<tag>` | TUN/netstack transparent gateway for the raw sandbox traffic |
 
 Networks: `artex-insbhrs-internal` (the fixed-name internal network that always
 sorts first, so Docker publishes `8787`/`8788` on the control plane and not on
@@ -157,6 +157,15 @@ the sandbox bridge) and `artex-insbhrs-sandbox` (the sandbox bridge).
 Volumes: `pgdata` (the PostgreSQL data directory).
 
 Published ports: `8787:8787` (console + API) and `8788:8788` (recording proxy).
+
+> **The images have to exist under your own Docker Hub namespace.** The defaults
+> above point at `ibsoft/…` — the namespace this repository is published from.
+> Until the images are pushed (the release pipeline does that, using the
+> `ARTEX_INSBHRS_DOCKER_IMAGE` Actions variable as `<dockerhub-user>/<image>`),
+> either publish them under those names or override the three variables in
+> `.env` with the namespace you actually use. The three image names are
+> independent: the control plane, the gateway and the sandbox are separate
+> repositories.
 
 #### Common Compose commands
 
@@ -176,10 +185,10 @@ docker compose pull && docker compose up -d # pull new images and recreate
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `ARTEX_INSBHRS_IMAGE` | `ruoji6/artex-insbhrs` | Control-plane image |
+| `ARTEX_INSBHRS_IMAGE` | `ibsoft/artex-insbhrs` | Control-plane image |
 | `ARTEX_INSBHRS_TAG` | `latest` | Tag of the control-plane image |
-| `ARTEX_INSBHRS_GATEWAY_IMAGE` | `ruoji6/artex-insbhrs-gateway` | Transparent gateway image |
-| `ARTEX_INSBHRS_SANDBOX_IMAGE` | `ruoji6/artex-insbhrs-sandbox:latest` | Sandbox task image |
+| `ARTEX_INSBHRS_GATEWAY_IMAGE` | `ibsoft/artex-insbhrs-gateway` | Transparent gateway image |
+| `ARTEX_INSBHRS_SANDBOX_IMAGE` | `ibsoft/artex-insbhrs-sandbox:latest` | Sandbox task image |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `artex-insbhrs` / — / `artex-insbhrs` | Superuser of the PostgreSQL instance |
 | `ARTEX_INSBHRS_PG_APP_USER` | `artex_insbhrs_app` | Non-superuser account the control plane connects with; **must differ from `POSTGRES_USER`** |
 | `ARTEX_INSBHRS_PG_APP_PASSWORD` | *(generated)* | Password of the application account |
@@ -233,7 +242,7 @@ docker compose pull && docker compose up -d # pull new images and recreate
 ### 3.3 Option 3 — Prebuilt binaries
 
 Download the archive for your platform from the
-[Releases](https://github.com/RuoJi6/ARTEX/releases) page, verify it against
+[Releases](https://github.com/ibsoft/ARTEX/releases) page, verify it against
 `SHA256SUMS`, and unpack it. You get `artex-insbhrs` + `start.sh`
 (`start.bat` on Windows) + `skills/` + `config.example.json`.
 
@@ -315,7 +324,7 @@ isolation boundary — use it only on a disposable machine.
 ### 3.6 Windows
 
 ```bat
-git clone https://github.com/RuoJi6/ARTEX.git ARTEX-InsBhrs
+git clone https://github.com/ibsoft/ARTEX.git ARTEX-InsBhrs
 cd ARTEX-InsBhrs
 start.bat
 ```
@@ -577,14 +586,13 @@ new version and refreshes itself.
 > // because a configurable update source is a remote code execution channel for
 > // anyone who can change the configuration, and a penetration testing
 > // platform must not offer that hole.
-> const Repo = "RuoJi6/ARTEX"
+> const Repo = "ibsoft/ARTEX"
 > ```
 >
 > The updater downloads `<asset-name>` from that repository's latest formal
 > release, where the asset name is `artex-insbhrs-<version>-<os>-<arch>.zip`
-> (the same name `build.sh --release` produces). Point `Repo` at the repository
-> that actually publishes those archives, and publish them under the same
-> names, or the in-app update cannot find an asset. A build whose
+> (the same name `build.sh --release` produces). Publish the archives under
+> exactly those names, or the in-app update cannot find an asset. A build whose
 > `ARTEX_INSBHRS_BUILD_VERSION` is not a published formal release disables the
 > one-click update entirely and only the manual paths below work.
 
