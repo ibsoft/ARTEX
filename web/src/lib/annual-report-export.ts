@@ -367,7 +367,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
 
     ctx.fillStyle = skin === "terminal" ? "#6EE7B7" : "#A1A1AA";
     ctx.font = `700 20px ${fontSans}`;
-    ctx.fillText(`@ARTEX · ${personaLabel}`, 44, 362);
+    ctx.fillText(`@ARTEX-InsBhrs · ${personaLabel}`, 44, 362);
 
     // Mini 26x7 yearly heatmap
     const heatLevels = buildHeatmapLevels(report, 26, 7);
@@ -379,7 +379,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     ctx.fill();
     ctx.fillStyle = skin === "terminal" ? "#86EFAC" : "#E4E4E7";
     ctx.font = `700 16px ${fontMono}`;
-    ctx.fillText(`ARTEX ${report.year} WRAPPED`, 68, 607);
+    ctx.fillText(`ARTEX-InsBhrs ${report.year} WRAPPED`, 68, 607);
 
     ctx.fillStyle = "#71717A";
     ctx.font = `600 12px ${fontMono}`;
@@ -624,7 +624,7 @@ export function renderAnnualShareCardDataURL(report: AnnualReport, opts: RenderA
     // Footer
     ctx.fillStyle = skin === "terminal" ? "#86EFAC" : "#E4E4E7";
     ctx.font = `700 18px ${fontMono}`;
-    ctx.fillText(`ARTEX ${report.year} WRAPPED`, 54, 1312);
+    ctx.fillText(`ARTEX-InsBhrs ${report.year} WRAPPED`, 54, 1312);
     ctx.fillStyle = "#71717A";
     ctx.font = `600 15px ${fontMono}`;
     const priv = "COUNT-ONLY · ZERO SENSITIVE DATA";
@@ -652,7 +652,7 @@ export function buildAnnualMarkdownSummary(
     .join(", ");
 
   const lines = [
-    `# ARTEX ${report.year} Annual Wrapped`,
+    `# ARTEX-InsBhrs ${report.year} Annual Wrapped`,
     "",
     `> Count-only summary (zero domains, IPs, companies, task names, or finding titles)`,
     "",

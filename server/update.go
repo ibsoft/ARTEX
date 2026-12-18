@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/selfupdate"
+	"github.com/Autumn-27/artex-insbhrs/selfupdate"
 )
 
 // The HTTP side of the one-click update in the UI. The actual download /
@@ -143,7 +143,7 @@ type updateProgress struct {
 //
 // running doubles as the mutex: while an upgrade is in progress another
 // POST /api/update/apply gets a 409 right away, so two goroutines never write
-// to the same artex.new at the same time.
+// to the same artex-insbhrs.new at the same time.
 type updateHub struct {
 	mu      sync.Mutex
 	running bool
@@ -224,7 +224,7 @@ func (h *updateHub) subscribe() (<-chan updateProgress, func()) {
 	}
 }
 
-// detectDeployDir derives the host deployment directory from ARTEX_HOST_DATA_DIR
+// detectDeployDir derives the host deployment directory from ARTEX_INSBHRS_HOST_DATA_DIR
 // (the standard deployment is <deploy_dir>/data). It only returns the parent
 // directory when the path is absolute, not the example placeholder and its last
 // path element is named data, so that it does not report anything by mistake.
@@ -234,7 +234,7 @@ func detectDeployDir(hostDataDir string) string {
 		return ""
 	}
 	clean := filepath.Clean(raw)
-	if !filepath.IsAbs(clean) || clean == "/path/to/ARTEX/data" || filepath.Base(clean) != "data" {
+	if !filepath.IsAbs(clean) || clean == "/path/to/ARTEX-InsBhrs/data" || filepath.Base(clean) != "data" {
 		return ""
 	}
 	dir := filepath.Dir(clean)
@@ -272,8 +272,8 @@ func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
 		"rolled_back": boot.RolledBack,
 	}
 	if mode == "docker" {
-		out["deploy_tag"] = strings.TrimSpace(os.Getenv("ARTEX_TAG"))
-		if dir := detectDeployDir(os.Getenv("ARTEX_HOST_DATA_DIR")); dir != "" {
+		out["deploy_tag"] = strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_TAG"))
+		if dir := detectDeployDir(os.Getenv("ARTEX_INSBHRS_HOST_DATA_DIR")); dir != "" {
 			out["deploy_dir"] = dir
 		}
 	}
@@ -384,7 +384,7 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 202, map[string]any{"ok": true, "target": rel.TagName})
 }
 
-// updateRollback rolls back to the previous version on demand (the artex.old
+// updateRollback rolls back to the previous version on demand (the artex-insbhrs.old
 // that was backed up before the swap).
 func (s *Server) updateRollback(w http.ResponseWriter, r *http.Request) {
 	if _, running := updHub.snapshot(); running {

@@ -14,18 +14,18 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Autumn-27/artex/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
 const (
-	backgroundArg            = "--artex-internal-background-tool"
-	backgroundExe            = "_ARTEX_BG_EXE"
-	backgroundCommand        = "_ARTEX_BG_COMMAND"
-	backgroundTimeout        = "_ARTEX_BG_TIMEOUT"
-	backgroundCgroup         = "_ARTEX_BG_CGROUP"
-	backgroundSandboxScope   = "_ARTEX_BG_SANDBOX_SCOPE"
-	backgroundSandboxOwner   = "_ARTEX_BG_SANDBOX_OWNER"
-	backgroundSandboxWorkDir = "_ARTEX_BG_SANDBOX_WORKDIR"
+	backgroundArg            = "--artex-insbhrs-internal-background-tool"
+	backgroundExe            = "_ARTEX_INSBHRS_BG_EXE"
+	backgroundCommand        = "_ARTEX_INSBHRS_BG_COMMAND"
+	backgroundTimeout        = "_ARTEX_INSBHRS_BG_TIMEOUT"
+	backgroundCgroup         = "_ARTEX_INSBHRS_BG_CGROUP"
+	backgroundSandboxScope   = "_ARTEX_INSBHRS_BG_SANDBOX_SCOPE"
+	backgroundSandboxOwner   = "_ARTEX_INSBHRS_BG_SANDBOX_OWNER"
+	backgroundSandboxWorkDir = "_ARTEX_INSBHRS_BG_SANDBOX_WORKDIR"
 	outputLimitNote          = "\n\n[output truncated at capture limit]"
 )
 // The SDK's task manager only accepts a shell command, not an exec hook. Its
@@ -154,16 +154,16 @@ func runGuardedBashBackgroundSandbox(tc *actool.ToolContext, mgr *sandbox.Manage
 		backgroundSandboxScope+"="+string(target.Scope),
 		backgroundSandboxOwner+"="+target.OwnerID,
 		backgroundSandboxWorkDir+"="+containerWorkDir,
-		"ARTEX_SANDBOX_MODE=docker",
-		"ARTEX_DOCKER_HOST="+sbCfg.DockerHost,
-		"ARTEX_DOCKER_PROXY_TOKEN="+sbCfg.DockerToken,
-		"ARTEX_SANDBOX_IMAGE="+sbCfg.Image,
-		"ARTEX_SANDBOX_NETWORK="+sbCfg.Network,
-		"ARTEX_SANDBOX_RUNTIME="+sbCfg.Runtime,
-		"ARTEX_SANDBOX_USER="+sbCfg.User,
-		"ARTEX_SANDBOX_INSTANCE="+sbCfg.InstanceID,
-		"ARTEX_HOST_DATA_DIR="+sbCfg.HostDataDir,
-		"_ARTEX_BG_DATA_DIR="+sbCfg.DataDir,
+		"ARTEX_INSBHRS_SANDBOX_MODE=docker",
+		"ARTEX_INSBHRS_DOCKER_HOST="+sbCfg.DockerHost,
+		"ARTEX_INSBHRS_DOCKER_PROXY_TOKEN="+sbCfg.DockerToken,
+		"ARTEX_INSBHRS_SANDBOX_IMAGE="+sbCfg.Image,
+		"ARTEX_INSBHRS_SANDBOX_NETWORK="+sbCfg.Network,
+		"ARTEX_INSBHRS_SANDBOX_RUNTIME="+sbCfg.Runtime,
+		"ARTEX_INSBHRS_SANDBOX_USER="+sbCfg.User,
+		"ARTEX_INSBHRS_SANDBOX_INSTANCE="+sbCfg.InstanceID,
+		"ARTEX_INSBHRS_HOST_DATA_DIR="+sbCfg.HostDataDir,
+		"_ARTEX_INSBHRS_BG_DATA_DIR="+sbCfg.DataDir,
 		EnvToolMemoryLimitMB+"="+strconv.Itoa(cfg.MemoryLimitMB),
 		EnvToolPidsLimit+"="+strconv.Itoa(cfg.PidsLimit),
 	)
@@ -190,8 +190,8 @@ func runGuardedBashBackgroundSandbox(tc *actool.ToolContext, mgr *sandbox.Manage
 }
 
 func runBackgroundHelperSandbox(cfg Config, target sandbox.Target, workDir, command string, timeout time.Duration) int {
-	dataDir := os.Getenv("_ARTEX_BG_DATA_DIR")
-	_ = os.Unsetenv("_ARTEX_BG_DATA_DIR")
+	dataDir := os.Getenv("_ARTEX_INSBHRS_BG_DATA_DIR")
+	_ = os.Unsetenv("_ARTEX_INSBHRS_BG_DATA_DIR")
 	sbCfg := sandbox.ConfigFromEnv(dataDir, "")
 	mgr, err := sandbox.New(sbCfg)
 	if err != nil {

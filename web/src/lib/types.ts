@@ -1,4 +1,4 @@
-// ARTEX domain model — types used across the UI.
+// ARTEX-InsBhrs domain model — types used across the UI.
 // Derived from the functional spec (section 7: key data shapes).
 
 export type TaskStatus = "created" | "queued" | "running" | "paused" | "done" | "failed" | "timeout";
@@ -1818,13 +1818,13 @@ export interface UpdateCheck {
   /** How the app runs. Under docker an in-place upgrade only touches the container's writable layer; recreating the container falls back to the image version. */
   mode: "docker" | "binary";
   os: string;
-  /** The ARTEX_TAG passed in from .env for docker deployments (may be empty, "latest" or a fixed version). */
+  /** The ARTEX_INSBHRS_TAG passed in from .env for docker deployments (may be empty, "latest" or a fixed version). */
   deploy_tag?: string;
   /** The host deployment directory derived for docker deployments (contains update.sh and docker-compose.yml). */
   deploy_dir?: string;
   arch: string;
   repo: string;
-  /** Whether a previous version is available to roll back to (artex.old). */
+  /** Whether a previous version is available to roll back to (artex-insbhrs.old). */
   has_backup: boolean;
   /** The conclusion of the self-update bootstrap at this startup (upgrade failed / rolled back, …); empty when nothing happened. */
   boot_notice?: string;

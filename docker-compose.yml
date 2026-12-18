@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-artex}
+      POSTGRES_USER: ${POSTGRES_USER:-artex-insbhrs}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-artex}
+      POSTGRES_DB: ${POSTGRES_DB:-artex-insbhrs}
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
-      - artex-internal
+      - artex-insbhrs-internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artex} -d ${POSTGRES_DB:-artex}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artex-insbhrs} -d ${POSTGRES_DB:-artex-insbhrs}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -20,35 +20,35 @@ services:
   # policy validation, exposing only the minimal endpoints needed to manage
   # sandbox containers. It forces non-root, unprivileged execution, disables host
   # namespaces, restricts data-directory mounts, and only allows operating on
-  # artex-sbx-* sandbox containers.
-  # This service joins only the artex-internal network, never artex-sandbox, and
+  # artex-insbhrs-sbx-* sandbox containers.
+  # This service joins only the artex-insbhrs-internal network, never artex-insbhrs-sandbox, and
   # does not publish port 2375 on the host.
   docker-socket-proxy:
-    image: ${ARTEX_IMAGE:-ruoji6/artex}:${ARTEX_TAG:-latest}
-    entrypoint: ["/app/artex"]
+    image: ${ARTEX_INSBHRS_IMAGE:-ruoji6/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
+    entrypoint: ["/app/artex-insbhrs"]
     command: ["docker-proxy"]
     environment:
       TZ: Asia/Shanghai
-      ARTEX_DOCKER_PROXY_LISTEN: ":2375"
-      ARTEX_DOCKER_PROXY_SOCKET: "/var/run/docker.sock"
-      ARTEX_DOCKER_PROXY_TOKEN: ${ARTEX_DOCKER_PROXY_TOKEN:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
-      ARTEX_HOST_DATA_DIR: ${ARTEX_HOST_DATA_DIR:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
-      ARTEX_SANDBOX_NETWORK: ${ARTEX_SANDBOX_NETWORK:-artex-sandbox}
-      ARTEX_SANDBOX_ALLOW_NET_RAW: ${ARTEX_SANDBOX_ALLOW_NET_RAW:-true}
-      ARTEX_SANDBOX_RUNTIME: ${ARTEX_SANDBOX_RUNTIME:-}
-      # Must match ARTEX_SANDBOX_USER of the artex service; the proxy only allows this one uid:gid.
-      ARTEX_SANDBOX_USER: ${ARTEX_SANDBOX_USER:-1000:1000}
+      ARTEX_INSBHRS_DOCKER_PROXY_LISTEN: ":2375"
+      ARTEX_INSBHRS_DOCKER_PROXY_SOCKET: "/var/run/docker.sock"
+      ARTEX_INSBHRS_DOCKER_PROXY_TOKEN: ${ARTEX_INSBHRS_DOCKER_PROXY_TOKEN:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
+      ARTEX_INSBHRS_HOST_DATA_DIR: ${ARTEX_INSBHRS_HOST_DATA_DIR:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
+      ARTEX_INSBHRS_SANDBOX_NETWORK: ${ARTEX_INSBHRS_SANDBOX_NETWORK:-artex-insbhrs-sandbox}
+      ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW: ${ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW:-true}
+      ARTEX_INSBHRS_SANDBOX_RUNTIME: ${ARTEX_INSBHRS_SANDBOX_RUNTIME:-}
+      # Must match ARTEX_INSBHRS_SANDBOX_USER of the artex-insbhrs service; the proxy only allows this one uid:gid.
+      ARTEX_INSBHRS_SANDBOX_USER: ${ARTEX_INSBHRS_SANDBOX_USER:-1000:1000}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # Mount the host data directory read-only (same path) so the proxy can Lstat
       # each level of the bind source and reject symlink escapes.
-      - ${ARTEX_HOST_DATA_DIR}:${ARTEX_HOST_DATA_DIR}:ro
+      - ${ARTEX_INSBHRS_HOST_DATA_DIR}:${ARTEX_INSBHRS_HOST_DATA_DIR}:ro
     networks:
-      artex-internal:
+      artex-insbhrs-internal:
         aliases:
           - docker-socket-proxy
     healthcheck:
-      test: ["CMD-SHELL", "curl --noproxy '*' -fsS --max-time 3 -H \"X-Artex-Docker-Token: $${ARTEX_DOCKER_PROXY_TOKEN}\" http://127.0.0.1:2375/_ping >/dev/null"]
+      test: ["CMD-SHELL", "curl --noproxy '*' -fsS --max-time 3 -H \"X-Artex-InsBhrs-Docker-Token: $${ARTEX_INSBHRS_DOCKER_PROXY_TOKEN}\" http://127.0.0.1:2375/_ping >/dev/null"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -66,7 +66,7 @@ services:
     restart: unless-stopped
 
   # One-shot: split the PostgreSQL application account into a non-superuser
-  # (artex only receives the DSN of that account).
+  # (artex-insbhrs only receives the DSN of that account).
   # The superuser password exists only in postgres and this container, so even a
   # compromised control plane cannot run COPY ... FROM PROGRAM.
   # Idempotent: every up ensures the role exists, the password matches, and the
@@ -78,16 +78,16 @@ services:
         condition: service_healthy
     environment:
       PGHOST: postgres
-      PGUSER: ${POSTGRES_USER:-artex}
+      PGUSER: ${POSTGRES_USER:-artex-insbhrs}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-      PGDATABASE: ${POSTGRES_DB:-artex}
-      APP_USER: ${ARTEX_PG_APP_USER:-artex_app}
-      APP_PASSWORD: ${ARTEX_PG_APP_PASSWORD:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
+      PGDATABASE: ${POSTGRES_DB:-artex-insbhrs}
+      APP_USER: ${ARTEX_INSBHRS_PG_APP_USER:-artex_insbhrs_app}
+      APP_PASSWORD: ${ARTEX_INSBHRS_PG_APP_PASSWORD:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
         if [ "$$APP_USER" = "$$PGUSER" ]; then
-          echo "ARTEX_PG_APP_USER must differ from POSTGRES_USER" >&2; exit 1
+          echo "ARTEX_INSBHRS_PG_APP_USER must differ from POSTGRES_USER" >&2; exit 1
         fi
         psql -v ON_ERROR_STOP=1 -v app="$$APP_USER" -v pw="$$APP_PASSWORD" <<'SQL'
         SET lock_timeout = '60s';
@@ -103,33 +103,33 @@ services:
         SELECT format('ALTER TYPE %s OWNER TO %I', t.oid::regtype, :'app') FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typtype IN ('e', 'd', 'r', 'm') \gexec
         SQL
     networks:
-      - artex-internal
+      - artex-insbhrs-internal
     restart: "no"
 
-  # One-shot: migrate the owner of ./data and ./skills to ARTEX_RUN_AS (the
+  # One-shot: migrate the owner of ./data and ./skills to ARTEX_INSBHRS_RUN_AS (the
   # control plane runs under that non-root identity).
   # GNU chown -R does not follow symlinks by default and traverses via file
   # descriptors, so symlinks pre-created by the sandbox cannot lure chown outside
   # the data directory.
   # The data directory is migrated in one go only when its owner changes (tracked
-  # in .artex-owner); skills is tiny and corrected on every run.
-  artex-perms:
-    image: ${ARTEX_IMAGE:-ruoji6/artex}:${ARTEX_TAG:-latest}
+  # in .artex-insbhrs-owner); skills is tiny and corrected on every run.
+  artex-insbhrs-perms:
+    image: ${ARTEX_INSBHRS_IMAGE:-ruoji6/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
     user: "0:0"
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        case "$$ARTEX_RUN_AS" in
-          0|0:*|*:0|"") echo "ARTEX_RUN_AS must be a non-root uid:gid" >&2; exit 1 ;;
+        case "$$ARTEX_INSBHRS_RUN_AS" in
+          0|0:*|*:0|"") echo "ARTEX_INSBHRS_RUN_AS must be a non-root uid:gid" >&2; exit 1 ;;
         esac
-        if [ "$$(cat /app/data/.artex-owner 2>/dev/null || true)" != "$$ARTEX_RUN_AS" ]; then
-          chown -R "$$ARTEX_RUN_AS" /app/data
-          echo "$$ARTEX_RUN_AS" > /app/data/.artex-owner
+        if [ "$$(cat /app/data/.artex-insbhrs-owner 2>/dev/null || true)" != "$$ARTEX_INSBHRS_RUN_AS" ]; then
+          chown -R "$$ARTEX_INSBHRS_RUN_AS" /app/data
+          echo "$$ARTEX_INSBHRS_RUN_AS" > /app/data/.artex-insbhrs-owner
         fi
-        chown "$$ARTEX_RUN_AS" /app/data /app/data/.artex-owner
-        chown -R "$$ARTEX_RUN_AS" /app/skills
+        chown "$$ARTEX_INSBHRS_RUN_AS" /app/data /app/data/.artex-insbhrs-owner
+        chown -R "$$ARTEX_INSBHRS_RUN_AS" /app/skills
     environment:
-      ARTEX_RUN_AS: ${ARTEX_RUN_AS:-1000:1000}
+      ARTEX_INSBHRS_RUN_AS: ${ARTEX_INSBHRS_RUN_AS:-1000:1000}
     volumes:
       - ./data:/app/data
       - ./skills:/app/skills
@@ -141,11 +141,11 @@ services:
       - DAC_READ_SEARCH
     restart: "no"
 
-  artex:
-    image: ${ARTEX_IMAGE:-ruoji6/artex}:${ARTEX_TAG:-latest}
-    # The control plane does not run as root (it must match ARTEX_SANDBOX_USER so
+  artex-insbhrs:
+    image: ${ARTEX_INSBHRS_IMAGE:-ruoji6/artex-insbhrs}:${ARTEX_INSBHRS_TAG:-latest}
+    # The control plane does not run as root (it must match ARTEX_INSBHRS_SANDBOX_USER so
     # it can read and write the workspace files produced by the sandbox).
-    user: ${ARTEX_RUN_AS:-1000:1000}
+    user: ${ARTEX_INSBHRS_RUN_AS:-1000:1000}
     depends_on:
       postgres:
         condition: service_healthy
@@ -153,61 +153,61 @@ services:
         condition: service_healthy
       postgres-roles:
         condition: service_completed_successfully
-      artex-perms:
+      artex-insbhrs-perms:
         condition: service_completed_successfully
     environment:
       TZ: Asia/Shanghai
-      ARTEX_TAG: ${ARTEX_TAG:-}
+      ARTEX_INSBHRS_TAG: ${ARTEX_INSBHRS_TAG:-}
       # Non-superuser application account (created by postgres-roles); the
       # superuser password never enters the control plane container.
-      ARTEX_PG_DSN: postgres://${ARTEX_PG_APP_USER:-artex_app}:${ARTEX_PG_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-artex}?sslmode=disable
+      ARTEX_INSBHRS_PG_DSN: postgres://${ARTEX_INSBHRS_PG_APP_USER:-artex_insbhrs_app}:${ARTEX_INSBHRS_PG_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-artex-insbhrs}?sslmode=disable
       HOME: /tmp
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      ARTEX_LLM_PROVIDER: ${ARTEX_LLM_PROVIDER:-}
-      ARTEX_LLM_MODEL: ${ARTEX_LLM_MODEL:-}
-      ARTEX_LLM_BASE_URL: ${ARTEX_LLM_BASE_URL:-}
-      ARTEX_LLM_PROXY: ${ARTEX_LLM_PROXY:-}
-      ARTEX_HTTP_USER_AGENT: ${ARTEX_HTTP_USER_AGENT:-}
-      ARTEX_TOOL_MEMORY_LIMIT_MB: ${ARTEX_TOOL_MEMORY_LIMIT_MB:-}
-      ARTEX_TOOL_TIMEOUT_S: ${ARTEX_TOOL_TIMEOUT_S:-}
-      ARTEX_TOOL_PIDS_LIMIT: ${ARTEX_TOOL_PIDS_LIMIT:-}
+      ARTEX_INSBHRS_LLM_PROVIDER: ${ARTEX_INSBHRS_LLM_PROVIDER:-}
+      ARTEX_INSBHRS_LLM_MODEL: ${ARTEX_INSBHRS_LLM_MODEL:-}
+      ARTEX_INSBHRS_LLM_BASE_URL: ${ARTEX_INSBHRS_LLM_BASE_URL:-}
+      ARTEX_INSBHRS_LLM_PROXY: ${ARTEX_INSBHRS_LLM_PROXY:-}
+      ARTEX_INSBHRS_HTTP_USER_AGENT: ${ARTEX_INSBHRS_HTTP_USER_AGENT:-}
+      ARTEX_INSBHRS_TOOL_MEMORY_LIMIT_MB: ${ARTEX_INSBHRS_TOOL_MEMORY_LIMIT_MB:-}
+      ARTEX_INSBHRS_TOOL_TIMEOUT_S: ${ARTEX_INSBHRS_TOOL_TIMEOUT_S:-}
+      ARTEX_INSBHRS_TOOL_PIDS_LIMIT: ${ARTEX_INSBHRS_TOOL_PIDS_LIMIT:-}
       # Sandbox container isolation settings (sub-agent Bash / files / scripts /
       # Playwright run inside dedicated containers)
-      ARTEX_SANDBOX_MODE: ${ARTEX_SANDBOX_MODE:-docker}
-      ARTEX_DOCKER_HOST: ${ARTEX_DOCKER_HOST:-http://docker-socket-proxy:2375}
-      ARTEX_DOCKER_PROXY_TOKEN: ${ARTEX_DOCKER_PROXY_TOKEN:-}
+      ARTEX_INSBHRS_SANDBOX_MODE: ${ARTEX_INSBHRS_SANDBOX_MODE:-docker}
+      ARTEX_INSBHRS_DOCKER_HOST: ${ARTEX_INSBHRS_DOCKER_HOST:-http://docker-socket-proxy:2375}
+      ARTEX_INSBHRS_DOCKER_PROXY_TOKEN: ${ARTEX_INSBHRS_DOCKER_PROXY_TOKEN:-}
       # Set to 1.43 for host Docker older than 25; leave empty to use the default 1.44
-      ARTEX_DOCKER_API_VERSION: ${ARTEX_DOCKER_API_VERSION:-}
-      ARTEX_SANDBOX_IMAGE: ${ARTEX_SANDBOX_IMAGE:-ruoji6/artex-sandbox:latest}
-      ARTEX_SANDBOX_NETWORK: ${ARTEX_SANDBOX_NETWORK:-artex-sandbox}
-      ARTEX_SANDBOX_RUNTIME: ${ARTEX_SANDBOX_RUNTIME:-}
-      ARTEX_SANDBOX_USER: ${ARTEX_SANDBOX_USER:-1000:1000}
-      # auto probes the artex-sandbox bridge gateway address automatically (e.g.
+      ARTEX_INSBHRS_DOCKER_API_VERSION: ${ARTEX_INSBHRS_DOCKER_API_VERSION:-}
+      ARTEX_INSBHRS_SANDBOX_IMAGE: ${ARTEX_INSBHRS_SANDBOX_IMAGE:-ruoji6/artex-insbhrs-sandbox:latest}
+      ARTEX_INSBHRS_SANDBOX_NETWORK: ${ARTEX_INSBHRS_SANDBOX_NETWORK:-artex-insbhrs-sandbox}
+      ARTEX_INSBHRS_SANDBOX_RUNTIME: ${ARTEX_INSBHRS_SANDBOX_RUNTIME:-}
+      ARTEX_INSBHRS_SANDBOX_USER: ${ARTEX_INSBHRS_SANDBOX_USER:-1000:1000}
+      # auto probes the artex-insbhrs-sandbox bridge gateway address automatically (e.g.
       # http://172.30.0.1:8788), compatible with enable_icc=false
-      ARTEX_SANDBOX_PROXY_URL: ${ARTEX_SANDBOX_PROXY_URL:-auto}
-      ARTEX_HOST_DATA_DIR: ${ARTEX_HOST_DATA_DIR:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
-      ARTEX_SANDBOX_MEMORY_MB: ${ARTEX_SANDBOX_MEMORY_MB:-2048}
-      ARTEX_SANDBOX_CPUS: ${ARTEX_SANDBOX_CPUS:-2}
-      ARTEX_SANDBOX_PIDS_LIMIT: ${ARTEX_SANDBOX_PIDS_LIMIT:-256}
-      ARTEX_SANDBOX_SHM_MB: ${ARTEX_SANDBOX_SHM_MB:-512}
-      ARTEX_SANDBOX_AUTO_STOP: ${ARTEX_SANDBOX_AUTO_STOP:-true}
-      ARTEX_SANDBOX_SESSION_IDLE_MIN: ${ARTEX_SANDBOX_SESSION_IDLE_MIN:-20}
+      ARTEX_INSBHRS_SANDBOX_PROXY_URL: ${ARTEX_INSBHRS_SANDBOX_PROXY_URL:-auto}
+      ARTEX_INSBHRS_HOST_DATA_DIR: ${ARTEX_INSBHRS_HOST_DATA_DIR:?New config not initialized - run ./update.sh --upgrade again (it fills in .env automatically)}
+      ARTEX_INSBHRS_SANDBOX_MEMORY_MB: ${ARTEX_INSBHRS_SANDBOX_MEMORY_MB:-2048}
+      ARTEX_INSBHRS_SANDBOX_CPUS: ${ARTEX_INSBHRS_SANDBOX_CPUS:-2}
+      ARTEX_INSBHRS_SANDBOX_PIDS_LIMIT: ${ARTEX_INSBHRS_SANDBOX_PIDS_LIMIT:-256}
+      ARTEX_INSBHRS_SANDBOX_SHM_MB: ${ARTEX_INSBHRS_SANDBOX_SHM_MB:-512}
+      ARTEX_INSBHRS_SANDBOX_AUTO_STOP: ${ARTEX_INSBHRS_SANDBOX_AUTO_STOP:-true}
+      ARTEX_INSBHRS_SANDBOX_SESSION_IDLE_MIN: ${ARTEX_INSBHRS_SANDBOX_SESSION_IDLE_MIN:-20}
       # Allow nmap/nping/ping inside the sandbox to use CAP_NET_RAW through
       # file capabilities (ordinary processes keep CapEff=0); set to false when
       # running an untrusted custom image to force no-new-privileges:true
-      ARTEX_SANDBOX_ALLOW_NET_RAW: ${ARTEX_SANDBOX_ALLOW_NET_RAW:-true}
-      ARTEX_PROXY_BLOCK_PRIVATE: ${ARTEX_PROXY_BLOCK_PRIVATE:-false}
+      ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW: ${ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW:-true}
+      ARTEX_INSBHRS_PROXY_BLOCK_PRIVATE: ${ARTEX_INSBHRS_PROXY_BLOCK_PRIVATE:-false}
       # Host LAN addresses. Other ports on these addresses can still be scanned;
       # :8787 / :8788 are rejected by the recording proxy so that the sandbox
       # cannot reach the management port through the proxy.
-      ARTEX_PROXY_PROTECT_IPS: ${ARTEX_PROXY_PROTECT_IPS:-}
+      ARTEX_INSBHRS_PROXY_PROTECT_IPS: ${ARTEX_INSBHRS_PROXY_PROTECT_IPS:-}
       # Full-traffic transparent proxy gateway settings (#218 Phase 3: shares the
-      # auth token with artex-gateway)
-      ARTEX_SANDBOX_TRANSPARENT: ${ARTEX_SANDBOX_TRANSPARENT:-true}
-      ARTEX_SANDBOX_DNS: ${ARTEX_SANDBOX_DNS:-}
-      ARTEX_GATEWAY_TOKEN: ${ARTEX_GATEWAY_TOKEN:-}
+      # auth token with artex-insbhrs-gateway)
+      ARTEX_INSBHRS_SANDBOX_TRANSPARENT: ${ARTEX_INSBHRS_SANDBOX_TRANSPARENT:-true}
+      ARTEX_INSBHRS_SANDBOX_DNS: ${ARTEX_INSBHRS_SANDBOX_DNS:-}
+      ARTEX_INSBHRS_GATEWAY_TOKEN: ${ARTEX_INSBHRS_GATEWAY_TOKEN:-}
     ports:
       - "8787:8787"
       - "8788:8788"
@@ -221,34 +221,34 @@ services:
       # image rebuild because the container reads the host copy.
       - ./skills:/app/skills
     networks:
-      - artex-internal
-      # Join the artex-sandbox L2 subnet directly to remove bridge SNAT so the
+      - artex-insbhrs-internal
+      # Join the artex-insbhrs-sandbox L2 subnet directly to remove bridge SNAT so the
       # recording proxy sees the real sandbox container source IP (#218).
-      # Requires scripts/artex-sandbox-firewall.sh to allow only the sandbox
+      # Requires scripts/artex-insbhrs-sandbox-firewall.sh to allow only the sandbox
       # bridge to reach this container's :8788 and to block the :8787 management port.
-      - artex-sandbox
+      - artex-insbhrs-sandbox
     # The main service no longer ships the heavy toolchain, so the resource caps
     # mainly apply to the control plane process
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: ${ARTEX_MEMORY_LIMIT:-2g}
-    memswap_limit: ${ARTEX_MEMORY_LIMIT:-2g}
-    pids_limit: ${ARTEX_PIDS_LIMIT:-512}
+    mem_limit: ${ARTEX_INSBHRS_MEMORY_LIMIT:-2g}
+    memswap_limit: ${ARTEX_INSBHRS_MEMORY_LIMIT:-2g}
+    pids_limit: ${ARTEX_INSBHRS_PIDS_LIMIT:-512}
     restart: unless-stopped
 
   # Standalone transparent proxy gateway (#218 Phase 3): only this container holds
-  # CAP_NET_ADMIN; it takes over all TCP / DNS / UDP traffic on the artex-sandbox
+  # CAP_NET_ADMIN; it takes over all TCP / DNS / UDP traffic on the artex-insbhrs-sandbox
   # bridge and blocks direct NAT to the outside world, while sandbox containers
   # stay non-root + CapDrop: ALL.
-  artex-gateway:
-    image: ${ARTEX_GATEWAY_IMAGE:-ruoji6/artex-gateway}:${ARTEX_TAG:-latest}
+  artex-insbhrs-gateway:
+    image: ${ARTEX_INSBHRS_GATEWAY_IMAGE:-ruoji6/artex-insbhrs-gateway}:${ARTEX_INSBHRS_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile.gateway
     depends_on:
-      artex:
+      artex-insbhrs:
         condition: service_started
     network_mode: host
     cap_add:
@@ -258,16 +258,16 @@ services:
       - /dev/net/tun:/dev/net/tun
     environment:
       TZ: Asia/Shanghai
-      ARTEX_GATEWAY_CONTROL_URL: http://127.0.0.1:8787
-      ARTEX_GATEWAY_MITM_ADDR: 127.0.0.1:8788
-      ARTEX_GATEWAY_TOKEN: ${ARTEX_GATEWAY_TOKEN:-}
-      ARTEX_GATEWAY_MODE: ${ARTEX_GATEWAY_MODE:-tun}
-      ARTEX_SANDBOX_SUBNET: ${ARTEX_SANDBOX_SUBNET:-172.30.0.0/16}
-      ARTEX_SANDBOX_GATEWAY: ${ARTEX_SANDBOX_GATEWAY:-172.30.0.1}
-      ARTEX_GATEWAY_TCP_PORT: ${ARTEX_GATEWAY_TCP_PORT:-15001}
-      ARTEX_GATEWAY_UDP_PORT: ${ARTEX_GATEWAY_UDP_PORT:-15002}
-      ARTEX_GATEWAY_DNS_PORT: ${ARTEX_GATEWAY_DNS_PORT:-15053}
-      ARTEX_GATEWAY_APPLY_IPTABLES: ${ARTEX_GATEWAY_APPLY_IPTABLES:-true}
+      ARTEX_INSBHRS_GATEWAY_CONTROL_URL: http://127.0.0.1:8787
+      ARTEX_INSBHRS_GATEWAY_MITM_ADDR: 127.0.0.1:8788
+      ARTEX_INSBHRS_GATEWAY_TOKEN: ${ARTEX_INSBHRS_GATEWAY_TOKEN:-}
+      ARTEX_INSBHRS_GATEWAY_MODE: ${ARTEX_INSBHRS_GATEWAY_MODE:-tun}
+      ARTEX_INSBHRS_SANDBOX_SUBNET: ${ARTEX_INSBHRS_SANDBOX_SUBNET:-172.30.0.0/16}
+      ARTEX_INSBHRS_SANDBOX_GATEWAY: ${ARTEX_INSBHRS_SANDBOX_GATEWAY:-172.30.0.1}
+      ARTEX_INSBHRS_GATEWAY_TCP_PORT: ${ARTEX_INSBHRS_GATEWAY_TCP_PORT:-15001}
+      ARTEX_INSBHRS_GATEWAY_UDP_PORT: ${ARTEX_INSBHRS_GATEWAY_UDP_PORT:-15002}
+      ARTEX_INSBHRS_GATEWAY_DNS_PORT: ${ARTEX_INSBHRS_GATEWAY_DNS_PORT:-15053}
+      ARTEX_INSBHRS_GATEWAY_APPLY_IPTABLES: ${ARTEX_INSBHRS_GATEWAY_APPLY_IPTABLES:-true}
     ulimits:
       nofile:
         soft: 65536
@@ -277,29 +277,29 @@ services:
     restart: unless-stopped
 
 networks:
-  artex-internal:
+  artex-insbhrs-internal:
     # Fixed name (without the compose project prefix). When a container joins
     # several networks, Docker picks the default route and port-publishing network
-    # in alphabetical order; if the deployment directory is named ARTEX, the
-    # generated artex_artex-internal would sort after artex-sandbox, causing
+    # in alphabetical order; if the deployment directory is named ARTEX-InsBhrs, the
+    # generated artex-insbhrs_artex-insbhrs-internal would sort after artex-insbhrs-sandbox, causing
     # 8787/8788 to be forwarded to the sandbox bridge so that external access
     # fails and local requests look like sandbox traffic. The fixed
-    # artex-internal name always sorts first.
-    name: artex-internal
+    # artex-insbhrs-internal name always sorts first.
+    name: artex-insbhrs-internal
     driver: bridge
-  artex-sandbox:
-    name: ${ARTEX_SANDBOX_NETWORK:-artex-sandbox}
+  artex-insbhrs-sandbox:
+    name: ${ARTEX_INSBHRS_SANDBOX_NETWORK:-artex-insbhrs-sandbox}
     driver: bridge
     ipam:
       config:
-        - subnet: ${ARTEX_SANDBOX_SUBNET:-172.30.0.0/16}
-          gateway: ${ARTEX_SANDBOX_GATEWAY:-172.30.0.1}
+        - subnet: ${ARTEX_INSBHRS_SANDBOX_SUBNET:-172.30.0.0/16}
+          gateway: ${ARTEX_INSBHRS_SANDBOX_GATEWAY:-172.30.0.1}
     driver_opts:
       # Disable container-to-container traffic inside the sandbox so that a
       # compromised task container cannot pivot to other task containers.
       # Sandboxes reach the :8788 recording proxy published on the host through
       # the bridge gateway.
-      # The host must also run scripts/artex-sandbox-firewall.sh to drop direct
+      # The host must also run scripts/artex-insbhrs-sandbox-firewall.sh to drop direct
       # access from the sandbox bridge to :8787, the internal network
       # (postgres / docker-socket-proxy) and 169.254.169.254.
       com.docker.network.bridge.enable_icc: "false"

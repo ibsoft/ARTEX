@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Shared library for ARTEX Docker deployment, rolling upgrades and safe rollback.
+# Shared library for ARTEX-InsBhrs Docker deployment, rolling upgrades and safe rollback.
 # Loaded by install.sh and update.sh; compatible with macOS Bash 3.2 and Linux Bash 4/5.
 
-DEPLOY_STATE_DIR="${ARTEX_DEPLOY_STATE_DIR:-.artex-deploy}"
+DEPLOY_STATE_DIR="${ARTEX_INSBHRS_DEPLOY_STATE_DIR:-.artex-insbhrs-deploy}"
 DEPLOY_SNAP_DIR="${DEPLOY_STATE_DIR}/snapshots"
-DEPLOY_MAX_SNAPSHOTS="${ARTEX_DEPLOY_MAX_SNAPSHOTS:-10}"
-COMPOSE_FILE="${ARTEX_COMPOSE_FILE:-docker-compose.yml}"
-HEALTH_CHECK_URL="${ARTEX_HEALTH_URL:-http://127.0.0.1:8787/api/health}"
-HEALTH_CHECK_TIMEOUT="${ARTEX_HEALTH_TIMEOUT:-60}"
+DEPLOY_MAX_SNAPSHOTS="${ARTEX_INSBHRS_DEPLOY_MAX_SNAPSHOTS:-10}"
+COMPOSE_FILE="${ARTEX_INSBHRS_COMPOSE_FILE:-docker-compose.yml}"
+HEALTH_CHECK_URL="${ARTEX_INSBHRS_HEALTH_URL:-http://127.0.0.1:8787/api/health}"
+HEALTH_CHECK_TIMEOUT="${ARTEX_INSBHRS_HEALTH_TIMEOUT:-60}"
 
-# ── Auto-select the script language by system timezone (zh / en; ARTEX_LANG overrides) ──
-# The detection is kept for compatibility (and for the ARTEX_LANG override), but all
+# ── Auto-select the script language by system timezone (zh / en; ARTEX_INSBHRS_LANG overrides) ──
+# The detection is kept for compatibility (and for the ARTEX_INSBHRS_LANG override), but all
 # script output is English now, so the selected value only documents the environment.
 detect_system_timezone(){
   local tz=""
@@ -33,7 +33,7 @@ detect_system_timezone(){
 
 detect_script_lang(){
   local override
-  override="$(printf '%s' "${ARTEX_LANG:-}" | tr '[:upper:]' '[:lower:]')"
+  override="$(printf '%s' "${ARTEX_INSBHRS_LANG:-}" | tr '[:upper:]' '[:lower:]')"
   case "$override" in
     zh|zh_*|zh-*) printf 'zh\n'; return 0 ;;
     en|en_*|en-*) printf 'en\n'; return 0 ;;
@@ -62,7 +62,7 @@ detect_script_lang(){
   printf 'en\n'
 }
 
-ARTEX_SCRIPT_LANG="$(detect_script_lang)"
+ARTEX_INSBHRS_SCRIPT_LANG="$(detect_script_lang)"
 
 msg(){
   printf '%s' "$1"
@@ -78,7 +78,7 @@ warn_l(){ warn "$1"; }
 die_l(){  die  "$1"; }
 ask(){
   local p="$1" d="${2:-}" a=""
-  if [ "${ARTEX_NONINTERACTIVE:-0}" = "1" ]; then
+  if [ "${ARTEX_INSBHRS_NONINTERACTIVE:-0}" = "1" ]; then
     echo "$d"
     return 0
   fi
@@ -204,7 +204,7 @@ init_base_env(){
 
 is_rollback_image_ref(){
   case "${1:-}" in
-    artex-rollback/*) return 0 ;;
+    artex-insbhrs-rollback/*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -216,29 +216,29 @@ is_snapshot_tag(){
   esac
 }
 
-# Restore the pinned rollback images (artex-rollback/*) to the upstream repository/tag so that a
-# subsequent ./update.sh --upgrade does not try to pull the local artex-rollback/* tag from Docker Hub.
+# Restore the pinned rollback images (artex-insbhrs-rollback/*) to the upstream repository/tag so that a
+# subsequent ./update.sh --upgrade does not try to pull the local artex-insbhrs-rollback/* tag from Docker Hub.
 unpin_rollback_env(){
   local file="${1:-.env}" cur up
-  cur="$(env_get ARTEX_IMAGE "$file")"
+  cur="$(env_get ARTEX_INSBHRS_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
-    up="$(env_get ARTEX_UPSTREAM_IMAGE "$file")"
-    env_set ARTEX_IMAGE "${up:-ruoji6/artex}" "$file"
+    up="$(env_get ARTEX_INSBHRS_UPSTREAM_IMAGE "$file")"
+    env_set ARTEX_INSBHRS_IMAGE "${up:-ruoji6/artex-insbhrs}" "$file"
   fi
-  cur="$(env_get ARTEX_GATEWAY_IMAGE "$file")"
+  cur="$(env_get ARTEX_INSBHRS_GATEWAY_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
-    up="$(env_get ARTEX_UPSTREAM_GATEWAY_IMAGE "$file")"
-    env_set ARTEX_GATEWAY_IMAGE "${up:-ruoji6/artex-gateway}" "$file"
+    up="$(env_get ARTEX_INSBHRS_UPSTREAM_GATEWAY_IMAGE "$file")"
+    env_set ARTEX_INSBHRS_GATEWAY_IMAGE "${up:-ruoji6/artex-insbhrs-gateway}" "$file"
   fi
-  cur="$(env_get ARTEX_SANDBOX_IMAGE "$file")"
+  cur="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE "$file")"
   if is_rollback_image_ref "$cur"; then
-    up="$(env_get ARTEX_UPSTREAM_SANDBOX_IMAGE "$file")"
-    env_set ARTEX_SANDBOX_IMAGE "${up:-ruoji6/artex-sandbox:latest}" "$file"
+    up="$(env_get ARTEX_INSBHRS_UPSTREAM_SANDBOX_IMAGE "$file")"
+    env_set ARTEX_INSBHRS_SANDBOX_IMAGE "${up:-ruoji6/artex-insbhrs-sandbox:latest}" "$file"
   fi
-  cur="$(env_get ARTEX_TAG "$file")"
+  cur="$(env_get ARTEX_INSBHRS_TAG "$file")"
   if is_snapshot_tag "$cur"; then
-    up="$(env_get ARTEX_UPSTREAM_TAG "$file")"
-    env_set ARTEX_TAG "${up:-latest}" "$file"
+    up="$(env_get ARTEX_INSBHRS_UPSTREAM_TAG "$file")"
+    env_set ARTEX_INSBHRS_TAG "${up:-latest}" "$file"
   fi
 }
 
@@ -246,8 +246,8 @@ unpin_rollback_env(){
 # Defaults to 172.30.0.0/16; when it overlaps a local NIC, route or existing Docker network, the first
 # free candidate subnet is used instead. The candidates avoid the Docker default address pools
 # (172.17-172.31 / 192.168.0.0/16) and 100.64.0.0/10 (CGNAT/Tailscale).
-ARTEX_DEFAULT_SANDBOX_SUBNET="172.30.0.0/16"
-ARTEX_SANDBOX_SUBNET_CANDIDATES="${ARTEX_SANDBOX_SUBNET_CANDIDATES:-172.30.0.0/16 10.230.0.0/16 10.231.0.0/16 10.232.0.0/16 10.233.0.0/16 10.234.0.0/16 10.235.0.0/16 10.236.0.0/16 10.237.0.0/16 10.238.0.0/16 10.239.0.0/16}"
+ARTEX_INSBHRS_DEFAULT_SANDBOX_SUBNET="172.30.0.0/16"
+ARTEX_INSBHRS_SANDBOX_SUBNET_CANDIDATES="${ARTEX_INSBHRS_SANDBOX_SUBNET_CANDIDATES:-172.30.0.0/16 10.230.0.0/16 10.231.0.0/16 10.232.0.0/16 10.233.0.0/16 10.234.0.0/16 10.235.0.0/16 10.236.0.0/16 10.237.0.0/16 10.238.0.0/16 10.239.0.0/16}"
 
 ipv4_to_int(){
   local o o1 o2 o3 o4 extra
@@ -317,14 +317,14 @@ list_host_used_cidrs(){
 
 ensure_sandbox_subnet(){
   local file="${1:-.env}" net cur_sub cur_gw existing e sub gw used cand u conflict picked=""
-  net="$(env_get ARTEX_SANDBOX_NETWORK "$file")"; [ -n "$net" ] || net="artex-sandbox"
+  net="$(env_get ARTEX_INSBHRS_SANDBOX_NETWORK "$file")"; [ -n "$net" ] || net="artex-insbhrs-sandbox"
 
   # 1. The user configured it manually: respect that choice and only fill in the missing gateway.
-  cur_sub="$(env_get ARTEX_SANDBOX_SUBNET "$file")"
+  cur_sub="$(env_get ARTEX_INSBHRS_SANDBOX_SUBNET "$file")"
   if [ -n "$cur_sub" ]; then
-    cur_gw="$(env_get ARTEX_SANDBOX_GATEWAY "$file")"
+    cur_gw="$(env_get ARTEX_INSBHRS_SANDBOX_GATEWAY "$file")"
     if [ -z "$cur_gw" ] && gw="$(cidr_first_host "$cur_sub")"; then
-      env_set ARTEX_SANDBOX_GATEWAY "$gw" "$file"
+      env_set ARTEX_INSBHRS_SANDBOX_GATEWAY "$gw" "$file"
     fi
     return 0
   fi
@@ -338,9 +338,9 @@ ensure_sandbox_subnet(){
     case "$sub" in *:*|"") continue ;; esac
     cidr_range "$sub" >/dev/null 2>&1 || continue
     [ -n "$gw" ] || gw="$(cidr_first_host "$sub")"
-    if [ "$sub" != "$ARTEX_DEFAULT_SANDBOX_SUBNET" ] || [ "$gw" != "$(cidr_first_host "$ARTEX_DEFAULT_SANDBOX_SUBNET")" ]; then
-      env_set ARTEX_SANDBOX_SUBNET "$sub" "$file"
-      env_set ARTEX_SANDBOX_GATEWAY "$gw" "$file"
+    if [ "$sub" != "$ARTEX_INSBHRS_DEFAULT_SANDBOX_SUBNET" ] || [ "$gw" != "$(cidr_first_host "$ARTEX_INSBHRS_DEFAULT_SANDBOX_SUBNET")" ]; then
+      env_set ARTEX_INSBHRS_SANDBOX_SUBNET "$sub" "$file"
+      env_set ARTEX_INSBHRS_SANDBOX_GATEWAY "$gw" "$file"
       ok_l "Reusing existing sandbox network ${net} subnet ${sub} (gateway ${gw})"
     fi
     return 0
@@ -348,7 +348,7 @@ ensure_sandbox_subnet(){
 
   # 3. Brand new: pick the first candidate subnet that does not conflict with the host networks.
   used="$(list_host_used_cidrs "$net")"
-  for cand in $ARTEX_SANDBOX_SUBNET_CANDIDATES; do
+  for cand in $ARTEX_INSBHRS_SANDBOX_SUBNET_CANDIDATES; do
     conflict=0
     for u in $used; do
       if cidr_overlaps "$cand" "$u"; then conflict=1; break; fi
@@ -356,14 +356,14 @@ ensure_sandbox_subnet(){
     if [ "$conflict" -eq 0 ]; then picked="$cand"; break; fi
   done
   if [ -z "$picked" ]; then
-    warn_l "All candidate sandbox subnets overlap host networks; falling back to ${ARTEX_DEFAULT_SANDBOX_SUBNET}. If startup fails, set ARTEX_SANDBOX_SUBNET / ARTEX_SANDBOX_GATEWAY in .env"
+    warn_l "All candidate sandbox subnets overlap host networks; falling back to ${ARTEX_INSBHRS_DEFAULT_SANDBOX_SUBNET}. If startup fails, set ARTEX_INSBHRS_SANDBOX_SUBNET / ARTEX_INSBHRS_SANDBOX_GATEWAY in .env"
     return 0
   fi
-  if [ "$picked" != "$ARTEX_DEFAULT_SANDBOX_SUBNET" ]; then
+  if [ "$picked" != "$ARTEX_INSBHRS_DEFAULT_SANDBOX_SUBNET" ]; then
     gw="$(cidr_first_host "$picked")"
-    env_set ARTEX_SANDBOX_SUBNET "$picked" "$file"
-    env_set ARTEX_SANDBOX_GATEWAY "$gw" "$file"
-    warn_l "Default sandbox subnet ${ARTEX_DEFAULT_SANDBOX_SUBNET} overlaps an existing host network; switched to ${picked} (gateway ${gw})"
+    env_set ARTEX_INSBHRS_SANDBOX_SUBNET "$picked" "$file"
+    env_set ARTEX_INSBHRS_SANDBOX_GATEWAY "$gw" "$file"
+    warn_l "Default sandbox subnet ${ARTEX_INSBHRS_DEFAULT_SANDBOX_SUBNET} overlaps an existing host network; switched to ${picked} (gateway ${gw})"
   fi
 }
 
@@ -389,51 +389,51 @@ prepare_env_for_docker(){
   local tag="${1:-}" file="${2:-.env}"
   init_base_env "$file"
   unpin_rollback_env "$file"
-  env_ensure ARTEX_IMAGE "ruoji6/artex" "$file"
-  env_ensure ARTEX_GATEWAY_IMAGE "ruoji6/artex-gateway" "$file"
-  env_ensure ARTEX_SANDBOX_IMAGE "ruoji6/artex-sandbox:latest" "$file"
-  env_set ARTEX_SANDBOX_MODE "docker" "$file"
-  env_ensure ARTEX_SANDBOX_TRANSPARENT "true" "$file"
-  env_ensure ARTEX_SANDBOX_ALLOW_NET_RAW "true" "$file"
+  env_ensure ARTEX_INSBHRS_IMAGE "ruoji6/artex-insbhrs" "$file"
+  env_ensure ARTEX_INSBHRS_GATEWAY_IMAGE "ruoji6/artex-insbhrs-gateway" "$file"
+  env_ensure ARTEX_INSBHRS_SANDBOX_IMAGE "ruoji6/artex-insbhrs-sandbox:latest" "$file"
+  env_set ARTEX_INSBHRS_SANDBOX_MODE "docker" "$file"
+  env_ensure ARTEX_INSBHRS_SANDBOX_TRANSPARENT "true" "$file"
+  env_ensure ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW "true" "$file"
   ensure_sandbox_subnet "$file"
 
   # Docker picks the default network and the port-publishing target in alphabetical order by network
-  # name; the sandbox network name must sort after artex-internal.
+  # name; the sandbox network name must sort after artex-insbhrs-internal.
   local sbx_net_name
-  sbx_net_name="$(env_get ARTEX_SANDBOX_NETWORK "$file")"
-  if [ -n "$sbx_net_name" ] && [ "$(printf '%s\nartex-internal\n' "$sbx_net_name" | LC_ALL=C sort | head -n 1)" = "$sbx_net_name" ]; then
-    warn_l "ARTEX_SANDBOX_NETWORK=${sbx_net_name} sorts before artex-internal, which makes Docker publish :8787 via the sandbox network (unreachable from outside); use a name that sorts after it (e.g. the default artex-sandbox)"
+  sbx_net_name="$(env_get ARTEX_INSBHRS_SANDBOX_NETWORK "$file")"
+  if [ -n "$sbx_net_name" ] && [ "$(printf '%s\nartex-insbhrs-internal\n' "$sbx_net_name" | LC_ALL=C sort | head -n 1)" = "$sbx_net_name" ]; then
+    warn_l "ARTEX_INSBHRS_SANDBOX_NETWORK=${sbx_net_name} sorts before artex-insbhrs-internal, which makes Docker publish :8787 via the sandbox network (unreachable from outside); use a name that sorts after it (e.g. the default artex-insbhrs-sandbox)"
   fi
 
   local cur_data abs_data
-  cur_data="$(env_get ARTEX_HOST_DATA_DIR "$file")"
+  cur_data="$(env_get ARTEX_INSBHRS_HOST_DATA_DIR "$file")"
   abs_data="$(pwd)/data"
-  if [ -z "$cur_data" ] || [ "$cur_data" = "/path/to/ARTEX/data" ]; then
-    env_set ARTEX_HOST_DATA_DIR "$abs_data" "$file"
-    ok_l "Set ARTEX_HOST_DATA_DIR=${abs_data}"
+  if [ -z "$cur_data" ] || [ "$cur_data" = "/path/to/ARTEX-InsBhrs/data" ]; then
+    env_set ARTEX_INSBHRS_HOST_DATA_DIR "$abs_data" "$file"
+    ok_l "Set ARTEX_INSBHRS_HOST_DATA_DIR=${abs_data}"
   fi
 
   local cur_tok
-  cur_tok="$(env_get ARTEX_GATEWAY_TOKEN "$file")"
+  cur_tok="$(env_get ARTEX_INSBHRS_GATEWAY_TOKEN "$file")"
   if [ -z "$cur_tok" ]; then
-    env_set ARTEX_GATEWAY_TOKEN "$(rand 32)" "$file"
-    ok_l "Auto-generated ARTEX_GATEWAY_TOKEN"
+    env_set ARTEX_INSBHRS_GATEWAY_TOKEN "$(rand 32)" "$file"
+    ok_l "Auto-generated ARTEX_INSBHRS_GATEWAY_TOKEN"
   fi
 
   local cur_docker_tok
-  cur_docker_tok="$(env_get ARTEX_DOCKER_PROXY_TOKEN "$file")"
+  cur_docker_tok="$(env_get ARTEX_INSBHRS_DOCKER_PROXY_TOKEN "$file")"
   if [ -z "$cur_docker_tok" ]; then
-    env_set ARTEX_DOCKER_PROXY_TOKEN "$(rand 32)" "$file"
-    ok_l "Auto-generated ARTEX_DOCKER_PROXY_TOKEN"
+    env_set ARTEX_INSBHRS_DOCKER_PROXY_TOKEN "$(rand 32)" "$file"
+    ok_l "Auto-generated ARTEX_INSBHRS_DOCKER_PROXY_TOKEN"
   fi
 
   # Password of the non-superuser PostgreSQL account used by the control plane (created/synced by the
   # compose postgres-roles service).
   local cur_pg_app_pw
-  cur_pg_app_pw="$(env_get ARTEX_PG_APP_PASSWORD "$file")"
+  cur_pg_app_pw="$(env_get ARTEX_INSBHRS_PG_APP_PASSWORD "$file")"
   if [ -z "$cur_pg_app_pw" ]; then
-    env_set ARTEX_PG_APP_PASSWORD "$(rand 32)" "$file"
-    ok_l "Auto-generated ARTEX_PG_APP_PASSWORD"
+    env_set ARTEX_INSBHRS_PG_APP_PASSWORD "$(rand 32)" "$file"
+    ok_l "Auto-generated ARTEX_INSBHRS_PG_APP_PASSWORD"
   fi
 
   local compose_uses_builtin_proxy=0
@@ -446,19 +446,19 @@ prepare_env_for_docker(){
     if [ "$compose_uses_builtin_proxy" -eq 1 ] && tag_predates_builtin_docker_proxy "$norm"; then
       warn_l "Requested tag ${norm} predates v0.3.36 (lacks built-in docker-proxy subcommand); docker-socket-proxy may fail to start."
     fi
-    env_set ARTEX_TAG "$norm" "$file"
-    ok_l "Set ARTEX_TAG=${norm}"
+    env_set ARTEX_INSBHRS_TAG "$norm" "$file"
+    ok_l "Set ARTEX_INSBHRS_TAG=${norm}"
   else
     local cur_tag
-    cur_tag="$(env_get ARTEX_TAG "$file")"
+    cur_tag="$(env_get ARTEX_INSBHRS_TAG "$file")"
     case "$cur_tag" in
       ""|standalone|*-standalone)
-        env_set ARTEX_TAG "$(normalize_tag "$cur_tag")" "$file"
+        env_set ARTEX_INSBHRS_TAG "$(normalize_tag "$cur_tag")" "$file"
         ;;
       *)
         if [ "$compose_uses_builtin_proxy" -eq 1 ] && tag_predates_builtin_docker_proxy "$cur_tag"; then
-          env_set ARTEX_TAG "latest" "$file"
-          warn_l "Detected stale pinned ARTEX_TAG=${cur_tag} in .env (lacks built-in hardened docker-proxy); automatically switched ARTEX_TAG=latest."
+          env_set ARTEX_INSBHRS_TAG "latest" "$file"
+          warn_l "Detected stale pinned ARTEX_INSBHRS_TAG=${cur_tag} in .env (lacks built-in hardened docker-proxy); automatically switched ARTEX_INSBHRS_TAG=latest."
         fi
         ;;
     esac
@@ -495,14 +495,14 @@ preflight_docker(){
   local os_name
   os_name="$(uname -s)"
   if [ "$os_name" != "Linux" ]; then
-    warn_l "Detected host OS ${os_name} (non-Linux). The transparent gateway (artex-gateway) requires Linux host networking and /dev/net/tun."
-    if [ "${ARTEX_NONINTERACTIVE:-0}" != "1" ]; then
+    warn_l "Detected host OS ${os_name} (non-Linux). The transparent gateway (artex-insbhrs-gateway) requires Linux host networking and /dev/net/tun."
+    if [ "${ARTEX_INSBHRS_NONINTERACTIVE:-0}" != "1" ]; then
       is_yes "$(ask_l 'Continue deployment anyway? (y/n)' n)" || die_l "Deployment cancelled"
     fi
     return 0
   fi
   if [ ! -e /dev/net/tun ]; then
-    warn_l "/dev/net/tun not found on host: artex-gateway may not enable TUN mode (ensure the tun kernel module is loaded)."
+    warn_l "/dev/net/tun not found on host: artex-insbhrs-gateway may not enable TUN mode (ensure the tun kernel module is loaded)."
   fi
 }
 
@@ -515,16 +515,16 @@ validate_sandbox_compose(){
     die_l "Compose file not found: ${file}. Sync the latest docker-compose.yml first."
   fi
   if ! grep -Eq '^[[:space:]]*docker-socket-proxy:[[:space:]]*$' "$file" \
-    || ! grep -Eq '^[[:space:]]*artex-gateway:[[:space:]]*$' "$file" \
-    || ! grep -Eq 'ARTEX_SANDBOX_MODE' "$file"; then
-    warn_l "Detected legacy single-container ${file} (missing docker-socket-proxy / artex-gateway / ARTEX_SANDBOX_MODE); continuing would leave ARTEX in local mode."
+    || ! grep -Eq '^[[:space:]]*artex-insbhrs-gateway:[[:space:]]*$' "$file" \
+    || ! grep -Eq 'ARTEX_INSBHRS_SANDBOX_MODE' "$file"; then
+    warn_l "Detected legacy single-container ${file} (missing docker-socket-proxy / artex-insbhrs-gateway / ARTEX_INSBHRS_SANDBOX_MODE); continuing would leave ARTEX-InsBhrs in local mode."
     warn_l "Update ${file} first and retry (run 'git pull --ff-only' for git clones, or for non-git deployments run):"
     printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/RuoJi6/ARTEX/%s/docker-compose.yml -o %s\n' \
       "$file" "$file" "$tag_hint" "$file" >&2
     die_l "Aborted to prevent running with an outdated compose file."
   fi
   if grep -Eq 'tecnativa/docker-socket-proxy' "$file" \
-    || ! grep -Eq 'ARTEX_DOCKER_PROXY_TOKEN' "$file"; then
+    || ! grep -Eq 'ARTEX_INSBHRS_DOCKER_PROXY_TOKEN' "$file"; then
     warn_l "Detected outdated ${file} using unauthenticated docker-socket-proxy; sync the latest ${file} before upgrading."
     warn_l "Update ${file} first and retry (run 'git pull --ff-only' for git clones, or for non-git deployments run):"
     printf '  cp %s %s.bak && curl -fsSL https://raw.githubusercontent.com/RuoJi6/ARTEX/%s/docker-compose.yml -o %s\n' \
@@ -535,11 +535,11 @@ validate_sandbox_compose(){
     /^  docker-socket-proxy:[[:space:]]*$/ { in_dsp=1; next }
     in_dsp && (/^  [a-zA-Z0-9_-]+:[[:space:]]*$/ || /^[a-zA-Z0-9_-]+:[[:space:]]*$/) { in_dsp=0 }
     in_dsp && /^[[:space:]]+ports:[[:space:]]*$/ { bad=1 }
-    in_dsp && /^[[:space:]]*-[[:space:]]*artex-sandbox[[:space:]]*$/ { bad=1 }
-    in_dsp && /^[[:space:]]+artex-sandbox:[[:space:]]*$/ { bad=1 }
+    in_dsp && /^[[:space:]]*-[[:space:]]*artex-insbhrs-sandbox[[:space:]]*$/ { bad=1 }
+    in_dsp && /^[[:space:]]+artex-insbhrs-sandbox:[[:space:]]*$/ { bad=1 }
     END { exit(bad ? 0 : 1) }
   ' "$file"; then
-    die_l "Security check failed: docker-socket-proxy in ${file} must not publish host ports or join artex-sandbox."
+    die_l "Security check failed: docker-socket-proxy in ${file} must not publish host ports or join artex-insbhrs-sandbox."
   fi
 }
 
@@ -547,7 +547,7 @@ validate_sandbox_compose(){
 stop_sandbox_runtime(){
   local sbx_cids=""
   if command -v docker >/dev/null 2>&1; then
-    sbx_cids="$(docker ps -q --filter "label=artex.sandbox.managed=true" 2>/dev/null || true)"
+    sbx_cids="$(docker ps -q --filter "label=artex-insbhrs.sandbox.managed=true" 2>/dev/null || true)"
     if [ -n "$sbx_cids" ]; then
       info_l "Stopping running sandbox task/session containers..."
       # shellcheck disable=SC2086
@@ -555,44 +555,44 @@ stop_sandbox_runtime(){
     fi
     if [ -f "$COMPOSE_FILE" ]; then
       local gw_cid
-      gw_cid="$(find_service_cid artex-gateway "$COMPOSE_FILE")"
+      gw_cid="$(find_service_cid artex-insbhrs-gateway "$COMPOSE_FILE")"
       if [ -n "$gw_cid" ]; then
-        info_l "Gracefully stopping transparent gateway artex-gateway (cleaning up TUN & iptables rules)..."
-        docker compose -f "$COMPOSE_FILE" stop -t 15 artex-gateway >/dev/null 2>&1 || true
+        info_l "Gracefully stopping transparent gateway artex-insbhrs-gateway (cleaning up TUN & iptables rules)..."
+        docker compose -f "$COMPOSE_FILE" stop -t 15 artex-insbhrs-gateway >/dev/null 2>&1 || true
       fi
     fi
   fi
 
   # Fallback cleanup of leftover host routing/iptables rules (e.g. when the gateway was force-killed).
-  if [ -x scripts/artex-sandbox-firewall.sh ]; then
+  if [ -x scripts/artex-insbhrs-sandbox-firewall.sh ]; then
     if [ "$(id -u)" -eq 0 ]; then
-      ./scripts/artex-sandbox-firewall.sh --cleanup >/dev/null 2>&1 || true
+      ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup >/dev/null 2>&1 || true
     elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-      sudo ./scripts/artex-sandbox-firewall.sh --cleanup >/dev/null 2>&1 || true
-    elif command -v ip >/dev/null 2>&1 && ip link show artex-tun0 >/dev/null 2>&1; then
-      warn_l "Residual artex-tun0 / policy routing detected on host; to clean up run: sudo ./scripts/artex-sandbox-firewall.sh --cleanup"
+      sudo ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup >/dev/null 2>&1 || true
+    elif command -v ip >/dev/null 2>&1 && ip link show artex-insbhrs-tun0 >/dev/null 2>&1; then
+      warn_l "Residual artex-insbhrs-tun0 / policy routing detected on host; to clean up run: sudo ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup"
     fi
   fi
 }
 
-# Apply the host sandbox firewall rules: block direct access from artex-sandbox to artex-internal
+# Apply the host sandbox firewall rules: block direct access from artex-insbhrs-sandbox to artex-insbhrs-internal
 # (including docker-socket-proxy:2375), to the :8787 management port and to cloud metadata addresses.
 # Called automatically after install, upgrade and rollback.
 apply_sandbox_firewall(){
   local file="${1:-.env}"
-  [ "${ARTEX_SKIP_FIREWALL:-0}" = "1" ] && return 0
+  [ "${ARTEX_INSBHRS_SKIP_FIREWALL:-0}" = "1" ] && return 0
   [ "$(uname -s)" = "Linux" ] || return 0
-  [ -f scripts/artex-sandbox-firewall.sh ] || return 0
+  [ -f scripts/artex-insbhrs-sandbox-firewall.sh ] || return 0
   command -v docker >/dev/null 2>&1 || return 0
 
   local sbx_net sbx_sub sbx_trans
-  sbx_net="$(env_get ARTEX_SANDBOX_NETWORK "$file")"; [ -n "$sbx_net" ] || sbx_net="artex-sandbox"
-  sbx_sub="$(env_get ARTEX_SANDBOX_SUBNET "$file")"
-  sbx_trans="$(env_get ARTEX_SANDBOX_TRANSPARENT "$file")"; [ -n "$sbx_trans" ] || sbx_trans="true"
+  sbx_net="$(env_get ARTEX_INSBHRS_SANDBOX_NETWORK "$file")"; [ -n "$sbx_net" ] || sbx_net="artex-insbhrs-sandbox"
+  sbx_sub="$(env_get ARTEX_INSBHRS_SANDBOX_SUBNET "$file")"
+  sbx_trans="$(env_get ARTEX_INSBHRS_SANDBOX_TRANSPARENT "$file")"; [ -n "$sbx_trans" ] || sbx_trans="true"
 
-  local fw_cmd=(env "ARTEX_SANDBOX_NETWORK=${sbx_net}" "ARTEX_SANDBOX_TRANSPARENT=${sbx_trans}")
-  [ -n "$sbx_sub" ] && fw_cmd+=("ARTEX_SANDBOX_SUBNET=${sbx_sub}")
-  fw_cmd+=(sh ./scripts/artex-sandbox-firewall.sh)
+  local fw_cmd=(env "ARTEX_INSBHRS_SANDBOX_NETWORK=${sbx_net}" "ARTEX_INSBHRS_SANDBOX_TRANSPARENT=${sbx_trans}")
+  [ -n "$sbx_sub" ] && fw_cmd+=("ARTEX_INSBHRS_SANDBOX_SUBNET=${sbx_sub}")
+  fw_cmd+=(sh ./scripts/artex-insbhrs-sandbox-firewall.sh)
 
   info_l "Applying host firewall isolation rules between sandbox and internal networks..."
   if [ "$(id -u)" -eq 0 ]; then
@@ -605,23 +605,23 @@ apply_sandbox_firewall(){
       ok_l "Sandbox firewall isolation rules applied"
       return 0
     fi
-  elif command -v sudo >/dev/null 2>&1 && [ "${ARTEX_NONINTERACTIVE:-0}" != "1" ] && [ -t 0 ]; then
+  elif command -v sudo >/dev/null 2>&1 && [ "${ARTEX_INSBHRS_NONINTERACTIVE:-0}" != "1" ] && [ -t 0 ]; then
     if sudo "${fw_cmd[@]}"; then
       ok_l "Sandbox firewall isolation rules applied"
       return 0
     fi
   else
-    warn_l "Not root and passwordless sudo unavailable; apply host firewall manually: sudo ARTEX_SANDBOX_TRANSPARENT=${sbx_trans} ./scripts/artex-sandbox-firewall.sh"
+    warn_l "Not root and passwordless sudo unavailable; apply host firewall manually: sudo ARTEX_INSBHRS_SANDBOX_TRANSPARENT=${sbx_trans} ./scripts/artex-insbhrs-sandbox-firewall.sh"
     return 0
   fi
-  warn_l "Failed to apply sandbox firewall rules; run manually: sudo ARTEX_SANDBOX_TRANSPARENT=${sbx_trans} ./scripts/artex-sandbox-firewall.sh"
+  warn_l "Failed to apply sandbox firewall rules; run manually: sudo ARTEX_INSBHRS_SANDBOX_TRANSPARENT=${sbx_trans} ./scripts/artex-insbhrs-sandbox-firewall.sh"
 }
 
 # ── Service health check ───────────────────────────────────────────────────
 wait_for_health(){
   local compose_file="$1" timeout_s="${2:-$HEALTH_CHECK_TIMEOUT}" url="${3:-$HEALTH_CHECK_URL}"
   local start_ts now_ts elapsed=0 cid="" state=""
-  if [ "${ARTEX_SKIP_HEALTH:-0}" = "1" ]; then
+  if [ "${ARTEX_INSBHRS_SKIP_HEALTH:-0}" = "1" ]; then
     return 0
   fi
   start_ts="$(date +%s)"
@@ -647,11 +647,11 @@ wait_for_health(){
           ;;
       esac
     fi
-    cid="$(find_service_cid artex "$compose_file")"
+    cid="$(find_service_cid artex-insbhrs "$compose_file")"
     if [ -n "$cid" ]; then
       state="$(docker inspect --format '{{.State.Status}}' "$cid" 2>/dev/null || true)"
       if [ "$state" = "exited" ] || [ "$state" = "dead" ]; then
-        warn_l "artex container exited unexpectedly (state=${state})"
+        warn_l "artex-insbhrs container exited unexpectedly (state=${state})"
         return 1
       fi
     fi
@@ -684,7 +684,7 @@ prune_old_snapshots(){
     count=$((count + 1))
     if [ "$count" -gt "$max" ]; then
       snap_id="$(basename "$dir")"
-      docker rmi "artex-rollback/artex:${snap_id}" "artex-rollback/gateway:${snap_id}" "artex-rollback/sandbox:${snap_id}" >/dev/null 2>&1 || true
+      docker rmi "artex-insbhrs-rollback/artex-insbhrs:${snap_id}" "artex-insbhrs-rollback/gateway:${snap_id}" "artex-insbhrs-rollback/sandbox:${snap_id}" >/dev/null 2>&1 || true
       rm -rf "$dir"
     fi
   done
@@ -695,8 +695,8 @@ prune_old_snapshots(){
 # Only the snapshot ID is written to stdout so that callers can capture it.
 create_deploy_snapshot(){
   local reason="${1:-upgrade}" skip_db="${2:-0}"
-  local ts snap_id snap_dir artex_cid gw_cid pg_cid
-  local artex_ref="" artex_id="" artex_rb=""
+  local ts snap_id snap_dir artex_insbhrs_cid gw_cid pg_cid
+  local artex_insbhrs_ref="" artex_insbhrs_id="" artex_insbhrs_rb=""
   local gw_ref="" gw_id="" gw_rb=""
   local sbx_ref="" sbx_id="" sbx_rb=""
   local has_pg_dump="0"
@@ -713,7 +713,7 @@ create_deploy_snapshot(){
   # A non-git upgrade first backs the old compose file up to docker-compose.yml.bak and then downloads
   # the new one; if the running docker-socket-proxy is still the legacy tecnativa image while the
   # workspace compose already switched to the built-in docker-proxy, the snapshot must keep the old
-  # compose from the .bak file -- otherwise rolling back to an old artex image would crash on startup
+  # compose from the .bak file -- otherwise rolling back to an old artex-insbhrs image would crash on startup
   # because it has no docker-proxy subcommand.
   if [ -f "${COMPOSE_FILE}.bak" ] && [ -f "$COMPOSE_FILE" ] && command -v docker >/dev/null 2>&1; then
     local dsp_cid="" dsp_img=""
@@ -729,38 +729,38 @@ create_deploy_snapshot(){
   fi
   [ -f "$snap_compose_src" ] && cp "$snap_compose_src" "${snap_dir}/docker-compose.yml"
   if command -v docker >/dev/null 2>&1; then
-    artex_cid="$(find_service_cid artex)"
-    if [ -n "$artex_cid" ]; then
-      artex_ref="$(docker inspect --format '{{.Config.Image}}' "$artex_cid" 2>/dev/null || true)"
-      artex_id="$(docker inspect --format '{{.Image}}' "$artex_cid" 2>/dev/null || true)"
-      if snapshot_tag_image "$artex_id" "artex-rollback/artex:${snap_id}"; then
-        artex_rb="artex-rollback/artex:${snap_id}"
+    artex_insbhrs_cid="$(find_service_cid artex-insbhrs)"
+    if [ -n "$artex_insbhrs_cid" ]; then
+      artex_insbhrs_ref="$(docker inspect --format '{{.Config.Image}}' "$artex_insbhrs_cid" 2>/dev/null || true)"
+      artex_insbhrs_id="$(docker inspect --format '{{.Image}}' "$artex_insbhrs_cid" 2>/dev/null || true)"
+      if snapshot_tag_image "$artex_insbhrs_id" "artex-insbhrs-rollback/artex-insbhrs:${snap_id}"; then
+        artex_insbhrs_rb="artex-insbhrs-rollback/artex-insbhrs:${snap_id}"
       fi
     fi
 
-    gw_cid="$(find_service_cid artex-gateway "$COMPOSE_FILE")"
+    gw_cid="$(find_service_cid artex-insbhrs-gateway "$COMPOSE_FILE")"
     if [ -n "$gw_cid" ]; then
       gw_ref="$(docker inspect --format '{{.Config.Image}}' "$gw_cid" 2>/dev/null || true)"
       gw_id="$(docker inspect --format '{{.Image}}' "$gw_cid" 2>/dev/null || true)"
-      if snapshot_tag_image "$gw_id" "artex-rollback/gateway:${snap_id}"; then
-        gw_rb="artex-rollback/gateway:${snap_id}"
+      if snapshot_tag_image "$gw_id" "artex-insbhrs-rollback/gateway:${snap_id}"; then
+        gw_rb="artex-insbhrs-rollback/gateway:${snap_id}"
       fi
     fi
 
-    sbx_ref="$(env_get ARTEX_SANDBOX_IMAGE .env)"
-    [ -n "$sbx_ref" ] || sbx_ref="ruoji6/artex-sandbox:latest"
+    sbx_ref="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE .env)"
+    [ -n "$sbx_ref" ] || sbx_ref="ruoji6/artex-insbhrs-sandbox:latest"
     if docker image inspect "$sbx_ref" >/dev/null 2>&1; then
       sbx_id="$(docker image inspect --format '{{.Id}}' "$sbx_ref" 2>/dev/null || true)"
-      if snapshot_tag_image "$sbx_id" "artex-rollback/sandbox:${snap_id}"; then
-        sbx_rb="artex-rollback/sandbox:${snap_id}"
+      if snapshot_tag_image "$sbx_id" "artex-insbhrs-rollback/sandbox:${snap_id}"; then
+        sbx_rb="artex-insbhrs-rollback/sandbox:${snap_id}"
       fi
     fi
     if [ "$skip_db" != "1" ]; then
       pg_cid="$(find_service_cid postgres)"
       if [ -n "$pg_cid" ] && [ "$(docker inspect --format '{{.State.Running}}' "$pg_cid" 2>/dev/null || true)" = "true" ]; then
         local pg_user pg_db
-        pg_user="$(env_get POSTGRES_USER .env)"; [ -n "$pg_user" ] || pg_user="artex"
-        pg_db="$(env_get POSTGRES_DB .env)"; [ -n "$pg_db" ] || pg_db="artex"
+        pg_user="$(env_get POSTGRES_USER .env)"; [ -n "$pg_user" ] || pg_user="artex-insbhrs"
+        pg_db="$(env_get POSTGRES_DB .env)"; [ -n "$pg_db" ] || pg_db="artex-insbhrs"
         if docker exec "$pg_cid" pg_dump --no-owner --no-privileges -U "$pg_user" -d "$pg_db" 2>/dev/null | gzip > "${snap_dir}/postgres.sql.gz"; then
           if [ -s "${snap_dir}/postgres.sql.gz" ]; then
             has_pg_dump="1"
@@ -778,9 +778,9 @@ create_deploy_snapshot(){
 SNAP_ID=${snap_id}
 SNAP_TIME=${ts}
 SNAP_REASON=${reason}
-ARTEX_IMAGE_REF=${artex_ref}
-ARTEX_IMAGE_ID=${artex_id}
-ARTEX_ROLLBACK_TAG=${artex_rb}
+ARTEX_INSBHRS_IMAGE_REF=${artex_insbhrs_ref}
+ARTEX_INSBHRS_IMAGE_ID=${artex_insbhrs_id}
+ARTEX_INSBHRS_ROLLBACK_TAG=${artex_insbhrs_rb}
 GATEWAY_IMAGE_REF=${gw_ref}
 GATEWAY_IMAGE_ID=${gw_id}
 GATEWAY_ROLLBACK_TAG=${gw_rb}
@@ -804,7 +804,7 @@ list_deploy_snapshots(){
     [ -f "${dir}/meta.env" ] || continue
     found=1
     snap_id="$(env_get SNAP_ID "${dir}/meta.env")"
-    img="$(env_get ARTEX_IMAGE_REF "${dir}/meta.env")"
+    img="$(env_get ARTEX_INSBHRS_IMAGE_REF "${dir}/meta.env")"
     pg="$(env_get HAS_PG_DUMP "${dir}/meta.env")"
     reason="$(env_get SNAP_REASON "${dir}/meta.env")"
     printf '  - %s  [image: %s]  [DB backup: %s]  [reason: %s]\n' \
@@ -819,9 +819,9 @@ list_deploy_snapshots(){
 # even when :latest has moved on or the host is offline.
 restore_snapshot_images(){
   local meta="$1"
-  local artex_rb artex_ref gw_rb gw_ref sbx_rb sbx_ref
-  artex_rb="$(env_get ARTEX_ROLLBACK_TAG "$meta")"
-  artex_ref="$(env_get ARTEX_IMAGE_REF "$meta")"
+  local artex_insbhrs_rb artex_insbhrs_ref gw_rb gw_ref sbx_rb sbx_ref
+  artex_insbhrs_rb="$(env_get ARTEX_INSBHRS_ROLLBACK_TAG "$meta")"
+  artex_insbhrs_ref="$(env_get ARTEX_INSBHRS_IMAGE_REF "$meta")"
   gw_rb="$(env_get GATEWAY_ROLLBACK_TAG "$meta")"
   gw_ref="$(env_get GATEWAY_IMAGE_REF "$meta")"
   sbx_rb="$(env_get SANDBOX_ROLLBACK_TAG "$meta")"
@@ -830,46 +830,46 @@ restore_snapshot_images(){
   # First save the non-rollback upstream repository and tag so that a later ./update.sh --upgrade
   # switches back to the upstream images correctly.
   local orig_img orig_tag orig_gw orig_sbx
-  orig_img="$(env_get ARTEX_IMAGE .env)"
-  orig_tag="$(env_get ARTEX_TAG .env)"
-  orig_gw="$(env_get ARTEX_GATEWAY_IMAGE .env)"
-  orig_sbx="$(env_get ARTEX_SANDBOX_IMAGE .env)"
+  orig_img="$(env_get ARTEX_INSBHRS_IMAGE .env)"
+  orig_tag="$(env_get ARTEX_INSBHRS_TAG .env)"
+  orig_gw="$(env_get ARTEX_INSBHRS_GATEWAY_IMAGE .env)"
+  orig_sbx="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE .env)"
   if [ -n "$orig_img" ] && ! is_rollback_image_ref "$orig_img"; then
-    env_set ARTEX_UPSTREAM_IMAGE "$orig_img" .env
+    env_set ARTEX_INSBHRS_UPSTREAM_IMAGE "$orig_img" .env
   fi
   if [ -n "$orig_tag" ] && ! is_snapshot_tag "$orig_tag"; then
-    env_set ARTEX_UPSTREAM_TAG "$orig_tag" .env
+    env_set ARTEX_INSBHRS_UPSTREAM_TAG "$orig_tag" .env
   fi
   if [ -n "$orig_gw" ] && ! is_rollback_image_ref "$orig_gw"; then
-    env_set ARTEX_UPSTREAM_GATEWAY_IMAGE "$orig_gw" .env
+    env_set ARTEX_INSBHRS_UPSTREAM_GATEWAY_IMAGE "$orig_gw" .env
   fi
   if [ -n "$orig_sbx" ] && ! is_rollback_image_ref "$orig_sbx"; then
-    env_set ARTEX_UPSTREAM_SANDBOX_IMAGE "$orig_sbx" .env
+    env_set ARTEX_INSBHRS_UPSTREAM_SANDBOX_IMAGE "$orig_sbx" .env
   fi
 
-  if [ -n "$artex_rb" ] && docker image inspect "$artex_rb" >/dev/null 2>&1; then
-    if [ -n "$artex_ref" ] && ! is_rollback_image_ref "$artex_ref"; then
-      docker tag "$artex_rb" "$artex_ref" >/dev/null 2>&1 || true
+  if [ -n "$artex_insbhrs_rb" ] && docker image inspect "$artex_insbhrs_rb" >/dev/null 2>&1; then
+    if [ -n "$artex_insbhrs_ref" ] && ! is_rollback_image_ref "$artex_insbhrs_ref"; then
+      docker tag "$artex_insbhrs_rb" "$artex_insbhrs_ref" >/dev/null 2>&1 || true
     fi
-    env_set ARTEX_IMAGE "${artex_rb%:*}" .env
-    env_set ARTEX_TAG "${artex_rb##*:}" .env
-    ok_l "Pinned local rollback image: ${artex_rb} (original: ${artex_ref:-unknown})"
-  elif [ -n "$artex_ref" ]; then
-    local repo="${artex_ref%:*}" tag="${artex_ref##*:}"
-    if [ "$repo" != "$artex_ref" ] && [ -n "$tag" ]; then
-      env_set ARTEX_IMAGE "$repo" .env
-      env_set ARTEX_TAG "$tag" .env
+    env_set ARTEX_INSBHRS_IMAGE "${artex_insbhrs_rb%:*}" .env
+    env_set ARTEX_INSBHRS_TAG "${artex_insbhrs_rb##*:}" .env
+    ok_l "Pinned local rollback image: ${artex_insbhrs_rb} (original: ${artex_insbhrs_ref:-unknown})"
+  elif [ -n "$artex_insbhrs_ref" ]; then
+    local repo="${artex_insbhrs_ref%:*}" tag="${artex_insbhrs_ref##*:}"
+    if [ "$repo" != "$artex_insbhrs_ref" ] && [ -n "$tag" ]; then
+      env_set ARTEX_INSBHRS_IMAGE "$repo" .env
+      env_set ARTEX_INSBHRS_TAG "$tag" .env
     fi
   fi
 
   local cur_tag
-  cur_tag="$(env_get ARTEX_TAG .env)"
+  cur_tag="$(env_get ARTEX_INSBHRS_TAG .env)"
   if [ -n "$gw_rb" ] && docker image inspect "$gw_rb" >/dev/null 2>&1; then
     if [ -n "$gw_ref" ] && ! is_rollback_image_ref "$gw_ref"; then
       docker tag "$gw_rb" "$gw_ref" >/dev/null 2>&1 || true
     fi
-    env_set ARTEX_GATEWAY_IMAGE "${gw_rb%:*}" .env
-    # artex-rollback/artex and artex-rollback/gateway share the same :<snap_id> tag and do not conflict.
+    env_set ARTEX_INSBHRS_GATEWAY_IMAGE "${gw_rb%:*}" .env
+    # artex-insbhrs-rollback/artex-insbhrs and artex-insbhrs-rollback/gateway share the same :<snap_id> tag and do not conflict.
     if [ -n "$cur_tag" ] && [ "$cur_tag" != "${gw_rb##*:}" ]; then
       docker tag "$gw_rb" "${gw_rb%:*}:${cur_tag}" >/dev/null 2>&1 || true
     fi
@@ -877,8 +877,8 @@ restore_snapshot_images(){
     # The snapshot has no gateway image (e.g. an upgrade from a gateway-less legacy version failed):
     # try the target version, latest and any local gateway image already present on this host, in that
     # order, so compose never tries to pull or build a non-existent snapshot tag.
-    local gw_repo="${orig_gw:-ruoji6/artex-gateway}" fallback_gw="" cand
-    is_rollback_image_ref "$gw_repo" && gw_repo="ruoji6/artex-gateway"
+    local gw_repo="${orig_gw:-ruoji6/artex-insbhrs-gateway}" fallback_gw="" cand
+    is_rollback_image_ref "$gw_repo" && gw_repo="ruoji6/artex-insbhrs-gateway"
     for cand in \
       "$( [ -n "$orig_tag" ] && ! is_snapshot_tag "$orig_tag" && printf '%s:%s' "$gw_repo" "$orig_tag" )" \
       "${gw_repo}:latest" \
@@ -887,11 +887,11 @@ restore_snapshot_images(){
       if docker image inspect "$cand" >/dev/null 2>&1; then fallback_gw="$cand"; break; fi
     done
     if [ -n "$fallback_gw" ]; then
-      docker tag "$fallback_gw" "artex-rollback/gateway:${cur_tag}" >/dev/null 2>&1 || true
-      env_set ARTEX_GATEWAY_IMAGE "artex-rollback/gateway" .env
+      docker tag "$fallback_gw" "artex-insbhrs-rollback/gateway:${cur_tag}" >/dev/null 2>&1 || true
+      env_set ARTEX_INSBHRS_GATEWAY_IMAGE "artex-insbhrs-rollback/gateway" .env
       ok_l "Snapshot has no gateway image; using local ${fallback_gw} for rollback"
     else
-      warn_l "Snapshot has no gateway image and no local artex-gateway image was found; the gateway may fail to start"
+      warn_l "Snapshot has no gateway image and no local artex-insbhrs-gateway image was found; the gateway may fail to start"
     fi
   fi
 
@@ -899,7 +899,7 @@ restore_snapshot_images(){
     if [ -n "$sbx_ref" ] && ! is_rollback_image_ref "$sbx_ref"; then
       docker tag "$sbx_rb" "$sbx_ref" >/dev/null 2>&1 || true
     fi
-    env_set ARTEX_SANDBOX_IMAGE "$sbx_rb" .env
+    env_set ARTEX_INSBHRS_SANDBOX_IMAGE "$sbx_rb" .env
   fi
 }
 
@@ -909,11 +909,11 @@ restore_postgres_dump(){
   local pg_cid pg_user pg_db
   pg_cid="$(find_service_cid postgres "$compose_file")"
   [ -n "$pg_cid" ] || die_l "No running postgres container found; cannot restore database backup"
-  pg_user="$(env_get POSTGRES_USER .env)"; [ -n "$pg_user" ] || pg_user="artex"
-  pg_db="$(env_get POSTGRES_DB .env)"; [ -n "$pg_db" ] || pg_db="artex"
+  pg_user="$(env_get POSTGRES_USER .env)"; [ -n "$pg_user" ] || pg_user="artex-insbhrs"
+  pg_db="$(env_get POSTGRES_DB .env)"; [ -n "$pg_db" ] || pg_db="artex-insbhrs"
 
-  info_l "Stopping artex and restoring PostgreSQL snapshot (${dump_gz})..."
-  docker compose -f "$compose_file" stop artex >/dev/null 2>&1 || true
+  info_l "Stopping artex-insbhrs and restoring PostgreSQL snapshot (${dump_gz})..."
+  docker compose -f "$compose_file" stop artex-insbhrs >/dev/null 2>&1 || true
   docker exec "$pg_cid" psql -U "$pg_user" -d postgres -v ON_ERROR_STOP=1 \
     -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='${pg_db}' AND pid <> pg_backend_pid();" >/dev/null 2>&1 || true
   docker exec "$pg_cid" psql -U "$pg_user" -d "$pg_db" -v ON_ERROR_STOP=1 \
@@ -947,12 +947,12 @@ rollback_to_snapshot(){
     cp "${snap_dir}/docker-compose.yml" "$COMPOSE_FILE"
   fi
 
-  env_set ARTEX_SANDBOX_MODE "docker" .env
-  if [ -f "$COMPOSE_FILE" ] && grep -Eq 'ARTEX_DOCKER_PROXY_TOKEN' "$COMPOSE_FILE"; then
-    env_ensure ARTEX_DOCKER_PROXY_TOKEN "$(rand 32)" .env
+  env_set ARTEX_INSBHRS_SANDBOX_MODE "docker" .env
+  if [ -f "$COMPOSE_FILE" ] && grep -Eq 'ARTEX_INSBHRS_DOCKER_PROXY_TOKEN' "$COMPOSE_FILE"; then
+    env_ensure ARTEX_INSBHRS_DOCKER_PROXY_TOKEN "$(rand 32)" .env
   fi
-  if [ -f "$COMPOSE_FILE" ] && grep -Eq 'ARTEX_PG_APP_PASSWORD' "$COMPOSE_FILE"; then
-    env_ensure ARTEX_PG_APP_PASSWORD "$(rand 32)" .env
+  if [ -f "$COMPOSE_FILE" ] && grep -Eq 'ARTEX_INSBHRS_PG_APP_PASSWORD' "$COMPOSE_FILE"; then
+    env_ensure ARTEX_INSBHRS_PG_APP_PASSWORD "$(rand 32)" .env
   fi
   restore_snapshot_images "$meta"
 
@@ -970,7 +970,7 @@ rollback_to_snapshot(){
     apply_sandbox_firewall .env
     ok_l "Rollback complete -> http://localhost:8787"
   else
-    die_l "Health check failed after rollback; check logs: docker compose -f ${COMPOSE_FILE} logs --tail=80 artex"
+    die_l "Health check failed after rollback; check logs: docker compose -f ${COMPOSE_FILE} logs --tail=80 artex-insbhrs"
   fi
 }
 
@@ -996,14 +996,14 @@ docker_target_platform(){
 # order and removing duplicates.
 resolve_deploy_images(){
   local compose_file="${1:-$COMPOSE_FILE}" env_file="${2:-.env}"
-  local imgs="" sbx_img pg_img artex_img gw_img artex_tag
+  local imgs="" sbx_img pg_img artex_insbhrs_img gw_img artex_insbhrs_tag
   if [ -f "$compose_file" ] && command -v docker >/dev/null 2>&1; then
     imgs="$(docker compose -f "$compose_file" config --images 2>/dev/null | sed '/^[[:space:]]*$/d' || true)"
   fi
   if [ -z "$imgs" ]; then
-    artex_img="$(env_get ARTEX_IMAGE "$env_file")"; [ -n "$artex_img" ] || artex_img="ruoji6/artex"
-    gw_img="$(env_get ARTEX_GATEWAY_IMAGE "$env_file")"; [ -n "$gw_img" ] || gw_img="ruoji6/artex-gateway"
-    artex_tag="$(env_get ARTEX_TAG "$env_file")"; [ -n "$artex_tag" ] || artex_tag="latest"
+    artex_insbhrs_img="$(env_get ARTEX_INSBHRS_IMAGE "$env_file")"; [ -n "$artex_insbhrs_img" ] || artex_insbhrs_img="ruoji6/artex-insbhrs"
+    gw_img="$(env_get ARTEX_INSBHRS_GATEWAY_IMAGE "$env_file")"; [ -n "$gw_img" ] || gw_img="ruoji6/artex-insbhrs-gateway"
+    artex_insbhrs_tag="$(env_get ARTEX_INSBHRS_TAG "$env_file")"; [ -n "$artex_insbhrs_tag" ] || artex_insbhrs_tag="latest"
     pg_img=""
     if [ -f "$compose_file" ]; then
       pg_img="$(awk '
@@ -1019,10 +1019,10 @@ resolve_deploy_images(){
       ' "$compose_file" 2>/dev/null || true)"
     fi
     [ -n "$pg_img" ] || pg_img="postgres:16-alpine"
-    imgs="$(printf '%s\n%s:%s\n%s:%s\n' "$pg_img" "$artex_img" "$artex_tag" "$gw_img" "$artex_tag")"
+    imgs="$(printf '%s\n%s:%s\n%s:%s\n' "$pg_img" "$artex_insbhrs_img" "$artex_insbhrs_tag" "$gw_img" "$artex_insbhrs_tag")"
   fi
-  sbx_img="$(env_get ARTEX_SANDBOX_IMAGE "$env_file")"
-  [ -n "$sbx_img" ] || sbx_img="ruoji6/artex-sandbox:latest"
+  sbx_img="$(env_get ARTEX_INSBHRS_SANDBOX_IMAGE "$env_file")"
+  [ -n "$sbx_img" ] || sbx_img="ruoji6/artex-insbhrs-sandbox:latest"
   printf '%s\n%s\n' "$imgs" "$sbx_img" | awk 'NF && !seen[$0]++'
 }
 
@@ -1167,8 +1167,8 @@ pull_image_if_changed(){
 
 pull_docker_images(){
   local images img
-  if [ "${ARTEX_SKIP_PULL:-0}" = "1" ]; then
-    info_l "Skipped image pull (ARTEX_SKIP_PULL=1)"
+  if [ "${ARTEX_INSBHRS_SKIP_PULL:-0}" = "1" ]; then
+    info_l "Skipped image pull (ARTEX_INSBHRS_SKIP_PULL=1)"
     return 0
   fi
   images="$(resolve_deploy_images "$COMPOSE_FILE" .env)"
@@ -1180,28 +1180,28 @@ $images
 EOF
 }
 
-# Check whether the internal network (artex-internal) and the network attachments of the core service
+# Check whether the internal network (artex-insbhrs-internal) and the network attachments of the core service
 # containers are consistent:
-#   - any core service (postgres / docker-socket-proxy / artex) is still attached to a legacy
-#     *_artex-internal or *-artex-internal network
-#   - any core service is missing the fixed-name artex-internal network
-#   - docker-socket-proxy is not running or lacks the docker-socket-proxy DNS alias on artex-internal
+#   - any core service (postgres / docker-socket-proxy / artex-insbhrs) is still attached to a legacy
+#     *_artex-internal or *-artex-insbhrs-internal network
+#   - any core service is missing the fixed-name artex-insbhrs-internal network
+#   - docker-socket-proxy is not running or lacks the docker-socket-proxy DNS alias on artex-insbhrs-internal
 # When any condition matches, return 0 to suggest recreating the containers with --force-recreate
 # (the data volumes stay untouched).
 needs_internal_network_recreate(){
   local file="${1:-$COMPOSE_FILE}" svc cid nets status aliases
   command -v docker >/dev/null 2>&1 || return 1
-  grep -Eq '^[[:space:]]*name:[[:space:]]*artex-internal[[:space:]]*$' "$file" 2>/dev/null || return 1
-  for svc in postgres docker-socket-proxy artex; do
+  grep -Eq '^[[:space:]]*name:[[:space:]]*artex-insbhrs-internal[[:space:]]*$' "$file" 2>/dev/null || return 1
+  for svc in postgres docker-socket-proxy artex-insbhrs; do
     cid="$(find_service_cid "$svc" "$file")"
     [ -n "$cid" ] || continue
     nets="$(docker inspect --format '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' "$cid" 2>/dev/null || true)"
     [ -n "$nets" ] || continue
     case " $nets " in
-      *"_artex-internal "*|*"-artex-internal "*) return 0 ;;
+      *"_artex-internal "*|*"-artex-insbhrs-internal "*) return 0 ;;
     esac
     case " $nets " in
-      *" artex-internal "*) ;;
+      *" artex-insbhrs-internal "*) ;;
       *) return 0 ;;
     esac
     if [ "$svc" = "docker-socket-proxy" ]; then
@@ -1209,7 +1209,7 @@ needs_internal_network_recreate(){
       if [ -n "$status" ] && [ "$status" != "running" ]; then
         return 0
       fi
-      aliases="$(docker inspect --format '{{with index .NetworkSettings.Networks "artex-internal"}}{{range .Aliases}}{{.}} {{end}}{{end}}' "$cid" 2>/dev/null || true)"
+      aliases="$(docker inspect --format '{{with index .NetworkSettings.Networks "artex-insbhrs-internal"}}{{range .Aliases}}{{.}} {{end}}{{end}}' "$cid" 2>/dev/null || true)"
       if [ -n "$aliases" ]; then
         case " $aliases " in
           *" docker-socket-proxy "*) ;;
@@ -1221,18 +1221,18 @@ needs_internal_network_recreate(){
   return 1
 }
 
-# Verify that the artex container can resolve and authenticate against docker-socket-proxy:2375 on
-# artex-internal.
+# Verify that the artex-insbhrs container can resolve and authenticate against docker-socket-proxy:2375 on
+# artex-insbhrs-internal.
 verify_sandbox_proxy_network(){
-  local file="${1:-$COMPOSE_FILE}" artex_cid dsp_cid dsp_status dsp_nets artex_nets tok code
-  [ "${ARTEX_SKIP_HEALTH:-0}" = "1" ] && return 0
+  local file="${1:-$COMPOSE_FILE}" artex_insbhrs_cid dsp_cid dsp_status dsp_nets artex_insbhrs_nets tok code
+  [ "${ARTEX_INSBHRS_SKIP_HEALTH:-0}" = "1" ] && return 0
   command -v docker >/dev/null 2>&1 || return 0
   grep -Eq '^[[:space:]]*docker-socket-proxy:[[:space:]]*$' "$file" 2>/dev/null || return 0
 
-  artex_cid="$(find_service_cid artex "$file")"
+  artex_insbhrs_cid="$(find_service_cid artex-insbhrs "$file")"
   dsp_cid="$(find_service_cid docker-socket-proxy "$file")"
-  if [ -z "$artex_cid" ] || [ -z "$dsp_cid" ]; then
-    warn_l "Missing running artex or docker-socket-proxy container"
+  if [ -z "$artex_insbhrs_cid" ] || [ -z "$dsp_cid" ]; then
+    warn_l "Missing running artex-insbhrs or docker-socket-proxy container"
     return 1
   fi
   dsp_status="$(docker inspect --format '{{.State.Status}}' "$dsp_cid" 2>/dev/null || true)"
@@ -1240,49 +1240,49 @@ verify_sandbox_proxy_network(){
     warn_l "docker-socket-proxy container is not running (state=${dsp_status})"
     return 1
   fi
-  if grep -Eq '^[[:space:]]*name:[[:space:]]*artex-internal[[:space:]]*$' "$file" 2>/dev/null; then
+  if grep -Eq '^[[:space:]]*name:[[:space:]]*artex-insbhrs-internal[[:space:]]*$' "$file" 2>/dev/null; then
     dsp_nets="$(docker inspect --format '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' "$dsp_cid" 2>/dev/null || true)"
-    artex_nets="$(docker inspect --format '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' "$artex_cid" 2>/dev/null || true)"
+    artex_insbhrs_nets="$(docker inspect --format '{{range $k, $_ := .NetworkSettings.Networks}}{{$k}} {{end}}' "$artex_insbhrs_cid" 2>/dev/null || true)"
     if [ -n "$dsp_nets" ]; then
       case " $dsp_nets " in
-        *" artex-internal "*) ;;
+        *" artex-insbhrs-internal "*) ;;
         *)
-          warn_l "docker-socket-proxy is not attached to artex-internal (current: ${dsp_nets})"
+          warn_l "docker-socket-proxy is not attached to artex-insbhrs-internal (current: ${dsp_nets})"
           return 1
           ;;
       esac
     fi
-    if [ -n "$artex_nets" ]; then
-      case " $artex_nets " in
-        *" artex-internal "*) ;;
+    if [ -n "$artex_insbhrs_nets" ]; then
+      case " $artex_insbhrs_nets " in
+        *" artex-insbhrs-internal "*) ;;
         *)
-          warn_l "artex is not attached to artex-internal (current: ${artex_nets})"
+          warn_l "artex-insbhrs is not attached to artex-insbhrs-internal (current: ${artex_insbhrs_nets})"
           return 1
           ;;
       esac
     fi
   fi
 
-  tok="$(env_get ARTEX_DOCKER_PROXY_TOKEN .env)"
+  tok="$(env_get ARTEX_INSBHRS_DOCKER_PROXY_TOKEN .env)"
   local curl_args=(--noproxy '*' -sS --max-time 3 -o /dev/null -w '%{http_code}')
   if [ -n "$tok" ]; then
-    curl_args+=(-H "X-Artex-Docker-Token: ${tok}")
+    curl_args+=(-H "X-Artex-InsBhrs-Docker-Token: ${tok}")
   fi
-  code="$(docker exec "$artex_cid" curl "${curl_args[@]}" http://docker-socket-proxy:2375/_ping 2>/dev/null || true)"
+  code="$(docker exec "$artex_insbhrs_cid" curl "${curl_args[@]}" http://docker-socket-proxy:2375/_ping 2>/dev/null || true)"
   if [ "$code" != "200" ]; then
-    warn_l "artex cannot resolve or reach docker-socket-proxy:2375 (HTTP ${code:-000})"
+    warn_l "artex-insbhrs cannot resolve or reach docker-socket-proxy:2375 (HTTP ${code:-000})"
     return 1
   fi
   ok_l "Sandbox proxy DNS & network connectivity verified (docker-socket-proxy:2375)"
   return 0
 }
 
-# Clean up legacy <project>_artex-internal orphan networks that no container is attached to after the
+# Clean up legacy <project>_artex-insbhrs-internal orphan networks that no container is attached to after the
 # migration.
 cleanup_legacy_internal_networks(){
   local net cnt
   command -v docker >/dev/null 2>&1 || return 0
-  for net in $(docker network ls --format '{{.Name}}' 2>/dev/null | awk '$0 != "artex-internal" && $0 ~ /[_-]artex-internal$/ {print}'); do
+  for net in $(docker network ls --format '{{.Name}}' 2>/dev/null | awk '$0 != "artex-insbhrs-internal" && ($0 ~ /[_-]artex-insbhrs-internal$/ || $0 ~ /[_-]artex-internal$/) {print}'); do
     cnt="$(docker network inspect -f '{{len .Containers}}' "$net" 2>/dev/null || echo 1)"
     if [ "$cnt" = "0" ]; then
       docker network rm "$net" >/dev/null 2>&1 || true
@@ -1296,7 +1296,7 @@ deploy_with_rollback(){
   pull_docker_images
   local up_args=(-d --remove-orphans)
   if needs_internal_network_recreate "$COMPOSE_FILE"; then
-    info_l "Detected internal network / docker-socket-proxy attachment drift; recreating service containers onto fixed artex-internal (data volumes preserved)..."
+    info_l "Detected internal network / docker-socket-proxy attachment drift; recreating service containers onto fixed artex-insbhrs-internal (data volumes preserved)..."
     up_args+=(--force-recreate)
   fi
   info_l "Starting services (${COMPOSE_FILE})..."
@@ -1304,8 +1304,8 @@ deploy_with_rollback(){
   if ! docker compose -f "$COMPOSE_FILE" up "${up_args[@]}" || ! wait_for_health "$COMPOSE_FILE"; then
     ok_deploy=0
   elif ! verify_sandbox_proxy_network "$COMPOSE_FILE"; then
-    warn_l "Detected sandbox proxy DNS/network mismatch; recreating docker-socket-proxy and artex to repair..."
-    if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans --force-recreate docker-socket-proxy artex \
+    warn_l "Detected sandbox proxy DNS/network mismatch; recreating docker-socket-proxy and artex-insbhrs to repair..."
+    if ! docker compose -f "$COMPOSE_FILE" up -d --remove-orphans --force-recreate docker-socket-proxy artex-insbhrs \
       || ! wait_for_health "$COMPOSE_FILE" \
       || ! verify_sandbox_proxy_network "$COMPOSE_FILE"; then
       ok_deploy=0
@@ -1317,7 +1317,7 @@ deploy_with_rollback(){
       rollback_to_snapshot "$snap_id" 0
       die_l "Automatically rolled back to ${snap_id}; investigate the failure and retry"
     fi
-    die_l "Startup failed; check logs: docker compose -f ${COMPOSE_FILE} logs --tail=80 artex"
+    die_l "Startup failed; check logs: docker compose -f ${COMPOSE_FILE} logs --tail=80 artex-insbhrs"
   fi
   cleanup_legacy_internal_networks
   apply_sandbox_firewall .env

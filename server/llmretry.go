@@ -3,8 +3,8 @@ package server
 import (
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/agent"
+	"github.com/Autumn-27/artex-insbhrs/db"
 )
 
 // Server-side resolution of the retry policy. It has five layers:

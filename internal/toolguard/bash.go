@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// NewBash keeps the SDK permission floor but runs commands through ARTEX's guard.
+// NewBash keeps the SDK permission floor but runs commands through ARTEX-InsBhrs's guard.
 func NewBash() actool.CoreTool {
 	base := actool.NewBash()
 	schema := maps.Clone(base.InputSchema())

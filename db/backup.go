@@ -135,7 +135,7 @@ func (d *DB) DumpTables(ctx context.Context, emit func(BackupTable, func(io.Writ
 }
 
 // CheckRestoreTables reports whether every table and column of a backup exists
-// in the current schema. A backup taken by a newer ARTEX may carry columns this
+// in the current schema. A backup taken by a newer ARTEX-InsBhrs may carry columns this
 // build does not know; loading it would fail halfway, so it is refused upfront.
 func (d *DB) CheckRestoreTables(ctx context.Context, tables []BackupTable) error {
 	return d.withPgx(ctx, func(conn *pgx.Conn) error {
@@ -169,11 +169,11 @@ func checkRestoreTables(current, tables []BackupTable) error {
 		seen[table.Name] = true
 		columns, ok := known[table.Name]
 		if !ok {
-			return fmt.Errorf("the backup contains table %s, which does not exist in the current version (the backup may come from a newer ARTEX version)", table.Name)
+			return fmt.Errorf("the backup contains table %s, which does not exist in the current version (the backup may come from a newer ARTEX-InsBhrs version)", table.Name)
 		}
 		for _, column := range table.Columns {
 			if !columns[column] {
-				return fmt.Errorf("backup table %s contains column %s, which does not exist in the current version (the backup may come from a newer ARTEX version)", table.Name, column)
+				return fmt.Errorf("backup table %s contains column %s, which does not exist in the current version (the backup may come from a newer ARTEX-InsBhrs version)", table.Name, column)
 			}
 		}
 	}

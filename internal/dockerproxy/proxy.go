@@ -25,23 +25,23 @@ import (
 
 const (
 	// TokenHeader is the shared-secret header required on every proxy request.
-	TokenHeader = "X-Artex-Docker-Token"
+	TokenHeader = "X-Artex-InsBhrs-Docker-Token"
 
 	defaultListenAddr     = ":2375"
 	defaultSocketPath     = "/var/run/docker.sock"
-	defaultSandboxNetwork = "artex-sandbox"
+	defaultSandboxNetwork = "artex-insbhrs-sandbox"
 	defaultSandboxUser    = "1000:1000"
 	maxJSONBodyBytes      = 256 << 10 // 256 KiB
 	maxUpstreamRespBytes  = 8 << 20   // 8 MiB
-	managedLabelKey       = "artex.managed"
+	managedLabelKey       = "artex-insbhrs.managed"
 	managedLabelVal       = "true"
-	containerNamePrefix   = "artex-sbx-"
+	containerNamePrefix   = "artex-insbhrs-sbx-"
 )
 
 var (
 	reAPIVersionPrefix = regexp.MustCompile(`^/v[0-9]+\.[0-9]+(/.*)$`)
 	reTmpfsSize        = regexp.MustCompile(`^size=[0-9]+[kmgKMG]?$`)
-	reSandboxName      = regexp.MustCompile(`^artex-sbx-[a-zA-Z0-9_.-]+$`)
+	reSandboxName      = regexp.MustCompile(`^artex-insbhrs-sbx-[a-zA-Z0-9_.-]+$`)
 	reDockerIDOrName   = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
 	reSafeSegment      = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
 	reSafeRuntime      = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
@@ -75,14 +75,14 @@ type Config struct {
 	AllowNetRaw    bool
 	AllowedRuntime string
 	// SandboxUser is the ONLY uid:gid allowed for container create and exec
-	// (default "1000:1000", must match ARTEX_SANDBOX_USER on the artex side).
+	// (default "1000:1000", must match ARTEX_INSBHRS_SANDBOX_USER on the artex-insbhrs side).
 	// Accepting any non-root uid/gid let a caller pick the host docker group
 	// GID and talk to a bind-mounted docker.sock.
 	SandboxUser string
 }
 
 // Proxy is an authenticating, policy-enforcing Docker Engine HTTP proxy that
-// exposes ONLY the minimal operations ARTEX needs to manage isolated sandbox
+// exposes ONLY the minimal operations ARTEX-InsBhrs needs to manage isolated sandbox
 // containers and blocks all host-escape primitives.
 type Proxy struct {
 	cfg        Config
@@ -96,15 +96,15 @@ type Proxy struct {
 func New(cfg Config) (*Proxy, error) {
 	cfg.Token = strings.TrimSpace(cfg.Token)
 	if cfg.Token == "" {
-		return nil, errors.New("dockerproxy: ARTEX_DOCKER_PROXY_TOKEN is required")
+		return nil, errors.New("dockerproxy: ARTEX_INSBHRS_DOCKER_PROXY_TOKEN is required")
 	}
 	cfg.HostDataDir = strings.TrimSpace(cfg.HostDataDir)
 	if cfg.HostDataDir == "" || !filepath.IsAbs(cfg.HostDataDir) {
-		return nil, fmt.Errorf("dockerproxy: ARTEX_HOST_DATA_DIR must be an absolute path (got %q)", cfg.HostDataDir)
+		return nil, fmt.Errorf("dockerproxy: ARTEX_INSBHRS_HOST_DATA_DIR must be an absolute path (got %q)", cfg.HostDataDir)
 	}
 	hostData := filepath.Clean(cfg.HostDataDir)
 	if hostData == "/" {
-		return nil, errors.New("dockerproxy: ARTEX_HOST_DATA_DIR cannot be /")
+		return nil, errors.New("dockerproxy: ARTEX_INSBHRS_HOST_DATA_DIR cannot be /")
 	}
 	cfg.ListenAddr = strings.TrimSpace(cfg.ListenAddr)
 	if cfg.ListenAddr == "" {
@@ -124,7 +124,7 @@ func New(cfg Config) (*Proxy, error) {
 		cfg.SandboxUser = defaultSandboxUser
 	}
 	if !isNonRootNumericUser(cfg.SandboxUser) || !strings.Contains(cfg.SandboxUser, ":") {
-		return nil, fmt.Errorf("dockerproxy: ARTEX_SANDBOX_USER must be a non-root numeric uid:gid (got %q)", cfg.SandboxUser)
+		return nil, fmt.Errorf("dockerproxy: ARTEX_INSBHRS_SANDBOX_USER must be a non-root numeric uid:gid (got %q)", cfg.SandboxUser)
 	}
 
 	tr := &http.Transport{
@@ -145,7 +145,7 @@ func New(cfg Config) (*Proxy, error) {
 	}, nil
 }
 
-// HandleCLI intercepts `artex docker-proxy` before normal server startup.
+// HandleCLI intercepts `artex-insbhrs docker-proxy` before normal server startup.
 func HandleCLI(args []string) (int, bool) {
 	if len(args) == 0 || args[0] != "docker-proxy" {
 		return 0, false
@@ -157,7 +157,7 @@ func HandleCLI(args []string) (int, bool) {
 // until SIGINT/SIGTERM.
 func Run(_ []string) int {
 	allowNetRaw := true
-	if raw := strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_ALLOW_NET_RAW"))); raw != "" {
+	if raw := strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW"))); raw != "" {
 		switch raw {
 		case "0", "false", "no", "off":
 			allowNetRaw = false
@@ -166,14 +166,14 @@ func Run(_ []string) int {
 		}
 	}
 	p, err := New(Config{
-		ListenAddr:     os.Getenv("ARTEX_DOCKER_PROXY_LISTEN"),
-		SocketPath:     os.Getenv("ARTEX_DOCKER_PROXY_SOCKET"),
-		Token:          os.Getenv("ARTEX_DOCKER_PROXY_TOKEN"),
-		HostDataDir:    os.Getenv("ARTEX_HOST_DATA_DIR"),
-		SandboxNetwork: os.Getenv("ARTEX_SANDBOX_NETWORK"),
+		ListenAddr:     os.Getenv("ARTEX_INSBHRS_DOCKER_PROXY_LISTEN"),
+		SocketPath:     os.Getenv("ARTEX_INSBHRS_DOCKER_PROXY_SOCKET"),
+		Token:          os.Getenv("ARTEX_INSBHRS_DOCKER_PROXY_TOKEN"),
+		HostDataDir:    os.Getenv("ARTEX_INSBHRS_HOST_DATA_DIR"),
+		SandboxNetwork: os.Getenv("ARTEX_INSBHRS_SANDBOX_NETWORK"),
 		AllowNetRaw:    allowNetRaw,
-		AllowedRuntime: os.Getenv("ARTEX_SANDBOX_RUNTIME"),
-		SandboxUser:    os.Getenv("ARTEX_SANDBOX_USER"),
+		AllowedRuntime: os.Getenv("ARTEX_INSBHRS_SANDBOX_RUNTIME"),
+		SandboxUser:    os.Getenv("ARTEX_INSBHRS_SANDBOX_USER"),
 	})
 	if err != nil {
 		log.Printf("[docker-proxy] startup error: %v", err)
@@ -246,7 +246,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.handleNetworkCreate(w, r, verPrefix)
 		return
 
-	// 4. GET /containers/json (must filter by label artex.managed=true)
+	// 4. GET /containers/json (must filter by label artex-insbhrs.managed=true)
 	case r.Method == http.MethodGet && apiPath == "/containers/json":
 		p.handleContainerList(w, r, verPrefix)
 		return
@@ -365,7 +365,7 @@ func (p *Proxy) handleNetworkCreate(w http.ResponseWriter, r *http.Request, verP
 		return
 	}
 	if len(spec.Labels) != 1 || spec.Labels[managedLabelKey] != managedLabelVal {
-		writeDockerErr(w, http.StatusForbidden, "forbidden: sandbox network must carry artex.managed=true label")
+		writeDockerErr(w, http.StatusForbidden, "forbidden: sandbox network must carry artex-insbhrs.managed=true label")
 		return
 	}
 	cleanBody, err := json.Marshal(spec)
@@ -387,7 +387,7 @@ func (p *Proxy) handleContainerList(w http.ResponseWriter, r *http.Request, verP
 	q := r.URL.Query()
 	rawFilters := strings.TrimSpace(q.Get("filters"))
 	if rawFilters == "" || !filtersRequireManagedLabel(rawFilters) {
-		writeDockerErr(w, http.StatusForbidden, "forbidden: container listing requires artex.managed=true label filter")
+		writeDockerErr(w, http.StatusForbidden, "forbidden: container listing requires artex-insbhrs.managed=true label filter")
 		return
 	}
 	outQ := url.Values{}
@@ -405,7 +405,7 @@ func (p *Proxy) handleContainerList(w http.ResponseWriter, r *http.Request, verP
 }
 
 func filtersRequireManagedLabel(raw string) bool {
-	// Docker accepts both {"label":["artex.managed=true"]} and {"label":{"artex.managed=true":true}}.
+	// Docker accepts both {"label":["artex-insbhrs.managed=true"]} and {"label":{"artex-insbhrs.managed=true":true}}.
 	var mapList map[string][]string
 	if err := json.Unmarshal([]byte(raw), &mapList); err == nil {
 		for _, v := range mapList["label"] {
@@ -466,7 +466,7 @@ type containerCreateSpec struct {
 func (p *Proxy) handleContainerCreate(w http.ResponseWriter, r *http.Request, verPrefix string) {
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
 	if !reSandboxName.MatchString(name) {
-		writeDockerErr(w, http.StatusForbidden, "forbidden: container name must start with artex-sbx-")
+		writeDockerErr(w, http.StatusForbidden, "forbidden: container name must start with artex-insbhrs-sbx-")
 		return
 	}
 	var spec containerCreateSpec
@@ -503,13 +503,13 @@ func (p *Proxy) validateContainerCreate(spec *containerCreateSpec) error {
 		return errors.New("tty must be false")
 	}
 	if spec.Labels[managedLabelKey] != managedLabelVal {
-		return errors.New("missing artex.managed=true label")
+		return errors.New("missing artex-insbhrs.managed=true label")
 	}
-	if _, ok := allowedScopes[spec.Labels["artex.scope"]]; !ok {
-		return fmt.Errorf("invalid artex.scope label %q", spec.Labels["artex.scope"])
+	if _, ok := allowedScopes[spec.Labels["artex-insbhrs.scope"]]; !ok {
+		return fmt.Errorf("invalid artex-insbhrs.scope label %q", spec.Labels["artex-insbhrs.scope"])
 	}
-	if strings.TrimSpace(spec.Labels["artex.owner_id"]) == "" || strings.TrimSpace(spec.Labels["artex.instance"]) == "" {
-		return errors.New("missing artex.owner_id or artex.instance label")
+	if strings.TrimSpace(spec.Labels["artex-insbhrs.owner_id"]) == "" || strings.TrimSpace(spec.Labels["artex-insbhrs.instance"]) == "" {
+		return errors.New("missing artex-insbhrs.owner_id or artex-insbhrs.instance label")
 	}
 
 	hc := &spec.HostConfig
@@ -521,7 +521,7 @@ func (p *Proxy) validateContainerCreate(spec *containerCreateSpec) error {
 	}
 	if len(hc.CapAdd) > 0 {
 		if !p.cfg.AllowNetRaw {
-			return errors.New("CapAdd is forbidden when ARTEX_SANDBOX_ALLOW_NET_RAW is false")
+			return errors.New("CapAdd is forbidden when ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW is false")
 		}
 		for _, capName := range hc.CapAdd {
 			if capName != "NET_RAW" {
@@ -596,12 +596,12 @@ func (p *Proxy) validateBinds(binds []string) error {
 		cleanHost := filepath.Clean(hostPath)
 		rel, err := filepath.Rel(p.hostData, cleanHost)
 		if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return fmt.Errorf("host bind path %q escapes ARTEX_HOST_DATA_DIR", hostPath)
+			return fmt.Errorf("host bind path %q escapes ARTEX_INSBHRS_HOST_DATA_DIR", hostPath)
 		}
 		relSlash := filepath.ToSlash(rel)
 		// The Docker daemon resolves the bind source on the HOST and follows
 		// symlinks, so a lexical prefix check alone lets `tasks/x -> /` mount
-		// the host root. Walk every component under ARTEX_HOST_DATA_DIR with
+		// the host root. Walk every component under ARTEX_INSBHRS_HOST_DATA_DIR with
 		// Lstat (this requires the data dir mounted read-only into the proxy at
 		// the same path) and refuse missing paths, symlinks, and wrong types.
 		wantDir := containerPath == "/workspace"
@@ -621,7 +621,7 @@ func (p *Proxy) validateBinds(binds []string) error {
 			if _, ok := allowedWorkspaceRoots[segs[0]]; !ok || !reSafeSegment.MatchString(segs[1]) || segs[1] == "." || segs[1] == ".." {
 				return fmt.Errorf("workspace bind %q is not an allowed sandbox workspace", relSlash)
 			}
-		case "/etc/artex/ca.crt":
+		case "/etc/artex-insbhrs/ca.crt":
 			if mode != "ro" || relSlash != "traffic/_ca/mitmproxy-ca-cert.pem" {
 				return fmt.Errorf("invalid CA cert bind %q", b)
 			}
@@ -725,11 +725,11 @@ func (p *Proxy) handleContainerScoped(w http.ResponseWriter, r *http.Request, ve
 				copyUpstreamResponse(w, status, hdr, data)
 				return
 			}
-			writeDockerErr(w, http.StatusForbidden, "forbidden: container is not an ARTEX sandbox")
+			writeDockerErr(w, http.StatusForbidden, "forbidden: container is not an ARTEX-InsBhrs sandbox")
 			return
 		}
 		if status == http.StatusOK && !isManagedContainerJSON(data) {
-			writeDockerErr(w, http.StatusForbidden, "forbidden: container is not an ARTEX sandbox")
+			writeDockerErr(w, http.StatusForbidden, "forbidden: container is not an ARTEX-InsBhrs sandbox")
 			return
 		}
 		copyUpstreamResponse(w, status, hdr, data)
@@ -792,10 +792,10 @@ func (p *Proxy) verifyManagedContainer(ctx context.Context, verPrefix, id string
 		if passNotFound && strings.HasPrefix(id, containerNamePrefix) {
 			return false, http.StatusNotFound, "no such container"
 		}
-		return false, http.StatusForbidden, "forbidden: container is not an ARTEX sandbox"
+		return false, http.StatusForbidden, "forbidden: container is not an ARTEX-InsBhrs sandbox"
 	}
 	if status != http.StatusOK || !isManagedContainerJSON(data) {
-		return false, http.StatusForbidden, "forbidden: container is not an ARTEX sandbox"
+		return false, http.StatusForbidden, "forbidden: container is not an ARTEX-InsBhrs sandbox"
 	}
 	return true, http.StatusOK, ""
 }
@@ -1061,7 +1061,7 @@ func (p *Proxy) isSandboxUser(u string) bool {
 // daemon would create them itself, following any symlinked parent.
 func checkNoSymlinkPath(root, rel string, wantDir bool) error {
 	if fi, err := os.Stat(root); err != nil || !fi.IsDir() {
-		return fmt.Errorf("ARTEX_HOST_DATA_DIR %q is not visible to docker-socket-proxy (mount it read-only at the same path)", root)
+		return fmt.Errorf("ARTEX_INSBHRS_HOST_DATA_DIR %q is not visible to docker-socket-proxy (mount it read-only at the same path)", root)
 	}
 	cur := root
 	segs := strings.Split(filepath.ToSlash(rel), "/")

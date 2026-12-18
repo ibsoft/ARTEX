@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/selfupdate"
+	"github.com/Autumn-27/artex-insbhrs/selfupdate"
 )
 
 // releaseCache is the layer that protects the GitHub quota: the unauthenticated
@@ -211,12 +211,12 @@ func TestDetectDeployDir(t *testing.T) {
 		want string
 	}{
 		{"", ""},
-		{"/path/to/ARTEX/data", ""},
+		{"/path/to/ARTEX-InsBhrs/data", ""},
 		{"relative/data", ""},
 		{"/data", ""},
-		{"/opt/artex/custom", ""},
-		{"/opt/ARTEX/data", "/opt/ARTEX"},
-		{" /srv/artex/data/ ", "/srv/artex"},
+		{"/opt/artex-insbhrs/custom", ""},
+		{"/opt/ARTEX-InsBhrs/data", "/opt/ARTEX-InsBhrs"},
+		{" /srv/artex-insbhrs/data/ ", "/srv/artex-insbhrs"},
 	}
 	for _, tc := range cases {
 		if got := detectDeployDir(tc.in); got != tc.want {

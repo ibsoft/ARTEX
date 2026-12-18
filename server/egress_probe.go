@@ -25,8 +25,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Autumn-27/artex/internal/httpidentity"
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/internal/httpidentity"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 )
 
 const settingEgressProbeURL = "egress_probe_url"
@@ -59,7 +59,7 @@ func (m *Manager) egressProbes() []string {
 //
 // This endpoint requires a login, but it still has to be guarded: an agent may
 // be lured by a target page into calling it, and "this machine" inside a
-// container is ARTEX itself (the admin port, the cloud metadata endpoint
+// container is ARTEX-InsBhrs itself (the admin port, the cloud metadata endpoint
 // 169.254.169.254). **Private network addresses are deliberately allowed** —
 // the main use of a custom probe service is an intranet echo, and blocking
 // 192.168/10/172.16 would defeat the feature.
@@ -589,7 +589,7 @@ func egressWarningDetails(rep egressReport, pending bool, savedProxy string) []p
 	// reach a proxy on the host.
 	if isLoopbackProxy(rep.Configured) {
 		add("loopback_proxy", nil, "The proxy address is a loopback address (127.0.0.1 / localhost). "+
-			"If ARTEX runs in a container, 127.0.0.1 here refers to the container itself and cannot reach the proxy on the host; "+
+			"If ARTEX-InsBhrs runs in a container, 127.0.0.1 here refers to the container itself and cannot reach the proxy on the host; "+
 			"use a reachable host IP instead (e.g. http://192.168.x.x:port).")
 	}
 

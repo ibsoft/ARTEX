@@ -38,9 +38,9 @@ import type { AnnualReport } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const ANNUAL_REPORT_YEAR = 2026;
-export const OPEN_ANNUAL_REPORT_EVENT = "artex:open-annual-report";
+export const OPEN_ANNUAL_REPORT_EVENT = "artex-insbhrs:open-annual-report";
 
-const SESSION_DISMISS_KEY = `artex.dismiss_annual_report_${ANNUAL_REPORT_YEAR}`;
+const SESSION_DISMISS_KEY = `artex-insbhrs.dismiss_annual_report_${ANNUAL_REPORT_YEAR}`;
 
 const SCREENS = [
   { id: "cover", theme: "bg-[#0C0C0E] text-white", dark: true },
@@ -155,7 +155,7 @@ export function AnnualReportDialog() {
     return () => window.removeEventListener(OPEN_ANNUAL_REPORT_EVENT, onOpen);
   }, [report, loadReport]);
 
-  // Preload ARTEX SVG logo when modal opens so Canvas PNG export renders crisp branding.
+  // Preload ARTEX-InsBhrs SVG logo when modal opens so Canvas PNG export renders crisp branding.
   React.useEffect(() => {
     if (!open || logoImg) return;
     let alive = true;
@@ -251,14 +251,14 @@ export function AnnualReportDialog() {
         rankLabel,
         logoImg,
       });
-    downloadDataURL(url, `artex-${report.year}-wrapped-${skin}-${ratio}.png`);
+    downloadDataURL(url, `artex-insbhrs-${report.year}-wrapped-${skin}-${ratio}.png`);
     toast.success(liveT("annual.share.savedPng"));
   };
 
   const handleDownloadMd = () => {
     if (!report) return;
     const md = buildAnnualMarkdownSummary(report, { personaLabel, rankLabel });
-    downloadTextFile(md, `artex-${report.year}-annual-report.md`);
+    downloadTextFile(md, `artex-insbhrs-${report.year}-annual-report.md`);
     toast.success(liveT("annual.share.savedMd"));
   };
 
@@ -420,7 +420,7 @@ export function AnnualReportDialog() {
                 return (
                   <div className="flex flex-col items-center justify-center gap-3 py-14 text-center">
                     {/* biome-ignore lint/performance/noImgElement: static export brand svg */}
-                    <img src="/logo.svg" alt="ARTEX" className="size-16 rounded-2xl bg-white p-1 shadow-lg" />
+                    <img src="/logo.svg" alt="ARTEX-InsBhrs" className="size-16 rounded-2xl bg-white p-1 shadow-lg" />
                     <h3 className="font-bold text-white text-xl">
                       {liveT("annual.emptyTitle", { year: report?.year ?? ANNUAL_REPORT_YEAR })}
                     </h3>
@@ -435,7 +435,7 @@ export function AnnualReportDialog() {
                       <div className="space-y-4">
                         <div className="flex items-center gap-3">
                           {/* biome-ignore lint/performance/noImgElement: static export brand svg */}
-                          <img src="/logo.svg" alt="ARTEX" className="size-14 rounded-2xl bg-white shadow-md" />
+                          <img src="/logo.svg" alt="ARTEX-InsBhrs" className="size-14 rounded-2xl bg-white shadow-md" />
                           <span className="inline-flex items-center rounded-full bg-white px-3 py-1 font-extrabold text-[#0B0B0C] text-xs">
                             {liveT("annual.cover.activeDays", { count: report.rhythm.active_days })}
                           </span>
@@ -916,7 +916,7 @@ export function AnnualReportDialog() {
                           // biome-ignore lint/performance/noImgElement: dynamic Canvas PNG data URL preview
                           <img
                             src={shareCardUrl}
-                            alt={`ARTEX ${report.year} Wrapped`}
+                            alt={`ARTEX-InsBhrs ${report.year} Wrapped`}
                             className="max-h-[314px] w-auto rounded-xl shadow-2xl"
                           />
                         ) : null}

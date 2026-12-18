@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/notify"
 )
 
 // Global setting keys (stored in the settings key/value table, no table needed).
@@ -20,7 +20,7 @@ const (
 	// configured".
 	settingNotifyEnabled = "notify_enabled"
 	// settingNotifyPublicBaseURL is the external address used to build the deep link
-	// back to the finding detail page (for example https://artex.example.com). When it
+	// back to the finding detail page (for example https://artex-insbhrs.example.com). When it
 	// is empty the message carries no deep link button. The project has no reusable
 	// external address setting, so this one is added here.
 	settingNotifyPublicBaseURL = "notify_public_base_url"

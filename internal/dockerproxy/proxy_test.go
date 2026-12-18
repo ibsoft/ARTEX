@@ -33,7 +33,7 @@ type fakeDockerDaemon struct {
 
 func startFakeDockerDaemon(t *testing.T) *fakeDockerDaemon {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "artex-dp-*")
+	dir, err := os.MkdirTemp("/tmp", "artex-insbhrs-dp-*")
 	if err != nil {
 		t.Fatalf("mkdirtemp: %v", err)
 	}
@@ -49,9 +49,9 @@ func startFakeDockerDaemon(t *testing.T) *fakeDockerDaemon {
 		containers: map[string]map[string]any{
 			"other-host-ct": {
 				"Id":   "other-host-ct",
-				"Name": "/artex-deploy-artex-1",
+				"Name": "/artex-insbhrs-deploy-artex-insbhrs-1",
 				"Config": map[string]any{
-					"Image":  "ruoji6/artex:latest",
+					"Image":  "ruoji6/artex-insbhrs:latest",
 					"Labels": map[string]string{},
 				},
 			},
@@ -77,16 +77,16 @@ func startFakeDockerDaemon(t *testing.T) *fakeDockerDaemon {
 			},
 		},
 		networks: map[string]map[string]any{
-			"artex-sandbox": {
+			"artex-insbhrs-sandbox": {
 				"Id":   "net-sbx-1",
-				"Name": "artex-sandbox",
+				"Name": "artex-insbhrs-sandbox",
 				"IPAM": map[string]any{
 					"Config": []map[string]string{{"Subnet": "172.30.0.0/16", "Gateway": "172.30.0.1"}},
 				},
 			},
-			"artex-internal": {
+			"artex-insbhrs-internal": {
 				"Id":   "net-int-1",
-				"Name": "artex-internal",
+				"Name": "artex-insbhrs-internal",
 			},
 		},
 	}
@@ -283,10 +283,10 @@ func validCreateSpec(hostDataDir string, allowNetRaw bool) map[string]any {
 	hc := map[string]any{
 		"Binds": []string{
 			hostDataDir + "/tasks/42:/workspace:rw",
-			hostDataDir + "/traffic/_ca/mitmproxy-ca-cert.pem:/etc/artex/ca.crt:ro",
+			hostDataDir + "/traffic/_ca/mitmproxy-ca-cert.pem:/etc/artex-insbhrs/ca.crt:ro",
 			hostDataDir + "/traffic/_ca/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro",
 		},
-		"NetworkMode":   "artex-sandbox",
+		"NetworkMode":   "artex-insbhrs-sandbox",
 		"Memory":        int64(2048 << 20),
 		"MemorySwap":    int64(2048 << 20),
 		"NanoCpus":      int64(2_000_000_000),
@@ -305,7 +305,7 @@ func validCreateSpec(hostDataDir string, allowNetRaw bool) map[string]any {
 		hc["SecurityOpt"] = []string{"no-new-privileges:true"}
 	}
 	return map[string]any{
-		"Image":        "ruoji6/artex-sandbox:latest",
+		"Image":        "ruoji6/artex-insbhrs-sandbox:latest",
 		"Hostname":     "task-42",
 		"User":         "1000:1000",
 		"WorkingDir":   "/workspace",
@@ -314,12 +314,12 @@ func validCreateSpec(hostDataDir string, allowNetRaw bool) map[string]any {
 		"AttachStdout": false,
 		"AttachStderr": false,
 		"Tty":          false,
-		"Env":          []string{"ARTEX_SANDBOX=1"},
+		"Env":          []string{"ARTEX_INSBHRS_SANDBOX=1"},
 		"Labels": map[string]string{
-			"artex.managed":  "true",
-			"artex.instance": "abcd1234",
-			"artex.scope":    "task",
-			"artex.owner_id": "42",
+			"artex-insbhrs.managed":  "true",
+			"artex-insbhrs.instance": "abcd1234",
+			"artex-insbhrs.scope":    "task",
+			"artex-insbhrs.owner_id": "42",
 		},
 		"HostConfig": hc,
 	}
@@ -357,7 +357,7 @@ func doProxyReq(t *testing.T, srvURL, token, method, path string, body any) *htt
 	return resp
 }
 
-// newHostDataDir builds a real ARTEX_HOST_DATA_DIR layout so bind validation
+// newHostDataDir builds a real ARTEX_INSBHRS_HOST_DATA_DIR layout so bind validation
 // (which Lstat-walks every component) sees legitimate paths plus the symlink
 // traps used in the task #13 escape.
 func newHostDataDir(t *testing.T) string {
@@ -383,13 +383,13 @@ func newHostDataDir(t *testing.T) string {
 }
 
 func TestProxyFailsClosedOnBadConfig(t *testing.T) {
-	if _, err := New(Config{Token: "tok", HostDataDir: "/srv/artex/data", SandboxUser: "0:0"}); err == nil {
+	if _, err := New(Config{Token: "tok", HostDataDir: "/srv/artex-insbhrs/data", SandboxUser: "0:0"}); err == nil {
 		t.Fatal("expected error when SandboxUser is root")
 	}
-	if _, err := New(Config{Token: "tok", HostDataDir: "/srv/artex/data", SandboxUser: "1000"}); err == nil {
+	if _, err := New(Config{Token: "tok", HostDataDir: "/srv/artex-insbhrs/data", SandboxUser: "1000"}); err == nil {
 		t.Fatal("expected error when SandboxUser has no gid")
 	}
-	if _, err := New(Config{HostDataDir: "/srv/artex/data"}); err == nil {
+	if _, err := New(Config{HostDataDir: "/srv/artex-insbhrs/data"}); err == nil {
 		t.Fatal("expected error when Token is empty")
 	}
 	if _, err := New(Config{Token: "tok", HostDataDir: ""}); err == nil {
@@ -411,7 +411,7 @@ func TestProxyAuthAndEndpointAllowlist(t *testing.T) {
 		SocketPath:     daemon.socketPath,
 		Token:          tok,
 		HostDataDir:    hostData,
-		SandboxNetwork: "artex-sandbox",
+		SandboxNetwork: "artex-insbhrs-sandbox",
 		AllowNetRaw:    true,
 	})
 	if err != nil {
@@ -426,8 +426,8 @@ func TestProxyAuthAndEndpointAllowlist(t *testing.T) {
 		path   string
 	}{
 		{http.MethodGet, "/v1.43/_ping"},
-		{http.MethodGet, "/v1.43/networks/artex-sandbox"},
-		{http.MethodPost, "/v1.43/containers/create?name=artex-sbx-1"},
+		{http.MethodGet, "/v1.43/networks/artex-insbhrs-sandbox"},
+		{http.MethodPost, "/v1.43/containers/create?name=artex-insbhrs-sbx-1"},
 		{http.MethodPost, "/v1.43/exec/exec-sbx-1/start"},
 	} {
 		resp := doProxyReq(t, ts.URL, "", tc.method, tc.path, nil)
@@ -454,10 +454,10 @@ func TestProxyAuthAndEndpointAllowlist(t *testing.T) {
 		{http.MethodGet, "/v1.43/volumes"},
 		{http.MethodGet, "/v1.43/events"},
 		{http.MethodGet, "/v1.43/networks"},
-		{http.MethodGet, "/v1.43/networks/artex-internal"},
-		{http.MethodDelete, "/v1.43/networks/artex-sandbox"},
-		{http.MethodPost, "/v1.43/networks/artex-internal/connect"},
-		{http.MethodGet, "/v1.43/containers/json?all=true"}, // missing artex.managed=true filter
+		{http.MethodGet, "/v1.43/networks/artex-insbhrs-internal"},
+		{http.MethodDelete, "/v1.43/networks/artex-insbhrs-sandbox"},
+		{http.MethodPost, "/v1.43/networks/artex-insbhrs-internal/connect"},
+		{http.MethodGet, "/v1.43/containers/json?all=true"}, // missing artex-insbhrs.managed=true filter
 		{http.MethodGet, "/v1.43/containers/other-host-ct/json"},
 		{http.MethodPost, "/v1.43/containers/other-host-ct/start"},
 		{http.MethodPost, "/v1.43/containers/other-host-ct/stop"},
@@ -489,7 +489,7 @@ func TestProxyBlocksDangerousContainerCreatePayloads(t *testing.T) {
 		SocketPath:     daemon.socketPath,
 		Token:          tok,
 		HostDataDir:    hostData,
-		SandboxNetwork: "artex-sandbox",
+		SandboxNetwork: "artex-insbhrs-sandbox",
 		AllowNetRaw:    true,
 	})
 	if err != nil {
@@ -510,43 +510,43 @@ func TestProxyBlocksDangerousContainerCreatePayloads(t *testing.T) {
 		body any
 	}{
 		{"bad name prefix", "evil-ct", validCreateSpec(hostData, true)},
-		{"Privileged true", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Privileged"] = true })},
-		{"lowercase privileged", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["privileged"] = true })},
-		{"PidMode host", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["PidMode"] = "host" })},
-		{"IpcMode host", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["IpcMode"] = "host" })},
-		{"NetworkMode host", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["NetworkMode"] = "host" })},
-		{"NetworkMode internal", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["NetworkMode"] = "artex-internal" })},
-		{"bind host root", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{"/:/host:rw"} })},
-		{"bind docker sock", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{"/var/run/docker.sock:/workspace:rw"} })},
-		{"bind data dir root", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{hostData + ":/workspace:rw"} })},
-		{"bind jwt.key via traversal", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{hostData + "/tasks/../jwt.key:/workspace:rw"} })},
-		{"bind propagation rshared", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{hostData + "/tasks/1:/workspace:rw,rshared"} })},
-		{"Mounts array smuggling", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Mounts"] = []map[string]any{{"Type": "bind", "Source": "/", "Target": "/host"}} })},
-		{"Devices", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Devices"] = []map[string]any{{"PathOnHost": "/dev/sda"}} })},
-		{"PortBindings", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["PortBindings"] = map[string]any{} })},
-		{"User root string", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "root" })},
-		{"User 0:0", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "0:0" })},
-		{"User 1000:0", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "1000:0" })},
-		{"User empty", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "" })},
-		{"CapAdd SYS_ADMIN", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["CapAdd"] = []string{"SYS_ADMIN"} })},
-		{"CapDrop missing ALL", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["CapDrop"] = []string{"NET_ADMIN"} })},
-		{"SecurityOpt unconfined", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["SecurityOpt"] = []string{"seccomp=unconfined"} })},
-		{"Sysctls arbitrary", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Sysctls"] = map[string]string{"kernel.shmmax": "1"} })},
-		{"Tmpfs suid", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Tmpfs"] = map[string]string{"/tmp": "rw,suid,nodev"} })},
-		{"missing managed label", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { delete(s["Labels"].(map[string]string), "artex.managed") })},
-		{"bad runtime", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Runtime"] = "evil-runtime" })},
+		{"Privileged true", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Privileged"] = true })},
+		{"lowercase privileged", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["privileged"] = true })},
+		{"PidMode host", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["PidMode"] = "host" })},
+		{"IpcMode host", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["IpcMode"] = "host" })},
+		{"NetworkMode host", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["NetworkMode"] = "host" })},
+		{"NetworkMode internal", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["NetworkMode"] = "artex-insbhrs-internal" })},
+		{"bind host root", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{"/:/host:rw"} })},
+		{"bind docker sock", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{"/var/run/docker.sock:/workspace:rw"} })},
+		{"bind data dir root", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{hostData + ":/workspace:rw"} })},
+		{"bind jwt.key via traversal", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{hostData + "/tasks/../jwt.key:/workspace:rw"} })},
+		{"bind propagation rshared", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Binds"] = []string{hostData + "/tasks/1:/workspace:rw,rshared"} })},
+		{"Mounts array smuggling", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Mounts"] = []map[string]any{{"Type": "bind", "Source": "/", "Target": "/host"}} })},
+		{"Devices", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Devices"] = []map[string]any{{"PathOnHost": "/dev/sda"}} })},
+		{"PortBindings", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["PortBindings"] = map[string]any{} })},
+		{"User root string", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "root" })},
+		{"User 0:0", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "0:0" })},
+		{"User 1000:0", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "1000:0" })},
+		{"User empty", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "" })},
+		{"CapAdd SYS_ADMIN", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["CapAdd"] = []string{"SYS_ADMIN"} })},
+		{"CapDrop missing ALL", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["CapDrop"] = []string{"NET_ADMIN"} })},
+		{"SecurityOpt unconfined", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["SecurityOpt"] = []string{"seccomp=unconfined"} })},
+		{"Sysctls arbitrary", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Sysctls"] = map[string]string{"kernel.shmmax": "1"} })},
+		{"Tmpfs suid", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Tmpfs"] = map[string]string{"/tmp": "rw,suid,nodev"} })},
+		{"missing managed label", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { delete(s["Labels"].(map[string]string), "artex-insbhrs.managed") })},
+		{"bad runtime", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) { hc["Runtime"] = "evil-runtime" })},
 		// Regression (task #13 escape): lexically-valid binds that resolve outside the data dir.
-		{"bind symlinked workspace to host root", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) {
+		{"bind symlinked workspace to host root", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) {
 			hc["Binds"] = []string{hostData + "/tasks/pwnroot:/workspace:rw"}
 		})},
-		{"bind workspace under symlinked scope dir", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) {
+		{"bind workspace under symlinked scope dir", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) {
 			hc["Binds"] = []string{hostData + "/ephemeral/42:/workspace:rw"}
 		})},
-		{"bind missing workspace", "artex-sbx-1", mutate(func(_ map[string]any, hc map[string]any) {
+		{"bind missing workspace", "artex-insbhrs-sbx-1", mutate(func(_ map[string]any, hc map[string]any) {
 			hc["Binds"] = []string{hostData + "/tasks/does-not-exist:/workspace:rw"}
 		})},
-		{"User docker group gid", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "1000:988" })},
-		{"User other uid", "artex-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "1001:1000" })},
+		{"User docker group gid", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "1000:988" })},
+		{"User other uid", "artex-insbhrs-sbx-1", mutate(func(s map[string]any, _ map[string]any) { s["User"] = "1001:1000" })},
 	}
 
 	for _, tc := range badCases {
@@ -563,7 +563,7 @@ func TestProxyBlocksDangerousContainerCreatePayloads(t *testing.T) {
 		SocketPath:     daemon.socketPath,
 		Token:          tok,
 		HostDataDir:    hostData,
-		SandboxNetwork: "artex-sandbox",
+		SandboxNetwork: "artex-insbhrs-sandbox",
 		AllowNetRaw:    false,
 	})
 	if err != nil {
@@ -572,12 +572,12 @@ func TestProxyBlocksDangerousContainerCreatePayloads(t *testing.T) {
 	tsStrict := httptest.NewServer(pStrict)
 	defer tsStrict.Close()
 
-	resp := doProxyReq(t, tsStrict.URL, tok, http.MethodPost, "/v1.43/containers/create?name=artex-sbx-1", validCreateSpec(hostData, true))
+	resp := doProxyReq(t, tsStrict.URL, tok, http.MethodPost, "/v1.43/containers/create?name=artex-insbhrs-sbx-1", validCreateSpec(hostData, true))
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("AllowNetRaw=false should reject CapAdd NET_RAW: got %d", resp.StatusCode)
 	}
-	resp2 := doProxyReq(t, tsStrict.URL, tok, http.MethodPost, "/v1.43/containers/create?name=artex-sbx-1", validCreateSpec(hostData, false))
+	resp2 := doProxyReq(t, tsStrict.URL, tok, http.MethodPost, "/v1.43/containers/create?name=artex-insbhrs-sbx-1", validCreateSpec(hostData, false))
 	resp2.Body.Close()
 	if resp2.StatusCode != http.StatusCreated {
 		t.Fatalf("AllowNetRaw=false valid spec should succeed: got %d", resp2.StatusCode)
@@ -593,7 +593,7 @@ func TestProxyLegitimateLifecycleAndHijackedExec(t *testing.T) {
 		SocketPath:     daemon.socketPath,
 		Token:          tok,
 		HostDataDir:    hostData,
-		SandboxNetwork: "artex-sandbox",
+		SandboxNetwork: "artex-insbhrs-sandbox",
 		AllowNetRaw:    true,
 	})
 	if err != nil {
@@ -610,21 +610,21 @@ func TestProxyLegitimateLifecycleAndHijackedExec(t *testing.T) {
 	}
 
 	// Inspect sandbox network
-	resp = doProxyReq(t, ts.URL, tok, http.MethodGet, "/v1.43/networks/artex-sandbox", nil)
+	resp = doProxyReq(t, ts.URL, tok, http.MethodGet, "/v1.43/networks/artex-insbhrs-sandbox", nil)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("inspect sandbox network got %d", resp.StatusCode)
 	}
 
 	// Inspect missing sandbox container returns 404 (so Ensure knows to create)
-	resp = doProxyReq(t, ts.URL, tok, http.MethodGet, "/v1.43/containers/artex-sbx-inst-task-42/json", nil)
+	resp = doProxyReq(t, ts.URL, tok, http.MethodGet, "/v1.43/containers/artex-insbhrs-sbx-inst-task-42/json", nil)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("missing sandbox inspect got %d, want 404", resp.StatusCode)
 	}
 
 	// Create sandbox container
-	resp = doProxyReq(t, ts.URL, tok, http.MethodPost, "/v1.43/containers/create?name=artex-sbx-inst-task-42", validCreateSpec(hostData, true))
+	resp = doProxyReq(t, ts.URL, tok, http.MethodPost, "/v1.43/containers/create?name=artex-insbhrs-sbx-inst-task-42", validCreateSpec(hostData, true))
 	var created struct{ ID string `json:"Id"` }
 	_ = json.NewDecoder(resp.Body).Decode(&created)
 	resp.Body.Close()
@@ -643,7 +643,7 @@ func TestProxyLegitimateLifecycleAndHijackedExec(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stats got %d", resp.StatusCode)
 	}
-	resp = doProxyReq(t, ts.URL, tok, http.MethodGet, `/v1.43/containers/json?all=true&filters=%7B%22label%22%3A%5B%22artex.managed%3Dtrue%22%5D%7D`, nil)
+	resp = doProxyReq(t, ts.URL, tok, http.MethodGet, `/v1.43/containers/json?all=true&filters=%7B%22label%22%3A%5B%22artex-insbhrs.managed%3Dtrue%22%5D%7D`, nil)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("list got %d", resp.StatusCode)
@@ -763,11 +763,11 @@ func TestProxyLegitimateLifecycleAndHijackedExec(t *testing.T) {
 
 	// Network create policy
 	resp = doProxyReq(t, ts.URL, tok, http.MethodPost, "/v1.43/networks/create", map[string]any{
-		"Name":           "artex-sandbox",
+		"Name":           "artex-insbhrs-sandbox",
 		"CheckDuplicate": true,
 		"Driver":         "bridge",
 		"Options":        map[string]string{"com.docker.network.bridge.enable_icc": "false"},
-		"Labels":         map[string]string{"artex.managed": "true"},
+		"Labels":         map[string]string{"artex-insbhrs.managed": "true"},
 	})
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusCreated {
@@ -777,7 +777,7 @@ func TestProxyLegitimateLifecycleAndHijackedExec(t *testing.T) {
 		"Name":    "evil-net",
 		"Driver":  "bridge",
 		"Options": map[string]string{"com.docker.network.bridge.enable_icc": "false"},
-		"Labels":  map[string]string{"artex.managed": "true"},
+		"Labels":  map[string]string{"artex-insbhrs.managed": "true"},
 	})
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden {

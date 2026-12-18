@@ -173,7 +173,7 @@ export function UpdateCard() {
   //
   // The criterion has to be "the version changed" and not "it can be reached": during
   // the swap the old version comes up once more for a short time
-  // (that run only puts artex.new in place and then exits immediately), so looking at
+  // (that run only puts artex-insbhrs.new in place and then exits immediately), so looking at
   // the connectivity alone would wrongly report a success.
   const waitForNewVersion = React.useCallback(
     async (fromVersion: string) => {

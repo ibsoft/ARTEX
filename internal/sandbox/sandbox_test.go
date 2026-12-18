@@ -129,9 +129,9 @@ func TestDemuxDockerStream(t *testing.T) {
 func TestHostToContainerAndDataPathMapping(t *testing.T) {
 	cfg := Config{
 		DataDir:     "/app/data",
-		HostDataDir: "/srv/artex/data",
+		HostDataDir: "/srv/artex-insbhrs/data",
 	}
-	if got := cfg.MapDataPathToHost("/app/data/tasks/12"); got != "/srv/artex/data/tasks/12" {
+	if got := cfg.MapDataPathToHost("/app/data/tasks/12"); got != "/srv/artex-insbhrs/data/tasks/12" {
 		t.Fatalf("MapDataPathToHost = %q", got)
 	}
 	if got := HostToContainerPath("/app/data/tasks/12", "/app/data/tasks/12/i7"); got != "/workspace/i7" {
@@ -148,7 +148,7 @@ func TestManagerContainerIPMap(t *testing.T) {
 		Scope:         ScopeTask,
 		OwnerID:       "12",
 		ContainerID:   "abc123def456",
-		ContainerName: "artex-sbx-inst-task-12",
+		ContainerName: "artex-insbhrs-sbx-inst-task-12",
 		IP:            "172.28.0.5",
 	})
 	got, ok := m.ResolveContainerByIP("172.28.0.5:54321")
@@ -160,7 +160,7 @@ func TestManagerContainerIPMap(t *testing.T) {
 		Scope:         ScopeTask,
 		OwnerID:       "12",
 		ContainerID:   "new999888777",
-		ContainerName: "artex-sbx-inst-task-12",
+		ContainerName: "artex-insbhrs-sbx-inst-task-12",
 		IP:            "172.28.0.9",
 	})
 	if _, stale := m.ResolveContainerByIP("172.28.0.5"); stale {
@@ -170,20 +170,20 @@ func TestManagerContainerIPMap(t *testing.T) {
 		t.Fatalf("new IP 172.28.0.9 lookup failed: ok=%v got=%+v", ok2, got2)
 	}
 	// Explicit eviction by container name.
-	m.evictContainerIP("artex-sbx-inst-task-12")
+	m.evictContainerIP("artex-insbhrs-sbx-inst-task-12")
 	if _, ok3 := m.ResolveContainerByIP("172.28.0.9"); ok3 {
 		t.Fatalf("evicted container IP should no longer resolve")
 	}
 }
 
 func TestConfigFromEnvAllowNetRaw(t *testing.T) {
-	t.Setenv("ARTEX_SANDBOX_ALLOW_NET_RAW", "")
+	t.Setenv("ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW", "")
 	if cfg := ConfigFromEnv(t.TempDir(), ""); !cfg.AllowNetRaw {
 		t.Fatalf("AllowNetRaw should default to true")
 	}
-	t.Setenv("ARTEX_SANDBOX_ALLOW_NET_RAW", "false")
+	t.Setenv("ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW", "false")
 	if cfg := ConfigFromEnv(t.TempDir(), ""); cfg.AllowNetRaw {
-		t.Fatalf("AllowNetRaw should respect ARTEX_SANDBOX_ALLOW_NET_RAW=false")
+		t.Fatalf("AllowNetRaw should respect ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW=false")
 	}
 }
 
@@ -272,7 +272,7 @@ func TestIsSandboxSourceIPExemptsBridgeGateway(t *testing.T) {
 			configs: []ipam{{"172.30.0.0/16", "172.30.0.1"}},
 			gwIP:    "172.30.0.1",
 			want: map[string]bool{
-				"172.30.0.1:51234": false, // host reaching artex via sandbox bridge (Docker 28 port publish)
+				"172.30.0.1:51234": false, // host reaching artex-insbhrs via sandbox bridge (Docker 28 port publish)
 				"172.30.0.2:40000": true,
 				"172.30.5.9:40000": true,
 				"127.0.0.1:40000":  false,
@@ -336,10 +336,10 @@ func TestDockerClientSendsProxyTokenHeader(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/_ping"):
-			gotPingTok = r.Header.Get("X-Artex-Docker-Token")
+			gotPingTok = r.Header.Get("X-Artex-InsBhrs-Docker-Token")
 			_, _ = w.Write([]byte("OK"))
 		case strings.HasSuffix(r.URL.Path, "/exec/ex1/start"):
-			gotExecTok = r.Header.Get("X-Artex-Docker-Token")
+			gotExecTok = r.Header.Get("X-Artex-InsBhrs-Docker-Token")
 			rc := http.NewResponseController(w)
 			conn, _, err := rc.Hijack()
 			if err != nil {
@@ -353,7 +353,7 @@ func TestDockerClientSendsProxyTokenHeader(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	t.Setenv("ARTEX_DOCKER_PROXY_TOKEN", wantToken)
+	t.Setenv("ARTEX_INSBHRS_DOCKER_PROXY_TOKEN", wantToken)
 	cfg := ConfigFromEnv(t.TempDir(), "")
 	if cfg.DockerToken != wantToken {
 		t.Fatalf("ConfigFromEnv DockerToken = %q, want %q", cfg.DockerToken, wantToken)
@@ -367,7 +367,7 @@ func TestDockerClientSendsProxyTokenHeader(t *testing.T) {
 		t.Fatalf("Ping failed: %v", err)
 	}
 	if gotPingTok != wantToken {
-		t.Fatalf("Ping X-Artex-Docker-Token = %q, want %q", gotPingTok, wantToken)
+		t.Fatalf("Ping X-Artex-InsBhrs-Docker-Token = %q, want %q", gotPingTok, wantToken)
 	}
 	stream, err := dc.ExecStartStream(context.Background(), "ex1")
 	if err != nil {
@@ -376,7 +376,7 @@ func TestDockerClientSendsProxyTokenHeader(t *testing.T) {
 	<-stream.done
 	_ = stream.Close()
 	if gotExecTok != wantToken {
-		t.Fatalf("ExecStartStream X-Artex-Docker-Token = %q, want %q", gotExecTok, wantToken)
+		t.Fatalf("ExecStartStream X-Artex-InsBhrs-Docker-Token = %q, want %q", gotExecTok, wantToken)
 	}
 }
 

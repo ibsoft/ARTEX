@@ -7,14 +7,14 @@ This review covers the Go HTTP requests in the repository, the Python / JavaScri
 | Channel | Audit result and handling |
 |---|---|
 | Built-in WebFetch | The SDK hardcodes `norma/0.4` for the initial and the retry request. Worker, planner, main and chat use a local adapter through the unified session entry point; the SDK's tool schema, permissions, static-asset restrictions, proxy, CA verification and HTML / RECON output are preserved. |
-| Asset enrichment | `artex-enrich/1.0` was removed; HTTP probing uses the unified policy. |
-| Egress connectivity probe | The additional `artex-egress-probe/1.0` was found, removed and wired into the unified policy. |
+| Asset enrichment | `artex-insbhrs-enrich/1.0` was removed; HTTP probing uses the unified policy. |
+| Egress connectivity probe | The additional `artex-insbhrs-egress-probe/1.0` was found, removed and wired into the unified policy. |
 | Static harvesting / same-origin crawler template | `spa-api-recon` / `spa-api-recon spider` were removed so that urllib no longer inserts its own default UA; the entry point, download, redirect and retry all follow the same configuration. |
-| HTTP custom tool | There was no ARTEX-specific UA before, but Go filled in a default when none was set. The unified policy is now used and explicit template headers take precedence. |
-| Request repeater | There was no ARTEX-specific UA before. The unified policy is now used, explicit user headers (including empty values) take precedence, and the ability to configure the original request is preserved. |
+| HTTP custom tool | There was no ARTEX-InsBhrs-specific UA before, but Go filled in a default when none was set. The unified policy is now used and explicit template headers take precedence. |
+| Request repeater | There was no ARTEX-InsBhrs-specific UA before. The unified policy is now used, explicit user headers (including empty values) take precedence, and the ability to configure the original request is preserved. |
 | Recording proxy | When forwarding a request without a UA, Go used to add a default client identity. The explicit-omission semantics are now preserved, and the empty header that suppresses the default internally is not shown in the recording. The random or fixed UA chosen by the client is preserved. |
-| GitHub self-update | The two additional `artex-selfupdate` sites shared by the version query, the checksum download and the release download were found. Both were removed; like all other requests they now use a random browser sample or an explicitly configured non-empty UA, without the default ARTEX name. |
-| Frontend mock | `ARTEX-worker/1.0` was only sample HTTP text and never issued a request; the line was deleted to avoid confusion. |
+| GitHub self-update | The two additional `artex-insbhrs-selfupdate` sites shared by the version query, the checksum download and the release download were found. Both were removed; like all other requests they now use a random browser sample or an explicitly configured non-empty UA, without the default ARTEX-InsBhrs name. |
+| Frontend mock | `ARTEX-InsBhrs-worker/1.0` was only sample HTTP text and never issued a request; the line was deleted to avoid confusion. |
 
 ## Configuration
 
@@ -43,7 +43,7 @@ Format and version references:
 
 - Go picks one sample per logical HTTP request; WebFetch picks a new one per tool call, while redirects, proxied requests and the direct-connection retry after a failure reuse the same value.
 - The Python scripts pick one sample per run; the entry point, the concurrent resource downloads and the retries reuse the same value, while a standalone `fetch()` call picks its own value each time.
-- A non-empty and valid `ARTEX_HTTP_USER_AGENT` overrides the random value; an empty value, a blank value or an invalid value falls back to the random pool. Go uses the system cryptographic random source; if the random source fails, the first non-empty valid sample of the pool is kept.
+- A non-empty and valid `ARTEX_INSBHRS_HTTP_USER_AGENT` overrides the random value; an empty value, a blank value or an invalid value falls back to the random pool. Go uses the system cryptographic random source; if the random source fails, the first non-empty valid sample of the pool is kept.
 - The Python `--user-agent VALUE` takes precedence over the environment variable, `--user-agent ''` still omits the header explicitly; a UA explicitly provided for a custom HTTP tool / repeater (including an empty value) likewise takes precedence, preserving the original control over the request.
 - A fixed value only accepts printable ASCII and is trimmed of leading and trailing whitespace; control characters and non-ASCII values fall back to the random pool to prevent header injection.
 
@@ -55,15 +55,15 @@ Randomizing the UA does not change TLS, cookies or other browser characteristics
 
 | Channel | Result |
 |---|---|
-| SDK web search | norma's DDGS backend contains a fixed Firefox 128 browser UA without the ARTEX / norma name; it is only sent to the search service, is part of the dependency's compatibility strategy, was left unchanged, and is not controlled by this environment variable. No ARTEX-specific UA was found for the Brave / Tavily and DeepSeek searches. |
-| Browser automation / runtime_harvest.js | The browser request headers are reused; the runtime forwarding copies the captured headers and hardcodes no ARTEX UA. |
-| LLM requests / model list / JEV | No hardcoded ARTEX UA was found; HTTP libraries, SDKs, service protocols and user-defined identifiers may still be present and the target traffic configuration is not applied to them. |
-| MCP HTTP / SSE | No ARTEX UA was found; explicit custom headers are preserved. The initialization protocol body still contains `clientInfo.name = artex`, which is the protocol self-identification towards the user-configured MCP service and is not changed in this pass. |
-| Webhook / notifications | No hardcoded ARTEX UA was found; user-defined headers and the client default behavior are preserved. |
-| Installation scripts | No ARTEX UA was found; the curl that fetches the Docker installation script still uses its native identity. External commands and user-authored scripts are not taken over by this policy. |
+| SDK web search | norma's DDGS backend contains a fixed Firefox 128 browser UA without the ARTEX-InsBhrs / norma name; it is only sent to the search service, is part of the dependency's compatibility strategy, was left unchanged, and is not controlled by this environment variable. No ARTEX-InsBhrs-specific UA was found for the Brave / Tavily and DeepSeek searches. |
+| Browser automation / runtime_harvest.js | The browser request headers are reused; the runtime forwarding copies the captured headers and hardcodes no ARTEX-InsBhrs UA. |
+| LLM requests / model list / JEV | No hardcoded ARTEX-InsBhrs UA was found; HTTP libraries, SDKs, service protocols and user-defined identifiers may still be present and the target traffic configuration is not applied to them. |
+| MCP HTTP / SSE | No ARTEX-InsBhrs UA was found; explicit custom headers are preserved. The initialization protocol body still contains `clientInfo.name = artex-insbhrs`, which is the protocol self-identification towards the user-configured MCP service and is not changed in this pass. |
+| Webhook / notifications | No hardcoded ARTEX-InsBhrs UA was found; user-defined headers and the client default behavior are preserved. |
+| Installation scripts | No ARTEX-InsBhrs UA was found; the curl that fetches the Docker installation script still uses its native identity. External commands and user-authored scripts are not taken over by this policy. |
 | phpfinger | The repository does not contain its source code, so its default cannot be verified; it has to be configured separately in that standalone tool via `--user-agent`. |
 
-The `X-Artex-Auth` response header is still used by the frontend to recognize the unauthenticated Basic Auth state; it belongs to the site's own response protocol towards visitors and is not a request header sent to the target site. This protocol is not changed in this pass, and no promise is made to remove server-side page, API, TLS or other traffic characteristics.
+The `X-Artex-InsBhrs-Auth` response header is still used by the frontend to recognize the unauthenticated Basic Auth state; it belongs to the site's own response protocol towards visitors and is not a request header sent to the target site. This protocol is not changed in this pass, and no promise is made to remove server-side page, API, TLS or other traffic characteristics.
 
 ## Regression Validation
 

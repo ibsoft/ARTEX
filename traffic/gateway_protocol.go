@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// GatewaySSRFPolicy is the JSON-serializable form of SSRFGuardConfig synced to artex-gateway.
+// GatewaySSRFPolicy is the JSON-serializable form of SSRFGuardConfig synced to artex-insbhrs-gateway.
 type GatewaySSRFPolicy struct {
 	Enabled      bool     `json:"enabled"`
 	BlockPrivate bool     `json:"block_private"`
@@ -29,9 +29,9 @@ type GatewayContainerRoute struct {
 }
 
 // GatewayPolicySnapshot is returned by GET /api/internal/gateway/policy so the
-// standalone artex-gateway enforces the exact same real-time SSRF guard, egress
+// standalone artex-insbhrs-gateway enforces the exact same real-time SSRF guard, egress
 // blacklist, task rules, container IP attribution, and per-container proxy routing
-// as the main ARTEX control plane.
+// as the main ARTEX-InsBhrs control plane.
 type GatewayPolicySnapshot struct {
 	SSRF              *GatewaySSRFPolicy                 `json:"ssrf,omitempty"`
 	BlacklistRules    []EgressBlacklistRule              `json:"blacklist_rules,omitempty"`
@@ -45,7 +45,7 @@ type GatewayPolicySnapshot struct {
 	StoreErrorTraffic bool                               `json:"store_error_traffic"`
 }
 
-// GatewayEventBatch is posted by artex-gateway to POST /api/internal/gateway/events.
+// GatewayEventBatch is posted by artex-insbhrs-gateway to POST /api/internal/gateway/events.
 type GatewayEventBatch struct {
 	GatewayID   string             `json:"gateway_id,omitempty"`
 	NetFlows    []NetFlowRecord    `json:"net_flows,omitempty"`
@@ -54,7 +54,7 @@ type GatewayEventBatch struct {
 }
 
 // RemotePolicyState holds an in-memory compiled snapshot of GatewayPolicySnapshot
-// and implements the read side of TransparentBackend for cmd/artex-gateway.
+// and implements the read side of TransparentBackend for cmd/artex-insbhrs-gateway.
 type RemotePolicyState struct {
 	mu               sync.RWMutex
 	ssrf             *ssrfGuard

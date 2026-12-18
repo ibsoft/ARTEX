@@ -1,20 +1,20 @@
 # syntax=docker/dockerfile:1
 #
-# ARTEX sandbox full-traffic transparent proxy gateway image (#218 Phase 3):
+# ARTEX-InsBhrs sandbox full-traffic transparent proxy gateway image (#218 Phase 3):
 # only this lightweight container holds CAP_NET_ADMIN + network_mode: host. It
-# takes over all TCP / DNS / UDP traffic on the artex-sandbox bridge, removing
+# takes over all TCP / DNS / UDP traffic on the artex-insbhrs-sandbox bridge, removing
 # environment-variable bypasses; the sandbox containers stay non-root + CapDrop: ALL.
 FROM golang:1.26-bookworm AS builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/artex-gateway ./cmd/artex-gateway
+RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/artex-insbhrs-gateway ./cmd/artex-insbhrs-gateway
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates iptables iproute2 tzdata \
     && rm -rf /var/lib/apt/lists/*
 ENV TZ=Asia/Shanghai
-COPY --from=builder /out/artex-gateway /usr/local/bin/artex-gateway
-ENTRYPOINT ["/usr/local/bin/artex-gateway"]
+COPY --from=builder /out/artex-insbhrs-gateway /usr/local/bin/artex-insbhrs-gateway
+ENTRYPOINT ["/usr/local/bin/artex-insbhrs-gateway"]

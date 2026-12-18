@@ -1,4 +1,4 @@
--- ARTEX PostgreSQL schema (single source of truth)
+-- ARTEX-InsBhrs PostgreSQL schema (single source of truth)
 -- Idempotent: can be executed repeatedly (IF NOT EXISTS / OR REPLACE / DROP TRIGGER IF EXISTS).
 
 -- =====================================================================
@@ -1683,7 +1683,7 @@ CREATE INDEX IF NOT EXISTS idx_task_intelligence_assets ON task_intelligence USI
 ALTER TABLE task_intelligence ADD COLUMN IF NOT EXISTS credential_analysis JSONB;
 
 -- =====================================================================
--- MCP server (ARTEX acts as an MCP server so that external agents can orchestrate tasks)
+-- MCP server (ARTEX-InsBhrs acts as an MCP server so that external agents can orchestrate tasks)
 --   api_tokens       access tokens: long-lived, revocable, scope-limited, only the SHA-256 is stored and the plaintext is returned once at creation
 --   api_token_tasks  the tasks a token created, used for the concurrency/per-hour limits
 --   mcp_audit_log    the audit record of every tools/call

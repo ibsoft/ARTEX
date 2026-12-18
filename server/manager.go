@@ -16,13 +16,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	pgdb "github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/enrich"
-	"github.com/Autumn-27/artex/guard"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/internal/sandbox"
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/agent"
+	pgdb "github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/enrich"
+	"github.com/Autumn-27/artex-insbhrs/guard"
+	"github.com/Autumn-27/artex-insbhrs/intercept"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

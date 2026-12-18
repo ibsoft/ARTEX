@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex-insbhrs/notify"
 )
 
 // This file is the channel configuration and event layer of the IM push

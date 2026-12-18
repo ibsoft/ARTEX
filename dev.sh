@@ -17,7 +17,7 @@ trap cleanup EXIT INT TERM
 
 # Backend (plain go run, no embedded frontend); the number of concurrent worker agents is configured
 # in System Settings.
-go run ./cmd/artex -addr :8787 -proxy 127.0.0.1:8788 &
+go run ./cmd/artex-insbhrs -addr :8787 -proxy 127.0.0.1:8788 &
 
 # Frontend hot reload (Vite/Next dev server, /api proxied to :8787).
 ( cd web && npm run dev ) &

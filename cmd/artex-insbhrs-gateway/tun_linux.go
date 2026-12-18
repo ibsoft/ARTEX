@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	tunDeviceName = "artex-tun0"
+	tunDeviceName = "artex-insbhrs-tun0"
 	tunRouteTable = "218"
 	tunRulePrio   = "218"
 	tunLinkIP     = "198.18.0.1/32"
@@ -60,7 +60,7 @@ func openTUN(devName string) (io.ReadWriteCloser, error) {
 }
 
 // applyTunRouting configures policy routing and minimal anti-bypass iptables
-// rules so ALL non-sandbox-subnet traffic from bridge br enters artex-tun0
+// rules so ALL non-sandbox-subnet traffic from bridge br enters artex-insbhrs-tun0
 // without SNAT/MASQUERADE (preserving real sandbox container source IPs) and
 // without TCP REDIRECT (preserving deferred-handshake open/closed/filtered semantics).
 func applyTunRouting(cfg iptablesConfig) error {
@@ -91,7 +91,7 @@ func applyTunRouting(cfg iptablesConfig) error {
 	_ = os.WriteFile("/proc/sys/net/ipv4/ip_forward", []byte("1\n"), 0o644)
 
 	// 2. Policy routing table 218: keep sandbox-subnet traffic on bridge, route
-	// everything else from sandbox bridge into artex-tun0.
+	// everything else from sandbox bridge into artex-insbhrs-tun0.
 	if err := runCmd("ip", "route", "replace", subnet, "dev", br, "table", tunRouteTable); err != nil {
 		return err
 	}
@@ -105,14 +105,14 @@ func applyTunRouting(cfg iptablesConfig) error {
 
 	// 2b. Docker 28+ adds `raw PREROUTING ! -i <br> -d <container_ip> -j DROP`
 	// for every running container on a bridge. Reply packets written back by
-	// gVisor on artex-tun0 arrive with iif=artex-tun0 (!= br) destined for the
+	// gVisor on artex-insbhrs-tun0 arrive with iif=artex-insbhrs-tun0 (!= br) destined for the
 	// sandbox subnet, so accept them at the top of raw PREROUTING.
 	if exec.Command("iptables", "-t", "raw", "-C", "PREROUTING", "-i", tunDeviceName, "-d", subnet, "-j", "ACCEPT").Run() != nil {
 		if err := runCmd("iptables", "-t", "raw", "-I", "PREROUTING", "1", "-i", tunDeviceName, "-d", subnet, "-j", "ACCEPT"); err != nil {
 			return err
 		}
 	}
-	// 3. Exempt artex-tun0 from Docker's NAT POSTROUTING MASQUERADE rule so
+	// 3. Exempt artex-insbhrs-tun0 from Docker's NAT POSTROUTING MASQUERADE rule so
 	// packets entering netstack retain each sandbox container's real source IP.
 	if exec.Command("iptables", "-t", "nat", "-C", "POSTROUTING", "-o", tunDeviceName, "-j", "ACCEPT").Run() != nil {
 		if err := runCmd("iptables", "-t", "nat", "-I", "POSTROUTING", "1", "-o", tunDeviceName, "-j", "ACCEPT"); err != nil {
@@ -123,7 +123,7 @@ func applyTunRouting(cfg iptablesConfig) error {
 	// 4. NAT PREROUTING: ONLY redirect DNS queries addressed directly to the
 	// bridge gateway IP (Docker embedded DNS 127.0.0.11 -> 172.30.0.1:53) to
 	// our DNS listener (:15053). External DNS (@8.8.8.8) and all external TCP/UDP
-	// flow natively into artex-tun0 without REDIRECT.
+	// flow natively into artex-insbhrs-tun0 without REDIRECT.
 	if cfg.DNSPort > 0 {
 		if err := ensureChain("nat", chainNAT); err != nil {
 			return err
@@ -160,7 +160,7 @@ func applyTunRouting(cfg iptablesConfig) error {
 		return err
 	}
 
-	// 6. DOCKER-USER: allow br <-> artex-tun0 and explicit proxy :8788; reject
+	// 6. DOCKER-USER: allow br <-> artex-insbhrs-tun0 and explicit proxy :8788; reject
 	// spoofed source IPs (CAP_NET_RAW mitigation), cloud metadata, :8787, and any
 	// direct NAT bypass off the sandbox bridge.
 	if err := ensureChain("filter", chainFwd); err != nil {
@@ -188,7 +188,7 @@ func applyTunRouting(cfg iptablesConfig) error {
 	if err := runCmd("iptables", "-t", "filter", "-A", chainFwd, "!", "-o", br, "-j", "REJECT"); err != nil {
 		return err
 	}
-	// Ensure reply packets from artex-tun0 back to sandbox containers are accepted before DOCKER-ISOLATION.
+	// Ensure reply packets from artex-insbhrs-tun0 back to sandbox containers are accepted before DOCKER-ISOLATION.
 	if exec.Command("iptables", "-t", "filter", "-C", "DOCKER-USER", "-i", tunDeviceName, "-o", br, "-j", "ACCEPT").Run() != nil {
 		_ = runCmd("iptables", "-t", "filter", "-I", "DOCKER-USER", "1", "-i", tunDeviceName, "-o", br, "-j", "ACCEPT")
 	}
@@ -202,7 +202,7 @@ func applyTunRouting(cfg iptablesConfig) error {
 }
 
 // ensureFwdBlockedCIDRs inserts REJECT rules for blocked internal CIDRs near the
-// top of ARTEX_GW_FWD (before -o artex-tun0 -j ACCEPT) without flushing the chain.
+// top of ARTEX_INSBHRS_GW_FWD (before -o artex-insbhrs-tun0 -j ACCEPT) without flushing the chain.
 func ensureFwdBlockedCIDRs(cfg iptablesConfig) {
 	if cfg.BridgeName == "" || len(cfg.BlockedCIDRs) == 0 {
 		return
@@ -218,7 +218,7 @@ func ensureFwdBlockedCIDRs(cfg iptablesConfig) {
 		if exec.Command("iptables", "-t", "filter", "-C", chainFwd, "-d", cidr, "-j", "REJECT").Run() == nil {
 			continue
 		}
-		// Insert at position 1 so internal subnets are rejected before -o artex-tun0 -j ACCEPT.
+		// Insert at position 1 so internal subnets are rejected before -o artex-insbhrs-tun0 -j ACCEPT.
 		if err := runCmd("iptables", "-t", "filter", "-I", chainFwd, "1", "-d", cidr, "-j", "REJECT"); err != nil {
 			log.Printf("[gateway] warn: insert internal block %s into %s failed: %v", cidr, chainFwd, err)
 		} else {
@@ -228,7 +228,7 @@ func ensureFwdBlockedCIDRs(cfg iptablesConfig) {
 }
 
 // rawPreroutingTopAcceptsTun reports whether the first rule in raw PREROUTING
-// (immediately after the chain policy) accepts inbound artex-tun0 packets for subnet.
+// (immediately after the chain policy) accepts inbound artex-insbhrs-tun0 packets for subnet.
 func rawPreroutingTopAcceptsTun(rawRules, tunDev, subnet string) bool {
 	for _, line := range strings.Split(rawRules, "\n") {
 		line = strings.TrimSpace(line)
@@ -293,7 +293,7 @@ func reconcileTunRouting(cfg *iptablesConfig) bool {
 		}
 	}
 
-	// 2. Ensure raw PREROUTING top rule still accepts artex-tun0 -> subnet replies.
+	// 2. Ensure raw PREROUTING top rule still accepts artex-insbhrs-tun0 -> subnet replies.
 	rawOut, err := exec.Command("iptables", "-t", "raw", "-S", "PREROUTING").Output()
 	if err == nil && !rawPreroutingTopAcceptsTun(string(rawOut), tunDeviceName, subnet) {
 		runCmdIgnoreErr("iptables", "-t", "raw", "-D", "PREROUTING", "-i", tunDeviceName, "-d", subnet, "-j", "ACCEPT")

@@ -29,7 +29,7 @@ type SourceResolver func(srcIP string) (SourceIdentity, bool)
 // Returning a non-empty reason blocks the request.
 type TaskBlacklistChecker func(taskID, rawHost, scheme string) (reason, pattern string)
 
-const proxyContextUserPrefix = "artexctx_"
+const proxyContextUserPrefix = "artexinsbhrsctx_"
 
 // FormatProxyContextURL embeds a fine-grained observability tag (session_id /
 // intent_id / host-side scope+owner) as HTTP Basic Proxy-Authorization userinfo.
@@ -197,7 +197,7 @@ func (t *Traffic) resolveSourceWithTag(rawRemote string, h http.Header, tag Sour
 			}
 		}
 		// Transparent gateway forwarding (loopback OR via docker-proxy bridge IP
-		// when authenticated by ARTEX_GATEWAY_TOKEN): trust forwarded SrcIP/ContainerID
+		// when authenticated by ARTEX_INSBHRS_GATEWAY_TOKEN): trust forwarded SrcIP/ContainerID
 		// so transparent HTTP/TLS keeps exact sandbox container attribution.
 		gwAuthed := gwTok != "" && len(pwd) == len(gwTok) && subtle.ConstantTimeCompare([]byte(pwd), []byte(gwTok)) == 1
 		if hasTag && tag.SrcIP != "" && (gwAuthed || (gwTok == "" && isLoopbackIPString(srcIP))) {

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/notify"
 )
 
 // This file covers the end-to-end behaviour of the notification feature:
@@ -678,14 +678,14 @@ func TestNotifyMetaAndSettingsRoundTrip(t *testing.T) {
 	// Round trip of the three global settings. The trailing slash has to be
 	// normalised away, otherwise the deep link would be built as
 	// "//function/...".
-	if r := f.request("PUT", "/api/settings", `{"notify_public_base_url":"https://artex.example.com/","notify_digest_interval_min":15,"notify_enabled":true}`); r.Code != 200 {
+	if r := f.request("PUT", "/api/settings", `{"notify_public_base_url":"https://artex-insbhrs.example.com/","notify_digest_interval_min":15,"notify_enabled":true}`); r.Code != 200 {
 		t.Fatalf("writing the settings failed %d: %s", r.Code, r.Body)
 	}
 	t.Cleanup(func() {
 		f.pg.Exec(`DELETE FROM settings WHERE key IN ($1,$2)`, settingNotifyPublicBaseURL, settingNotifyDigestMinutes)
 	})
 	payload := f.s.settingsPayload()
-	if payload["notify_public_base_url"] != "https://artex.example.com" {
+	if payload["notify_public_base_url"] != "https://artex-insbhrs.example.com" {
 		t.Fatalf("the deep-link address was not normalised: %v", payload["notify_public_base_url"])
 	}
 	if payload["notify_digest_interval_min"] != 15 {
@@ -716,14 +716,14 @@ func TestNotifyDeepLinkUsesPublicBaseURL(t *testing.T) {
 		"config": map[string]any{"webhook": hook.URL},
 	})
 	finding := f.record(t, "finding with a deep link", "high")
-	f.deliver(t, chID, "https://artex.example.com")
+	f.deliver(t, chID, "https://artex-insbhrs.example.com")
 
 	body := hook.last(t)
 	card, _ := body["actionCard"].(map[string]any)
 	if card == nil {
 		t.Fatalf("with a deep link an ActionCard should be used, got msgtype=%v", body["msgtype"])
 	}
-	want := fmt.Sprintf("https://artex.example.com/function/findings/detail?id=%d", finding)
+	want := fmt.Sprintf("https://artex-insbhrs.example.com/function/findings/detail?id=%d", finding)
 	if card["singleURL"] != want {
 		t.Fatalf("the deep link is wrong\nexpected %s\ngot %v", want, card["singleURL"])
 	}

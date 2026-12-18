@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/internal/httpidentity"
+	"github.com/Autumn-27/artex-insbhrs/internal/httpidentity"
 )
 
 // Repo is the release source. It is hard-coded instead of being a setting
@@ -162,9 +162,9 @@ func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
 
 // AssetName returns the release package name for the current platform; it
 // matches the package_binary function of build.sh:
-// artex-<version>-<os>-<arch>.zip (the version number carries no v prefix).
+// artex-insbhrs-<version>-<os>-<arch>.zip (the version number carries no v prefix).
 func AssetName(tag, goos, goarch string) string {
-	return fmt.Sprintf("artex-%s-%s-%s.zip", strings.TrimPrefix(tag, "v"), goos, goarch)
+	return fmt.Sprintf("artex-insbhrs-%s-%s-%s.zip", strings.TrimPrefix(tag, "v"), goos, goarch)
 }
 
 // FindAsset looks up an asset in the Release by name.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ARTEX installation script:
+# ARTEX-InsBhrs installation script:
 #   1) Docker deployment (recommended: isolated sandbox containers + full-traffic transparent
 #      gateway + egress proxy control)
 #   2) Local build and run (Go build)
@@ -46,7 +46,7 @@ install_docker(){
 
   prepare_env_for_docker "$tag" .env
 
-  if [ "$is_fresh" -eq 1 ] && [ "${ARTEX_NONINTERACTIVE:-0}" != "1" ]; then
+  if [ "$is_fresh" -eq 1 ] && [ "${ARTEX_INSBHRS_NONINTERACTIVE:-0}" != "1" ]; then
     local key
     key="$(ask_l 'ANTHROPIC_API_KEY (optional, can be set later in UI)' '')"
     [ -n "$key" ] && env_set ANTHROPIC_API_KEY "$key" .env
@@ -55,10 +55,10 @@ install_docker(){
   pull_docker_images
   info_l "Starting services (${COMPOSE_FILE})..."
   docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
-  wait_for_health "$COMPOSE_FILE" || warn_l "Service is still starting; watch logs with: docker compose -f ${COMPOSE_FILE} logs -f artex"
+  wait_for_health "$COMPOSE_FILE" || warn_l "Service is still starting; watch logs with: docker compose -f ${COMPOSE_FILE} logs -f artex-insbhrs"
   apply_sandbox_firewall .env
   ok_l "Started -> http://localhost:8787"
-  info_l "View logs: docker compose -f ${COMPOSE_FILE} logs -f artex"
+  info_l "View logs: docker compose -f ${COMPOSE_FILE} logs -f artex-insbhrs"
   info_l "Future upgrades / rollbacks: ./update.sh"
 }
 
@@ -71,16 +71,16 @@ install_local(){
     2)
       ensure_docker
       local pw; pw="$(ask_l 'Postgres password (Enter to auto-generate)' "$(rand)")"
-      docker run -d --name artex-pg -p 5432:5432 \
-        -e POSTGRES_USER=artex -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=artex \
-        -v artex-pg:/var/lib/postgresql/data postgres:16-alpine
-      DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=artex DB_PASS="$pw" DB_NAME=artex DB_SSL=disable ;;
+      docker run -d --name artex-insbhrs-pg -p 5432:5432 \
+        -e POSTGRES_USER=artex-insbhrs -e POSTGRES_PASSWORD="$pw" -e POSTGRES_DB=artex-insbhrs \
+        -v artex-insbhrs-pg:/var/lib/postgresql/data postgres:16-alpine
+      DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=artex-insbhrs DB_PASS="$pw" DB_NAME=artex-insbhrs DB_SSL=disable ;;
     *)
       DB_HOST="$(ask_l 'Database host' 127.0.0.1)"
       DB_PORT="$(ask_l 'Port' 5432)"
-      DB_USER="$(ask_l 'Username' artex)"
+      DB_USER="$(ask_l 'Username' artex-insbhrs)"
       DB_PASS="$(ask_l 'Password' '')"
-      DB_NAME="$(ask_l 'Database name' artex)"
+      DB_NAME="$(ask_l 'Database name' artex-insbhrs)"
       DB_SSL="$(ask_l 'sslmode (disable/require)' 'sslmode (disable/require)' disable)" ;;
   esac
 
@@ -107,12 +107,12 @@ JSON
     mkdir -p server/webui
     rm -rf server/webui/dist && cp -r web/out server/webui/dist
     info_l "Building embedded single binary..."
-    CGO_ENABLED=0 go build -tags embedui -trimpath -o artex ./cmd/artex
+    CGO_ENABLED=0 go build -tags embedui -trimpath -o artex-insbhrs ./cmd/artex-insbhrs
   else
     warn_l "npm not found: building backend WITHOUT embedded frontend (run npm run dev separately)"
-    CGO_ENABLED=0 go build -o artex ./cmd/artex
+    CGO_ENABLED=0 go build -o artex-insbhrs ./cmd/artex-insbhrs
   fi
-  ok_l "Build complete -> ./artex"
+  ok_l "Build complete -> ./artex-insbhrs"
 
   info_l "Starting... (Ctrl-C to exit)"
   ./start.sh
@@ -141,8 +141,8 @@ while [ "$#" -gt 0 ]; do
     --docker)    OPT_DOCKER=1 ;;
     --tag)       shift; [ "$#" -gt 0 ] || die_l "--tag requires a value"; OPT_TAG="$1" ;;
     --local)     OPT_LOCAL=1 ;;
-    --skip-pull) export ARTEX_SKIP_PULL=1 ;;
-    -y|--yes)    export ARTEX_NONINTERACTIVE=1 ;;
+    --skip-pull) export ARTEX_INSBHRS_SKIP_PULL=1 ;;
+    -y|--yes)    export ARTEX_INSBHRS_NONINTERACTIVE=1 ;;
     -h|--help)   usage; exit 0 ;;
     *)           die_l "Unknown option: $1 (use --help for usage)" ;;
   esac
@@ -160,7 +160,7 @@ if [ "$OPT_DOCKER" -eq 1 ]; then
 fi
 
 echo "=========================================="
-echo "$(msg '  ARTEX Installer')"
+echo "$(msg '  ARTEX-InsBhrs Installer')"
 echo "$(msg '  1) Docker deployment (recommended: isolated sandbox + transparent gateway)')"
 echo "$(msg '  2) Local run (build with Go)')"
 echo "=========================================="

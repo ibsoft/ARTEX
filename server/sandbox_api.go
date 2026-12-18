@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/internal/netguard"
-	"github.com/Autumn-27/artex/internal/sandbox"
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/agent"
+	"github.com/Autumn-27/artex-insbhrs/internal/netguard"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 )
 
 const settingSandboxOverrides = "sandbox_settings_json"
@@ -49,7 +49,7 @@ func (s *Server) initSandbox() {
 		if bundle := s.m.traffic.EnsureSystemCABundle(); bundle != "" {
 			mgr.SetSystemCABundlePath(bundle)
 		}
-		s.m.traffic.SetGatewayToken(os.Getenv("ARTEX_GATEWAY_TOKEN"))
+		s.m.traffic.SetGatewayToken(os.Getenv("ARTEX_INSBHRS_GATEWAY_TOKEN"))
 	}
 	// Always load persisted egress blacklist rules, per-container proxy routes,
 	// gateway settings, and task-level egress checker (works in both local & Docker modes).
@@ -60,7 +60,7 @@ func (s *Server) initSandbox() {
 	}
 	s.startEmbeddedTransparentGatewayIfConfigured()
 	if !mgr.Enabled() {
-		log.Printf("[sandbox] mode=local (set ARTEX_SANDBOX_MODE=docker to enable container isolation)")
+		log.Printf("[sandbox] mode=local (set ARTEX_INSBHRS_SANDBOX_MODE=docker to enable container isolation)")
 		return
 	}
 	validTasks := map[string]bool{}
@@ -99,20 +99,20 @@ func (s *Server) initSandbox() {
 	// Enable SSRF guard on the recording proxy so sandbox containers cannot pivot
 	// through :8788 to reach :8787, postgres, docker-socket-proxy, or cloud metadata.
 	if s.m.traffic != nil {
-		blockedHosts := []string{"artex", "postgres", "docker-socket-proxy"}
+		blockedHosts := []string{"artex-insbhrs", "postgres", "docker-socket-proxy"}
 		if pgHost := parsePGHostFromEnv(); pgHost != "" {
 			blockedHosts = append(blockedHosts, pgHost)
 		}
 		if dockerHost := parseDockerHostFromEnv(); dockerHost != "" {
 			blockedHosts = append(blockedHosts, dockerHost)
 		}
-		infraIPs := parseProtectIPs(os.Getenv("ARTEX_PROXY_PROTECT_IPS"))
+		infraIPs := parseProtectIPs(os.Getenv("ARTEX_INSBHRS_PROXY_PROTECT_IPS"))
 		blockedCIDRs := append([]*net.IPNet(nil), mgr.SandboxSubnets()...)
 		resolvedIPs, internalCIDRs := detectInternalServiceTargets(blockedHosts, mgr.SandboxSubnets(), infraIPs)
 		blockedHosts = append(blockedHosts, resolvedIPs...)
 		blockedCIDRs = append(blockedCIDRs, internalCIDRs...)
-		blockPrivate := strings.EqualFold(strings.TrimSpace(os.Getenv("ARTEX_PROXY_BLOCK_PRIVATE")), "true") ||
-			strings.TrimSpace(os.Getenv("ARTEX_PROXY_BLOCK_PRIVATE")) == "1"
+		blockPrivate := strings.EqualFold(strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_PROXY_BLOCK_PRIVATE")), "true") ||
+			strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_PROXY_BLOCK_PRIVATE")) == "1"
 		s.m.traffic.EnableSSRFGuard(traffic.SSRFGuardConfig{
 			Enabled:      true,
 			BlockPrivate: blockPrivate,
@@ -151,7 +151,7 @@ func parseProtectIPs(raw string) []net.IP {
 }
 
 func parsePGHostFromEnv() string {
-	dsn := strings.TrimSpace(os.Getenv("ARTEX_PG_DSN"))
+	dsn := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_PG_DSN"))
 	if dsn == "" {
 		return ""
 	}
@@ -162,7 +162,7 @@ func parsePGHostFromEnv() string {
 }
 
 func parseDockerHostFromEnv() string {
-	raw := strings.TrimSpace(os.Getenv("ARTEX_DOCKER_HOST"))
+	raw := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_DOCKER_HOST"))
 	if raw == "" {
 		raw = strings.TrimSpace(os.Getenv("DOCKER_HOST"))
 	}
@@ -176,9 +176,9 @@ func parseDockerHostFromEnv() string {
 }
 
 // detectInternalServiceTargets resolves internal compose service hostnames
-// (docker-socket-proxy, postgres, artex) to concrete IPs and discovers the
-// local internal bridge subnet(s) containing them so both ARTEX's proxy and
-// host-network artex-gateway block the entire internal network CIDR.
+// (docker-socket-proxy, postgres, artex-insbhrs) to concrete IPs and discovers the
+// local internal bridge subnet(s) containing them so both ARTEX-InsBhrs's proxy and
+// host-network artex-insbhrs-gateway block the entire internal network CIDR.
 func detectInternalServiceTargets(hosts []string, sandboxSubnets []*net.IPNet, infraIPs []net.IP) ([]string, []*net.IPNet) {
 	var ifAddrs []*net.IPNet
 	if addrs, err := net.InterfaceAddrs(); err == nil {
@@ -300,7 +300,7 @@ func resolveInternalServiceTargets(
 func (s *Server) blockSandboxAdminAccess(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if mgr := sandbox.Default(); mgr != nil && mgr.IsSandboxSourceIP(r.RemoteAddr) {
-			http.Error(w, "forbidden: sandbox container cannot access ARTEX management API", http.StatusForbidden)
+			http.Error(w, "forbidden: sandbox container cannot access ARTEX-InsBhrs management API", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)

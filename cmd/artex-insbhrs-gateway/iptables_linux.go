@@ -13,10 +13,10 @@ import (
 )
 
 const (
-	chainNAT    = "ARTEX_GW_NAT"
-	chainMangle = "ARTEX_GW_MANGLE"
-	chainFwd    = "ARTEX_GW_FWD"
-	chainInput  = "ARTEX_GW_INPUT"
+	chainNAT    = "ARTEX_INSBHRS_GW_NAT"
+	chainMangle = "ARTEX_INSBHRS_GW_MANGLE"
+	chainFwd    = "ARTEX_INSBHRS_GW_FWD"
+	chainInput  = "ARTEX_INSBHRS_GW_INPUT"
 	tproxyMark  = "0x218"
 	tproxyTable = "218"
 )
@@ -27,14 +27,14 @@ type iptablesConfig struct {
 	TCPPort    int
 	UDPPort    int
 	DNSPort    int
-	ProxyPort  int // explicit MITM proxy port (8788) allowed direct to artex
+	ProxyPort  int // explicit MITM proxy port (8788) allowed direct to artex-insbhrs
 	AdminPort  int // admin UI/API port (8787) explicitly rejected from sandbox
 	BridgeName string
 	BlockedCIDRs []string
 }
 
 // discoverSandboxBridge finds the Linux bridge interface owning gatewayIP or
-// subnet (e.g. br-xxxxxxxxxxxx for artex-sandbox).
+// subnet (e.g. br-xxxxxxxxxxxx for artex-insbhrs-sandbox).
 func discoverSandboxBridge(subnet, gatewayIP string, wait time.Duration) (string, error) {
 	_, cidr, _ := net.ParseCIDR(strings.TrimSpace(subnet))
 	gwIP := net.ParseIP(strings.TrimSpace(gatewayIP))
@@ -133,7 +133,7 @@ func applyIPTables(cfg iptablesConfig) error {
 	if err := ensureChain("nat", chainNAT); err != nil {
 		return err
 	}
-	// Allow explicit HTTP MITM proxy traffic straight to ARTEX (:8788) inside the sandbox subnet
+	// Allow explicit HTTP MITM proxy traffic straight to ARTEX-InsBhrs (:8788) inside the sandbox subnet
 	// so Phase 2 Proxy-Authorization tags and SNAT-free attribution keep working.
 	if cfg.ProxyPort > 0 {
 		if err := runCmd("iptables", "-t", "nat", "-A", chainNAT,
@@ -209,7 +209,7 @@ func applyIPTables(cfg iptablesConfig) error {
 	}
 
 	// 5. DOCKER-USER: hard anti-bypass kill switch. Any packet from the sandbox bridge
-	// trying to leave to another interface (direct NAT egress, artex-internal, metadata)
+	// trying to leave to another interface (direct NAT egress, artex-insbhrs-internal, metadata)
 	// is REJECTED so sandbox containers can NEVER bypass the transparent gateway.
 	if err := ensureChain("filter", chainFwd); err != nil {
 		return err

@@ -13,7 +13,7 @@ var systemCABundleCandidates = []string{
 }
 
 // SystemCABundlePath returns the path to the merged CA bundle (system roots +
-// ARTEX MITM CA) maintained under <trafficDir>/_ca/ca-certificates.crt.
+// ARTEX-InsBhrs MITM CA) maintained under <trafficDir>/_ca/ca-certificates.crt.
 func (t *Traffic) SystemCABundlePath() string {
 	if t == nil {
 		return ""
@@ -22,7 +22,7 @@ func (t *Traffic) SystemCABundlePath() string {
 }
 
 // EnsureSystemCABundle builds a merged CA bundle combining the host/container
-// system root store with ARTEX's MITM CA cert so sandbox containers can mount
+// system root store with ARTEX-InsBhrs's MITM CA cert so sandbox containers can mount
 // it read-only at /etc/ssl/certs/ca-certificates.crt without requiring root or
 // runtime update-ca-certificates (#218 Phase 3). Returns the bundle path if
 // built, or empty string if no base system bundle or MITM CA is present.
@@ -49,7 +49,7 @@ func (t *Traffic) EnsureSystemCABundle() string {
 	if !bytes.HasSuffix(sysPEM, []byte("\n")) {
 		merged.WriteByte('\n')
 	}
-	merged.WriteString("# ARTEX Recording Proxy MITM CA\n")
+	merged.WriteString("# ARTEX-InsBhrs Recording Proxy MITM CA\n")
 	merged.Write(mitmPEM)
 	if !bytes.HasSuffix(mitmPEM, []byte("\n")) {
 		merged.WriteByte('\n')

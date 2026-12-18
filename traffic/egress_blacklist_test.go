@@ -100,7 +100,7 @@ func TestProxyEnforcesEgressBlacklistInLocalModeAndLogsEvents(t *testing.T) {
 	}
 	body2, _ := io.ReadAll(resp2.Body)
 	resp2.Body.Close()
-	if resp2.StatusCode != http.StatusForbidden || !strings.Contains(string(body2), "blocked by ARTEX egress blacklist") {
+	if resp2.StatusCode != http.StatusForbidden || !strings.Contains(string(body2), "blocked by ARTEX-InsBhrs egress blacklist") {
 		t.Fatalf("blocked GET = %d %q", resp2.StatusCode, string(body2))
 	}
 

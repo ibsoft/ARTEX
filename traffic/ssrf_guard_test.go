@@ -55,13 +55,13 @@ func TestSSRFGuardBlocksLoopbackMetadataProtectedAndOptionalPrivate(t *testing.T
 		InfraIPs: []net.IP{net.ParseIP("192.168.110.238")},
 	})
 	if reason := infra.Check("192.168.110.238:8787"); reason == "" {
-		t.Fatal("expected admin port on the ARTEX host to be blocked")
+		t.Fatal("expected admin port on the ARTEX-InsBhrs host to be blocked")
 	}
 	if reason := infra.Check("192.168.110.238:8788"); reason == "" {
-		t.Fatal("expected recording proxy port on the ARTEX host to be blocked")
+		t.Fatal("expected recording proxy port on the ARTEX-InsBhrs host to be blocked")
 	}
 	if reason := infra.Check("192.168.110.238:18080"); reason != "" {
-		t.Fatalf("expected ordinary target port on the ARTEX host to stay open, got %s", reason)
+		t.Fatalf("expected ordinary target port on the ARTEX-InsBhrs host to stay open, got %s", reason)
 	}
 	if reason := infra.Check("192.168.110.50:8787"); reason != "" {
 		t.Fatalf("expected another LAN host on 8787 to stay open, got %s", reason)

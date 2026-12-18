@@ -19,7 +19,7 @@ import {
 import { useLiveTranslation } from "@/i18n/use-live-translation";
 import { api } from "@/lib/api";
 
-const DISMISS_KEY = "artex.dismiss_docker_proxy_upgrade";
+const DISMISS_KEY = "artex-insbhrs.dismiss_docker_proxy_upgrade";
 
 export function resolveUpgradeTag(version?: string | null): string {
   const raw = (version ?? "").trim().replace(/^v(?=\d)/, "");
@@ -36,10 +36,10 @@ export function buildHostUpgradeCommands(tag: string) {
     "  set -e",
     "  mkdir -p scripts",
     "  if [ -f docker-compose.yml ]; then cp docker-compose.yml docker-compose.yml.bak; fi",
-    "  for f in docker-compose.yml update.sh scripts/deploy-lib.sh scripts/artex-sandbox-firewall.sh; do",
+    "  for f in docker-compose.yml update.sh scripts/deploy-lib.sh scripts/artex-insbhrs-sandbox-firewall.sh; do",
     `    curl -fsSL "https://raw.githubusercontent.com/RuoJi6/ARTEX/${rawRef}/$f" -o "$f"`,
     "  done",
-    "  chmod +x update.sh scripts/deploy-lib.sh scripts/artex-sandbox-firewall.sh",
+    "  chmod +x update.sh scripts/deploy-lib.sh scripts/artex-insbhrs-sandbox-firewall.sh",
     `) && ./update.sh --upgrade --tag ${imageTag} --skip-git-pull`,
   ].join("\n");
   return { gitCommand, syncCommand };
@@ -68,12 +68,12 @@ function writeDismissed(dismissed: boolean) {
 
 /**
  * It is only shown when the Docker sandbox mode is active and the old
- * unauthenticated docker-socket-proxy is still in use (ARTEX_DOCKER_PROXY_TOKEN is
+ * unauthenticated docker-socket-proxy is still in use (ARTEX_INSBHRS_DOCKER_PROXY_TOKEN is
  * not configured).
  * For example, after an old user hot-upgrades the main program with the "one-click
  * update" of the page, they are guided to run an upgrade command once on the host to
  * switch to the authenticated proxy and to install the firewall rules;
- * after the host upgrade ARTEX_DOCKER_PROXY_TOKEN is in place, the backend returns
+ * after the host upgrade ARTEX_INSBHRS_DOCKER_PROXY_TOKEN is in place, the backend returns
  * docker_proxy_needs_upgrade=false and this dialog no longer appears.
  */
 export function DockerProxyUpgradeDialog() {
@@ -137,7 +137,7 @@ export function DockerProxyUpgradeDialog() {
             {"Host Security Upgrade Required (Docker Proxy Hardening)"}
           </DialogTitle>
           <DialogDescription className="text-left leading-relaxed">
-            {"Your deployment is still running the legacy unauthenticated docker-socket-proxy. In-app updates only replace the artex control-plane binary and cannot switch the proxy container or apply host firewall rules. Run one of the commands below on your Docker host to finish hardening — this notice will disappear automatically once completed:"}
+            {"Your deployment is still running the legacy unauthenticated docker-socket-proxy. In-app updates only replace the artex-insbhrs control-plane binary and cannot switch the proxy container or apply host firewall rules. Run one of the commands below on your Docker host to finish hardening — this notice will disappear automatically once completed:"}
           </DialogDescription>
         </DialogHeader>
 

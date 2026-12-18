@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Autumn-27/artex/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
 	"github.com/Autumn-27/norma/llm"
 	actool "github.com/Autumn-27/norma/tool"
 )
@@ -160,7 +160,7 @@ func (s *sandboxFileTool) rewriteResult(res actool.Result) actool.Result {
 	return res
 }
 
-// sandboxDisallowedTools lists SDK-injected tools that execute in the ARTEX
+// sandboxDisallowedTools lists SDK-injected tools that execute in the ARTEX-InsBhrs
 // control-plane process instead of the per-task sandbox container. With Docker
 // sandboxing on they would hand the agent a shell next to jwt.key, the PG DSN
 // and the docker-proxy token, so they are denied by policy (the deny stage runs

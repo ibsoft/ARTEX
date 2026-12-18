@@ -1,23 +1,23 @@
 {
-  "_comment": "Copy to config.json (or point the ARTEX_CONFIG environment variable at another path). This file only contains the database and skill_dir entries; the LLM and all other settings are configured through environment variables or in the application, not here.",
+  "_comment": "Copy to config.json (or point the ARTEX_INSBHRS_CONFIG environment variable at another path). This file only contains the database and skill_dir entries; the LLM and all other settings are configured through environment variables or in the application, not here.",
 
-  "_comment_database": "PostgreSQL connection. Priority: ARTEX_PG_DSN environment variable > the database entry of this file. Pick one of the two forms: (A) fill in the individual fields below; (B) only fill in database.dsn with a complete connection string.",
+  "_comment_database": "PostgreSQL connection. Priority: ARTEX_INSBHRS_PG_DSN environment variable > the database entry of this file. Pick one of the two forms: (A) fill in the individual fields below; (B) only fill in database.dsn with a complete connection string.",
   "database": {
     "host": "127.0.0.1",
     "port": 5433,
-    "user": "artex",
+    "user": "artex-insbhrs",
     "password": "",
-    "dbname": "artex",
+    "dbname": "artex-insbhrs",
     "sslmode": "disable"
   },
 
   "_comment_database_dsn": "Form (B): delete the database entry above and use a complete DSN instead. The individual fields are ignored when dsn is not empty.",
   "_example_database_dsn": {
     "database": {
-      "dsn": "postgres://user:pass@db.example.com:5432/artex?sslmode=require"
+      "dsn": "postgres://user:pass@db.example.com:5432/artex-insbhrs?sslmode=require"
     }
   },
 
-  "_comment_skill_dir": "Root directory of the skills (one skill per subdirectory, each containing SKILL.md). Priority: ARTEX_SKILL_DIR environment variable > this field > the default (skills/ next to the executable). Leaving it empty or removing this field selects the default. Relative paths are resolved against the current working directory.",
-  "skill_dir": "/opt/artex/skills"
+  "_comment_skill_dir": "Root directory of the skills (one skill per subdirectory, each containing SKILL.md). Priority: ARTEX_INSBHRS_SKILL_DIR environment variable > this field > the default (skills/ next to the executable). Leaving it empty or removing this field selects the default. Relative paths are resolved against the current working directory.",
+  "skill_dir": "/opt/artex-insbhrs/skills"
 }

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/internal/sandbox"
-	"github.com/Autumn-27/artex/internal/toolguard"
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/intercept"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/internal/toolguard"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/harness"
 	"github.com/Autumn-27/norma/llm"
@@ -89,7 +89,7 @@ func WorkerSessionID(explorationID, intentID int64) string {
 	return fmt.Sprintf("exp%d-worker-i%d", explorationID, intentID)
 }
 
-const workerChatMarkerPrefix = "<!-- ARTEX_WORKER_CHAT:"
+const workerChatMarkerPrefix = "<!-- ARTEX_INSBHRS_WORKER_CHAT:"
 
 func workerChatMarker(requestID string) string {
 	return workerChatMarkerPrefix + requestID + " -->"
@@ -200,7 +200,7 @@ func wgetRCPathFor(caCert string) string {
 	if _, err := os.Stat(path); err == nil {
 		return path
 	}
-	body := "# written by ARTEX: trust the recording proxy CA" + "\n" + "ca_certificate = " + caCert + "\n" + "check_certificate = on" + "\n"
+	body := "# written by ARTEX-InsBhrs: trust the recording proxy CA" + "\n" + "ca_certificate = " + caCert + "\n" + "check_certificate = on" + "\n"
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		return ""
 	}

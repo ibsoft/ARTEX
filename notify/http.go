@@ -32,13 +32,13 @@ import (
 // A "local SMTP relay" (postfix on 127.0.0.1:25), however, is a common
 // setup for self-hosted mail and a blanket ban would lock people out. So
 // instead of hard-coding a permission there is an explicit escape hatch:
-// setting ARTEX_NOTIFY_ALLOW_LOCAL=1 allows it.
+// setting ARTEX_INSBHRS_NOTIFY_ALLOW_LOCAL=1 allows it.
 //
 // It is exported as AllowLocalTargetsEnv so that the tests can turn it on
 // explicitly — this package and the server package use httptest fake receivers
 // on 127.0.0.1 in many cases, and without it the guard would block them
 // all.
-const AllowLocalTargetsEnv = "ARTEX_NOTIFY_ALLOW_LOCAL"
+const AllowLocalTargetsEnv = "ARTEX_INSBHRS_NOTIFY_ALLOW_LOCAL"
 
 func allowLocalTargets() bool {
 	v := strings.TrimSpace(os.Getenv(AllowLocalTargetsEnv))

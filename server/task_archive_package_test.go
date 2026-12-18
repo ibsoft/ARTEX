@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	pgdb "github.com/Autumn-27/artex/db"
+	pgdb "github.com/Autumn-27/artex-insbhrs/db"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -137,7 +137,7 @@ func TestTaskArchivePackageSkipsUnixSocket(t *testing.T) {
 	if info, err := os.Stat("/tmp"); err == nil && info.IsDir() {
 		tempBase = "/tmp"
 	}
-	dataDir, err := os.MkdirTemp(tempBase, "artex-sock-")
+	dataDir, err := os.MkdirTemp(tempBase, "artex-insbhrs-sock-")
 	if err != nil {
 		t.Fatal(err)
 	}

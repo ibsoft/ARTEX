@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 )
 
 // The goals agent is told not to echo the operator objective and does it anyway:

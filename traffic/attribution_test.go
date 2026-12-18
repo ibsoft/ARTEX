@@ -27,7 +27,7 @@ func TestFormatAndStripProxyContext(t *testing.T) {
 		t.Fatalf("parse tagged url: %v", err)
 	}
 	if u.User == nil || !strings.HasPrefix(u.User.Username(), proxyContextUserPrefix) {
-		t.Fatalf("expected artexctx userinfo, got %v", u.User)
+		t.Fatalf("expected artexinsbhrsctx userinfo, got %v", u.User)
 	}
 	// Pre-existing proxy auth must be preserved untouched.
 	preAuth := "http://alice:secret@127.0.0.1:8788"
@@ -54,10 +54,10 @@ func TestFormatAndStripProxyContext(t *testing.T) {
 	// Unrelated Proxy-Authorization must NOT be stripped.
 	h2 := http.Header{"Proxy-Authorization": []string{"Basic dXNlcjpwYXNz"}}
 	if _, _, ok := parseAndStripProxyContext(h2); ok {
-		t.Fatalf("non-artexctx header should not parse as context")
+		t.Fatalf("non-artexinsbhrsctx header should not parse as context")
 	}
 	if h2.Get("Proxy-Authorization") == "" {
-		t.Fatalf("non-artexctx Proxy-Authorization must not be stripped")
+		t.Fatalf("non-artexinsbhrsctx Proxy-Authorization must not be stripped")
 	}
 }
 

@@ -6,12 +6,12 @@ import (
 )
 
 func TestParseDockerHostFromEnv(t *testing.T) {
-	t.Setenv("ARTEX_DOCKER_HOST", "http://docker-socket-proxy:2375")
+	t.Setenv("ARTEX_INSBHRS_DOCKER_HOST", "http://docker-socket-proxy:2375")
 	t.Setenv("DOCKER_HOST", "")
 	if got := parseDockerHostFromEnv(); got != "docker-socket-proxy" {
 		t.Fatalf("got %q, want docker-socket-proxy", got)
 	}
-	t.Setenv("ARTEX_DOCKER_HOST", "unix:///var/run/docker.sock")
+	t.Setenv("ARTEX_INSBHRS_DOCKER_HOST", "unix:///var/run/docker.sock")
 	if got := parseDockerHostFromEnv(); got != "" {
 		t.Fatalf("unix socket should return empty host, got %q", got)
 	}
@@ -29,14 +29,14 @@ func TestResolveInternalServiceTargetsBlocksInternalCIDRNotHostLAN(t *testing.T)
 			return []net.IP{net.ParseIP("172.19.0.3")}, nil
 		case "postgres":
 			return []net.IP{net.ParseIP("172.19.0.2")}, nil
-		case "artex":
+		case "artex-insbhrs":
 			return []net.IP{net.ParseIP("172.19.0.4"), net.ParseIP("172.30.0.2")}, nil
 		}
 		return nil, nil
 	}
 
 	ips, cidrs := resolveInternalServiceTargets(
-		[]string{"artex", "postgres", "docker-socket-proxy"},
+		[]string{"artex-insbhrs", "postgres", "docker-socket-proxy"},
 		lookup,
 		[]*net.IPNet{intIf, sbxIf, lanIf},
 		[]*net.IPNet{sbxNet},

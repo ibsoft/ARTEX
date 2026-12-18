@@ -7,7 +7,7 @@ import (
 	"log"
 	"runtime/debug"
 
-	"github.com/Autumn-27/artex/internal/toolguard"
+	"github.com/Autumn-27/artex-insbhrs/internal/toolguard"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex-insbhrs/notify"
 )
 
 // The cases in this file really connect to PostgreSQL (they are skipped when no

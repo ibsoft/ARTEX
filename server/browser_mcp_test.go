@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
 )
 
 func TestEnsureBrowserMCPArgs(t *testing.T) {
@@ -210,11 +210,11 @@ func TestAdaptSandboxMCPArgsAndEnv(t *testing.T) {
 	}
 
 	// 4. stripURLCredentials drops userinfo so Chromium accepts --proxy-server.
-	if got := stripURLCredentials("http://artexctx_sc=task:x@172.30.0.2:8788"); got != "http://172.30.0.2:8788" {
+	if got := stripURLCredentials("http://artexinsbhrsctx_sc=task:x@172.30.0.2:8788"); got != "http://172.30.0.2:8788" {
 		t.Fatalf("stripURLCredentials = %q", got)
 	}
 
-	// 5. buildSandboxMCPEnv never lets host CA path clobber /etc/artex/ca.crt.
+	// 5. buildSandboxMCPEnv never lets host CA path clobber /etc/artex-insbhrs/ca.crt.
 	caFile := filepath.Join(t.TempDir(), "mitmproxy-ca-cert.pem")
 	if err := os.WriteFile(caFile, []byte("FAKE-CA"), 0o644); err != nil {
 		t.Fatal(err)

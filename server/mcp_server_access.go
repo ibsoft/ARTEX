@@ -8,7 +8,7 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 )
 
 // Source allow-list: restricts *who* may call /mcp. It takes effect before the

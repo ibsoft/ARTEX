@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 )
 
 func TestGatewaySyncAndNonHTTPTrafficAPIs(t *testing.T) {
-	t.Setenv("ARTEX_GATEWAY_TOKEN", "test-gw-token-218")
+	t.Setenv("ARTEX_INSBHRS_GATEWAY_TOKEN", "test-gw-token-218")
 
 	tr, err := traffic.Open(t.TempDir(), "127.0.0.1:0")
 	if err != nil {
@@ -56,7 +56,7 @@ func TestGatewaySyncAndNonHTTPTrafficAPIs(t *testing.T) {
 
 	// 3. Authorized gateway policy fetch returns route & settings.
 	reqPol := httptest.NewRequest(http.MethodGet, "/api/internal/gateway/policy?gateway_id=gw-test", nil)
-	reqPol.Header.Set("X-Artex-Gateway-Token", "test-gw-token-218")
+	reqPol.Header.Set("X-Artex-InsBhrs-Gateway-Token", "test-gw-token-218")
 	recPol := httptest.NewRecorder()
 	s.getGatewayPolicy(recPol, reqPol)
 	if recPol.Code != http.StatusOK {
@@ -108,7 +108,7 @@ func TestGatewaySyncAndNonHTTPTrafficAPIs(t *testing.T) {
 	}
 	rawBatch, _ := json.Marshal(batch)
 	reqEv := httptest.NewRequest(http.MethodPost, "/api/internal/gateway/events", bytes.NewReader(rawBatch))
-	reqEv.Header.Set("X-Artex-Gateway-Token", "test-gw-token-218")
+	reqEv.Header.Set("X-Artex-InsBhrs-Gateway-Token", "test-gw-token-218")
 	recEv := httptest.NewRecorder()
 	s.postGatewayEvents(recEv, reqEv)
 	if recEv.Code != http.StatusOK {
@@ -168,7 +168,7 @@ func TestGatewaySyncAndNonHTTPTrafficAPIs(t *testing.T) {
 }
 
 func TestStoreErrorTrafficPolicyPartialUpdateAndIngestion(t *testing.T) {
-	t.Setenv("ARTEX_GATEWAY_TOKEN", "test-gw-token-err")
+	t.Setenv("ARTEX_INSBHRS_GATEWAY_TOKEN", "test-gw-token-err")
 
 	tr, err := traffic.Open(t.TempDir(), "127.0.0.1:0")
 	if err != nil {
@@ -204,7 +204,7 @@ func TestStoreErrorTrafficPolicyPartialUpdateAndIngestion(t *testing.T) {
 		},
 	})
 	reqEv := httptest.NewRequest(http.MethodPost, "/api/internal/gateway/events", bytes.NewReader(rawBatch))
-	reqEv.Header.Set("X-Artex-Gateway-Token", "test-gw-token-err")
+	reqEv.Header.Set("X-Artex-InsBhrs-Gateway-Token", "test-gw-token-err")
 	recEv := httptest.NewRecorder()
 	s.postGatewayEvents(recEv, reqEv)
 	if recEv.Code != http.StatusOK {
@@ -238,7 +238,7 @@ func TestStoreErrorTrafficPolicyPartialUpdateAndIngestion(t *testing.T) {
 
 	// Gateway policy snapshot reflects store_error_traffic=true.
 	reqPol := httptest.NewRequest(http.MethodGet, "/api/internal/gateway/policy", nil)
-	reqPol.Header.Set("X-Artex-Gateway-Token", "test-gw-token-err")
+	reqPol.Header.Set("X-Artex-InsBhrs-Gateway-Token", "test-gw-token-err")
 	recPol := httptest.NewRecorder()
 	s.getGatewayPolicy(recPol, reqPol)
 	var snap traffic.GatewayPolicySnapshot
@@ -258,7 +258,7 @@ func TestStoreErrorTrafficPolicyPartialUpdateAndIngestion(t *testing.T) {
 		},
 	})
 	reqEv2 := httptest.NewRequest(http.MethodPost, "/api/internal/gateway/events", bytes.NewReader(rawBatch2))
-	reqEv2.Header.Set("X-Artex-Gateway-Token", "test-gw-token-err")
+	reqEv2.Header.Set("X-Artex-InsBhrs-Gateway-Token", "test-gw-token-err")
 	recEv2 := httptest.NewRecorder()
 	s.postGatewayEvents(recEv2, reqEv2)
 	if recEv2.Code != http.StatusOK {

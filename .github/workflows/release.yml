@@ -27,14 +27,14 @@ jobs:
         id: version
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          ARTEX_DOCKER_IMAGE: ${{ vars.ARTEX_DOCKER_IMAGE }}
+          ARTEX_INSBHRS_DOCKER_IMAGE: ${{ vars.ARTEX_INSBHRS_DOCKER_IMAGE }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "An official release must be vMAJOR.MINOR.PATCH, e.g. v0.3.15" >&2
             exit 1
           fi
-          if [[ ! "$ARTEX_DOCKER_IMAGE" =~ ^[a-z0-9][a-z0-9_-]*/[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
-            echo "Configure the Actions variable ARTEX_DOCKER_IMAGE first; the format is <dockerhub-user>/<image>" >&2
+          if [[ ! "$ARTEX_INSBHRS_DOCKER_IMAGE" =~ ^[a-z0-9][a-z0-9_-]*/[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+            echo "Configure the Actions variable ARTEX_INSBHRS_DOCKER_IMAGE first; the format is <dockerhub-user>/<image>" >&2
             exit 1
           fi
           echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
@@ -93,22 +93,22 @@ jobs:
           path: server/webui/dist
       - name: Build and package with build.sh
         env:
-          ARTEX_TARGET_OS: ${{ matrix.goos }}
-          ARTEX_TARGET_ARCH: ${{ matrix.goarch }}
-          ARTEX_BUILD_VERSION: ${{ needs.prepare.outputs.tag }}
-          ARTEX_SKIP_FRONTEND: "1"
-          ARTEX_SKIP_NPM_CI: "1"
+          ARTEX_INSBHRS_TARGET_OS: ${{ matrix.goos }}
+          ARTEX_INSBHRS_TARGET_ARCH: ${{ matrix.goarch }}
+          ARTEX_INSBHRS_BUILD_VERSION: ${{ needs.prepare.outputs.tag }}
+          ARTEX_INSBHRS_SKIP_FRONTEND: "1"
+          ARTEX_INSBHRS_SKIP_NPM_CI: "1"
           # A UPX self-extracting ELF crashes under some Linux kernels, virtualization environments
           # and security policies.
           # The release uses Go linker stripping and zip compression, prioritizing portability.
-          ARTEX_COMPRESS: "0"
-          ARTEX_PACKAGE: "1"
-          ARTEX_PACKAGE_DIR: dist
+          ARTEX_INSBHRS_COMPRESS: "0"
+          ARTEX_INSBHRS_PACKAGE: "1"
+          ARTEX_INSBHRS_PACKAGE_DIR: dist
         run: |
-          ./build.sh --target "${ARTEX_TARGET_OS}/${ARTEX_TARGET_ARCH}"
+          ./build.sh --target "${ARTEX_INSBHRS_TARGET_OS}/${ARTEX_INSBHRS_TARGET_ARCH}"
       - name: Smoke test Linux amd64 binary
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
-        run: dist/artex-linux-amd64/artex -h
+        run: dist/artex-insbhrs-linux-amd64/artex-insbhrs -h
       - uses: actions/upload-artifact@v4
         with:
           name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
@@ -119,7 +119,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bin-linux-${{ matrix.goarch }}
-          path: dist/artex-linux-${{ matrix.goarch }}/artex
+          path: dist/artex-insbhrs-linux-${{ matrix.goarch }}/artex-insbhrs
 
   # (3) Collect all the zip archives -> create the GitHub Release
   release:
@@ -145,7 +145,7 @@ jobs:
         run: |
           version="${RELEASE_TAG#v}"
           for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64; do
-            test -s "artex-${version}-${target}.zip"
+            test -s "artex-insbhrs-${version}-${target}.zip"
           done
           sha256sum *.zip > SHA256SUMS
           sha256sum --check SHA256SUMS
@@ -153,9 +153,9 @@ jobs:
         env:
           RELEASE_COMMIT: ${{ needs.prepare.outputs.commit }}
         run: |
-          if gh release view "$RELEASE_TAG" --json isDraft,targetCommitish > /tmp/artex-release.json 2>/tmp/artex-release.err; then
-            draft=$(jq -r .isDraft /tmp/artex-release.json)
-            target=$(jq -r '.targetCommitish // empty' /tmp/artex-release.json)
+          if gh release view "$RELEASE_TAG" --json isDraft,targetCommitish > /tmp/artex-insbhrs-release.json 2>/tmp/artex-insbhrs-release.err; then
+            draft=$(jq -r .isDraft /tmp/artex-insbhrs-release.json)
+            target=$(jq -r '.targetCommitish // empty' /tmp/artex-insbhrs-release.json)
             if [[ "$draft" != "true" ]]; then
               if [[ "$target" == "$RELEASE_COMMIT" ]]; then
                 echo "This version has already been published and points at the current commit; refusing to publish it again" >&2
@@ -164,13 +164,13 @@ jobs:
               echo "The tag moved to a new commit; deleting the old Release and recreating $RELEASE_TAG"
               gh release delete "$RELEASE_TAG" --yes
             fi
-          elif ! grep -qi 'release not found\|HTTP 404' /tmp/artex-release.err; then
-            cat /tmp/artex-release.err >&2
+          elif ! grep -qi 'release not found\|HTTP 404' /tmp/artex-insbhrs-release.err; then
+            cat /tmp/artex-insbhrs-release.err >&2
             exit 1
           fi
       - name: Build release notes body
         env:
-          DOCKER_IMAGE: ${{ vars.ARTEX_DOCKER_IMAGE }}
+          DOCKER_IMAGE: ${{ vars.ARTEX_INSBHRS_DOCKER_IMAGE }}
         run: |
           version="${RELEASE_TAG#v}"
           changelog_section="$(awk -v prefix="## [${version}]" '
@@ -232,13 +232,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: artex
-          POSTGRES_PASSWORD: artex-ci-test
-          POSTGRES_DB: artex
+          POSTGRES_USER: artex-insbhrs
+          POSTGRES_PASSWORD: artex-insbhrs-ci-test
+          POSTGRES_DB: artex-insbhrs
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U artex -d artex"
+          --health-cmd "pg_isready -U artex-insbhrs -d artex-insbhrs"
           --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4 # fetch the Dockerfile and skills/
@@ -259,30 +259,30 @@ jobs:
           context: .
           platforms: linux/${{ matrix.arch }}
           load: true
-          tags: artex:smoke
+          tags: artex-insbhrs:smoke
           cache-from: type=gha,scope=docker-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}
       - name: Test application startup and embedded frontend
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          docker run --rm --entrypoint /app/artex artex:smoke -h
-          docker run -d --name artex-smoke --network host \
-            -e ARTEX_PG_DSN='postgres://artex:artex-ci-test@127.0.0.1:5432/artex?sslmode=disable' artex:smoke
-          trap 'docker logs artex-smoke; docker rm -f artex-smoke' EXIT
+          docker run --rm --entrypoint /app/artex-insbhrs artex-insbhrs:smoke -h
+          docker run -d --name artex-insbhrs-smoke --network host \
+            -e ARTEX_INSBHRS_PG_DSN='postgres://artex-insbhrs:artex-insbhrs-ci-test@127.0.0.1:5432/artex-insbhrs?sslmode=disable' artex-insbhrs:smoke
+          trap 'docker logs artex-insbhrs-smoke; docker rm -f artex-insbhrs-smoke' EXIT
           curl --fail --retry 30 --retry-connrefused --retry-delay 2 --max-time 3 \
-            http://127.0.0.1:8787/api/health > /tmp/artex-health.json
-          jq -e '. == {"ok": true}' /tmp/artex-health.json
+            http://127.0.0.1:8787/api/health > /tmp/artex-insbhrs-health.json
+          jq -e '. == {"ok": true}' /tmp/artex-insbhrs-health.json
           curl --fail -H 'Content-Type: application/json' \
             --data '{"password":"smoke-test-admin-password"}' \
-            http://127.0.0.1:8787/api/auth/init > /tmp/artex-auth.json
-          token=$(jq -er '.token' /tmp/artex-auth.json)
+            http://127.0.0.1:8787/api/auth/init > /tmp/artex-insbhrs-auth.json
+          token=$(jq -er '.token' /tmp/artex-insbhrs-auth.json)
           echo "::add-mask::$token"
           curl --fail -H "Authorization: Bearer $token" \
-            http://127.0.0.1:8787/api/version > /tmp/artex-version.json
-          jq -e --arg version "${RELEASE_TAG#v}" '.version == $version' /tmp/artex-version.json
-          curl --fail http://127.0.0.1:8787/ > /tmp/artex-index.html
-          grep -qi '<!doctype html' /tmp/artex-index.html
+            http://127.0.0.1:8787/api/version > /tmp/artex-insbhrs-version.json
+          jq -e --arg version "${RELEASE_TAG#v}" '.version == $version' /tmp/artex-insbhrs-version.json
+          curl --fail http://127.0.0.1:8787/ > /tmp/artex-insbhrs-index.html
+          grep -qi '<!doctype html' /tmp/artex-insbhrs-index.html
       - name: Push tested control-plane architecture image
         uses: docker/build-push-action@v6
         with:
@@ -290,7 +290,7 @@ jobs:
           file: Dockerfile
           platforms: linux/${{ matrix.arch }}
           push: true
-          tags: ${{ vars.ARTEX_DOCKER_IMAGE }}:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
+          tags: ${{ vars.ARTEX_INSBHRS_DOCKER_IMAGE }}:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
@@ -304,7 +304,7 @@ jobs:
           file: Dockerfile.gateway
           platforms: linux/${{ matrix.arch }}
           push: true
-          tags: ${{ vars.ARTEX_DOCKER_IMAGE }}-gateway:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
+          tags: ${{ vars.ARTEX_INSBHRS_DOCKER_IMAGE }}-gateway:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
@@ -319,7 +319,7 @@ jobs:
           file: Dockerfile.sandbox
           platforms: linux/${{ matrix.arch }}
           push: true
-          tags: ${{ vars.ARTEX_DOCKER_IMAGE }}-sandbox:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
+          tags: ${{ vars.ARTEX_INSBHRS_DOCKER_IMAGE }}-sandbox:${{ needs.prepare.outputs.tag }}-${{ matrix.arch }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.tag }}
@@ -341,15 +341,15 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Publish multi-platform images (control-plane + gateway + sandbox-worker)
         env:
-          IMAGE: ${{ vars.ARTEX_DOCKER_IMAGE }}
+          IMAGE: ${{ vars.ARTEX_INSBHRS_DOCKER_IMAGE }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           # 1. Control-plane slim image
           docker buildx imagetools create \
             --tag "$IMAGE:$RELEASE_TAG" --tag "$IMAGE:latest" \
             "$IMAGE:$RELEASE_TAG-amd64" "$IMAGE:$RELEASE_TAG-arm64"
-          docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" --raw > /tmp/artex-manifest.json
-          jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | index("amd64") != null and index("arm64") != null' /tmp/artex-manifest.json
+          docker buildx imagetools inspect "$IMAGE:$RELEASE_TAG" --raw > /tmp/artex-insbhrs-manifest.json
+          jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | index("amd64") != null and index("arm64") != null' /tmp/artex-insbhrs-manifest.json
 
           # 2. Transparent gateway image
           docker buildx imagetools create \

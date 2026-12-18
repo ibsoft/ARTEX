@@ -15,18 +15,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 	actool "github.com/Autumn-27/norma/tool"
 )
 
-// This file implements the ARTEX MCP server: a stateless Streamable HTTP
+// This file implements the ARTEX-InsBhrs MCP server: a stateless Streamable HTTP
 // endpoint /mcp that exposes the allowlisted tools from mcp_server_tools.go to
 // external agents. Only initialize / ping / tools/list / tools/call are
 // supported, every response is application/json, and there is no SSE and no
 // session to maintain.
 //
 // Authentication only accepts an access token (Authorization: Bearer
-// artex_mcp_...). /mcp does not go through the HTTP Basic Auth gate and does
+// artex_insbhrs_mcp_...). /mcp does not go through the HTTP Basic Auth gate and does
 // not accept an administrator JWT: a request carries only one Authorization
 // header, so an external client cannot present Basic credentials and a Bearer
 // token at the same time.
@@ -160,7 +160,7 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request) {
 	}
 	token, authErr := s.authenticateMCP(store, r)
 	if authErr != "" {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="artex-mcp"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="artex-insbhrs-mcp"`)
 		writeErr(w, http.StatusUnauthorized, authErr)
 		return
 	}
@@ -209,7 +209,7 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request) {
 		writeMCPResult(w, req.ID, map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "artex", "title": "ARTEX", "version": BuildVersion},
+			"serverInfo":      map[string]any{"name": "artex-insbhrs", "title": "ARTEX-InsBhrs", "version": BuildVersion},
 			"instructions":    mcpInstructions,
 		})
 	case "ping":

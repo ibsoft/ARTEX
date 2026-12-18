@@ -15,9 +15,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/internal/toolguard"
-	"github.com/Autumn-27/artex/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/agent"
+	"github.com/Autumn-27/artex-insbhrs/internal/toolguard"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/mcp"
 	"github.com/Autumn-27/norma/permission"
@@ -307,7 +307,7 @@ func stripURLCredentials(raw string) string {
 
 // buildSandboxMCPEnv merges MCP-configured env vars with sandbox proxy/CA env
 // vars so host-side CA paths (like /app/data/traffic/_ca/mitmproxy-ca-cert.pem)
-// never clobber the in-container mounted CA path (/etc/artex/ca.crt).
+// never clobber the in-container mounted CA path (/etc/artex-insbhrs/ca.crt).
 func buildSandboxMCPEnv(mgr *sandbox.Manager, userEnv map[string]string) []string {
 	merged := make(map[string]string, len(userEnv)+12)
 	hostCA := ""

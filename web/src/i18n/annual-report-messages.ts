@@ -1,6 +1,6 @@
 export const annualReportMessages = {
   "annual.topbarButton": "2026 Wrapped",
-  "annual.topbarTitle": "Open 2026 ARTEX Annual Wrapped Report",
+  "annual.topbarTitle": "Open 2026 ARTEX-InsBhrs Annual Wrapped Report",
   "annual.badge": "{{year}} WRAPPED",
   "annual.countOnlyBadge": "Count-Only · Zero Sensitive Info",
   "annual.loading": "Aggregating your {{year}} recap…",
@@ -28,7 +28,7 @@ export const annualReportMessages = {
 
   // Cover
   "annual.cover.hero": "My {{year}}",
-  "annual.cover.subtitle": "Your count-only {{year}} operational recap with ARTEX (zero domains, IPs, company names, or target details).",
+  "annual.cover.subtitle": "Your count-only {{year}} operational recap with ARTEX-InsBhrs (zero domains, IPs, company names, or target details).",
   "annual.cover.activeDays": "{{count}} active days",
   "annual.cover.firstDay": "First activity: {{date}}",
   "annual.cover.heatmapLabel": "Yearly activity heatmap (daily counts only)",

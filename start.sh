@@ -1,12 +1,12 @@
 #!/bin/sh
-# ARTEX supervisor startup script (Linux / macOS / Docker ENTRYPOINT)
+# ARTEX-InsBhrs supervisor startup script (Linux / macOS / Docker ENTRYPOINT)
 #
 # Usage:
 #   ./start.sh                           Run in the foreground (Ctrl-C to stop)
-#   nohup ./start.sh >artex.log 2>&1 &   Run as a background daemon
-#   ./start.sh -addr :9000               Extra arguments are passed through to artex verbatim
+#   nohup ./start.sh >artex-insbhrs.log 2>&1 &   Run as a background daemon
+#   ./start.sh -addr :9000               Extra arguments are passed through to artex-insbhrs verbatim
 #
-# It does exactly one thing: run artex and decide after the process exits (based on the exit
+# It does exactly one thing: run artex-insbhrs and decide after the process exits (based on the exit
 # code) whether to start it again.
 #
 #   0      The user stopped it normally  -> leave the loop
@@ -18,14 +18,14 @@
 # logic would have to be written twice for sh and bat, and it is precisely the part that must
 # never go wrong -- once an unusable binary is swapped in, this script would faithfully keep
 # restarting it and the user would have to rescue the machine by hand. Verification and swapping
-# therefore stay in Go (the selfupdate package) and are performed by artex itself at startup; the
+# therefore stay in Go (the selfupdate package) and are performed by artex-insbhrs itself at startup; the
 # script stays dumb on purpose.
 set -u
 
 cd "$(dirname "$0")" || exit 1
 
 detect_script_lang() {
-	override=$(printf '%s' "${ARTEX_LANG:-}" | tr '[:upper:]' '[:lower:]')
+	override=$(printf '%s' "${ARTEX_INSBHRS_LANG:-}" | tr '[:upper:]' '[:lower:]')
 	case "$override" in
 		zh|zh_*|zh-*) printf 'zh\n'; return 0 ;;
 		en|en_*|en-*) printf 'en\n'; return 0 ;;
@@ -65,25 +65,25 @@ detect_script_lang() {
 	printf 'en\n'
 }
 
-ARTEX_SCRIPT_LANG=$(detect_script_lang)
-# The language detection is kept for compatibility (and for the ARTEX_LANG override),
+ARTEX_INSBHRS_SCRIPT_LANG=$(detect_script_lang)
+# The language detection is kept for compatibility (and for the ARTEX_INSBHRS_LANG override),
 # but all script output is English now.
 msg() {
 	printf '%s' "$1"
 }
 
-BIN=./artex
-[ -x "$BIN" ] || { printf '%s\n' "$(msg "[artex] Executable not found: $BIN")" >&2; exit 1; }
+BIN=./artex-insbhrs
+[ -x "$BIN" ] || { printf '%s\n' "$(msg "[artex-insbhrs] Executable not found: $BIN")" >&2; exit 1; }
 RESTART_CODE=75
 MAX_DELAY=60
 
 child=0
 stopping=0
 
-# Forward the stop signal to the artex process itself.
+# Forward the stop signal to the artex-insbhrs process itself.
 #
 # This is required under Docker: `docker stop` only sends SIGTERM to PID 1 (this script), not to
-# the child process. Without forwarding, artex never receives the signal, cannot shut down
+# the child process. Without forwarding, artex-insbhrs never receives the signal, cannot shut down
 # gracefully and is SIGKILLed after 10 seconds, cutting running tasks off mid-way.
 forward() {
 	stopping=1
@@ -109,23 +109,23 @@ while :; do
 	child=0
 
 	if [ "$stopping" -eq 1 ]; then
-		printf '%s\n' "$(msg "[artex] Stopped")"
+		printf '%s\n' "$(msg "[artex-insbhrs] Stopped")"
 		exit 0
 	fi
 
 	case "$code" in
 		0)
-			printf '%s\n' "$(msg "[artex] Exited cleanly")"
+			printf '%s\n' "$(msg "[artex-insbhrs] Exited cleanly")"
 			exit 0
 			;;
 		"$RESTART_CODE")
-			# The update/rollback is staged: after re-running, artex completes the swap at startup
+			# The update/rollback is staged: after re-running, artex-insbhrs completes the swap at startup
 			# (see selfupdate.Bootstrap).
-			printf '%s\n' "$(msg "[artex] Restart requested (applying update)...")"
+			printf '%s\n' "$(msg "[artex-insbhrs] Restart requested (applying update)...")"
 			delay=1
 			;;
 		*)
-			printf '%s\n' "$(msg "[artex] Exited unexpectedly (code=$code), restarting in ${delay}s")" >&2
+			printf '%s\n' "$(msg "[artex-insbhrs] Exited unexpectedly (code=$code), restarting in ${delay}s")" >&2
 			sleep "$delay"
 			delay=$((delay * 2))
 			[ "$delay" -gt "$MAX_DELAY" ] && delay=$MAX_DELAY

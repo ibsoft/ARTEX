@@ -734,7 +734,7 @@ export function ScheduleCalendarWorkspace({
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   React.useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("artex.schedule.calendar.sidebar-open");
+      const saved = window.localStorage.getItem("artex-insbhrs.schedule.calendar.sidebar-open");
       if (saved === "false") setSidebarOpen(false);
     } catch {
       // ignore storage errors
@@ -744,7 +744,7 @@ export function ScheduleCalendarWorkspace({
     setSidebarOpen((prev) => {
       const next = !prev;
       try {
-        window.localStorage.setItem("artex.schedule.calendar.sidebar-open", next ? "true" : "false");
+        window.localStorage.setItem("artex-insbhrs.schedule.calendar.sidebar-open", next ? "true" : "false");
       } catch {
         // ignore storage errors
       }

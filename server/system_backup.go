@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	pgdb "github.com/Autumn-27/artex/db"
+	pgdb "github.com/Autumn-27/artex-insbhrs/db"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -133,7 +133,7 @@ func (s *Server) backupExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !backupMu.TryLock() {
-		w.Header().Set("X-Artex-Error-Code", "backup_busy")
+		w.Header().Set("X-Artex-InsBhrs-Error-Code", "backup_busy")
 		writeProductError(w, 409, "backup_busy", "a backup or restore is already in progress", nil)
 		return
 	}
@@ -145,11 +145,11 @@ func (s *Server) backupExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if active > 0 {
-		w.Header().Set("X-Artex-Error-Code", "backup_active_tasks")
+		w.Header().Set("X-Artex-InsBhrs-Error-Code", "backup_active_tasks")
 		writeProductError(w, 409, "backup_active_tasks", "there are running or queued tasks that are not paused, please pause them or wait for them to finish before downloading a backup", map[string]any{"count": active})
 		return
 	}
-	name := "artex-backup-" + time.Now().Format("20060102-150405") + ".tar.zst"
+	name := "artex-insbhrs-backup-" + time.Now().Format("20060102-150405") + ".tar.zst"
 	w.Header().Set("Content-Type", "application/zstd")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
@@ -527,7 +527,7 @@ func (s *Server) stageBackupUpload(ctx context.Context, body io.Reader) (*backup
 func readBackupManifest(root string) (*backupManifest, error) {
 	raw, err := os.ReadFile(filepath.Join(root, backupManifestName))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, errors.New("manifest.json is missing (this is not an ARTEX backup package, or the file is incomplete)")
+		return nil, errors.New("manifest.json is missing (this is not an ARTEX-InsBhrs backup package, or the file is incomplete)")
 	}
 	if err != nil {
 		return nil, err
@@ -537,7 +537,7 @@ func readBackupManifest(root string) (*backupManifest, error) {
 		return nil, fmt.Errorf("invalid manifest.json format: %w", err)
 	}
 	if manifest.Format < 1 || manifest.Format > backupFormat {
-		return nil, fmt.Errorf("unsupported backup format version %d (the backup may come from a newer ARTEX version)", manifest.Format)
+		return nil, fmt.Errorf("unsupported backup format version %d (the backup may come from a newer ARTEX-InsBhrs version)", manifest.Format)
 	}
 	if len(manifest.Tables) == 0 {
 		return nil, errors.New("the backup contains no database tables")

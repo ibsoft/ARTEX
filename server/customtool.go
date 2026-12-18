@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/internal/httpidentity"
-	"github.com/Autumn-27/artex/internal/netguard"
-	"github.com/Autumn-27/artex/internal/sandbox"
-	"github.com/Autumn-27/artex/internal/toolguard"
+	"github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/internal/httpidentity"
+	"github.com/Autumn-27/artex-insbhrs/internal/netguard"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/internal/toolguard"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 )

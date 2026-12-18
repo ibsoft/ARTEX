@@ -1,9 +1,9 @@
-// Command artex-gateway runs the dedicated transparent proxy gateway for ARTEX
+// Command artex-insbhrs-gateway runs the dedicated transparent proxy gateway for ARTEX-InsBhrs
 // sandbox containers (#218 Phase 3). Only this lightweight container holds
 // CAP_NET_ADMIN; sandbox containers remain non-root with CapDrop: ALL.
 //
-// In default TUN mode (ARTEX_GATEWAY_MODE=tun), all non-sandbox-subnet traffic
-// from artex-sandbox is policy-routed into artex-tun0 and processed by gVisor
+// In default TUN mode (ARTEX_INSBHRS_GATEWAY_MODE=tun), all non-sandbox-subnet traffic
+// from artex-insbhrs-sandbox is policy-routed into artex-insbhrs-tun0 and processed by gVisor
 // netstack with deferred TCP handshakes so nmap/nc observe accurate open,
 // closed (RST), and filtered (timeout) port states with zero false positives.
 package main
@@ -27,7 +27,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 )
 
 func envStr(key, def string) string {
@@ -107,20 +107,20 @@ func (b *eventBuffer) drain(gatewayID string) (traffic.GatewayEventBatch, bool) 
 }
 
 func main() {
-	controlURL := strings.TrimRight(envStr("ARTEX_GATEWAY_CONTROL_URL", "http://127.0.0.1:8787"), "/")
-	mitmAddr := envStr("ARTEX_GATEWAY_MITM_ADDR", "127.0.0.1:8788")
-	token := envStr("ARTEX_GATEWAY_TOKEN", "")
-	subnet := envStr("ARTEX_SANDBOX_SUBNET", "172.30.0.0/16")
-	gatewayIP := envStr("ARTEX_SANDBOX_GATEWAY", "172.30.0.1")
-	mode := strings.ToLower(envStr("ARTEX_GATEWAY_MODE", "tun"))
-	tcpPort := envInt("ARTEX_GATEWAY_TCP_PORT", 15001)
-	udpPort := envInt("ARTEX_GATEWAY_UDP_PORT", 15002)
-	dnsPort := envInt("ARTEX_GATEWAY_DNS_PORT", 15053)
-	proxyPort := envInt("ARTEX_GATEWAY_MITM_PORT", 8788)
-	adminPort := envInt("ARTEX_GATEWAY_ADMIN_PORT", 8787)
-	dialTimeoutSec := envInt("ARTEX_GATEWAY_DIAL_TIMEOUT_S", 5)
+	controlURL := strings.TrimRight(envStr("ARTEX_INSBHRS_GATEWAY_CONTROL_URL", "http://127.0.0.1:8787"), "/")
+	mitmAddr := envStr("ARTEX_INSBHRS_GATEWAY_MITM_ADDR", "127.0.0.1:8788")
+	token := envStr("ARTEX_INSBHRS_GATEWAY_TOKEN", "")
+	subnet := envStr("ARTEX_INSBHRS_SANDBOX_SUBNET", "172.30.0.0/16")
+	gatewayIP := envStr("ARTEX_INSBHRS_SANDBOX_GATEWAY", "172.30.0.1")
+	mode := strings.ToLower(envStr("ARTEX_INSBHRS_GATEWAY_MODE", "tun"))
+	tcpPort := envInt("ARTEX_INSBHRS_GATEWAY_TCP_PORT", 15001)
+	udpPort := envInt("ARTEX_INSBHRS_GATEWAY_UDP_PORT", 15002)
+	dnsPort := envInt("ARTEX_INSBHRS_GATEWAY_DNS_PORT", 15053)
+	proxyPort := envInt("ARTEX_INSBHRS_GATEWAY_MITM_PORT", 8788)
+	adminPort := envInt("ARTEX_INSBHRS_GATEWAY_ADMIN_PORT", 8787)
+	dialTimeoutSec := envInt("ARTEX_INSBHRS_GATEWAY_DIAL_TIMEOUT_S", 5)
 	var blockedCIDRsMu sync.Mutex
-	blockedCIDRs := parseBlockedCIDRList(envStr("ARTEX_INTERNAL_SUBNET", ""), subnet)
+	blockedCIDRs := parseBlockedCIDRList(envStr("ARTEX_INSBHRS_INTERNAL_SUBNET", ""), subnet)
 	var (
 		gw              *traffic.TransparentGateway
 		netstackGW      *traffic.NetstackGateway
@@ -128,10 +128,10 @@ func main() {
 		tunModeActive   bool
 		iptablesApplied bool
 	)
-	applyRules := envBool("ARTEX_GATEWAY_APPLY_IPTABLES", runtime.GOOS == "linux")
+	applyRules := envBool("ARTEX_INSBHRS_GATEWAY_APPLY_IPTABLES", runtime.GOOS == "linux")
 	gatewayID, _ := os.Hostname()
 	if gatewayID == "" {
-		gatewayID = "artex-gateway"
+		gatewayID = "artex-insbhrs-gateway"
 	}
 
 	buf := &eventBuffer{}
@@ -144,7 +144,7 @@ func main() {
 			return
 		}
 		if token != "" {
-			req.Header.Set("X-Artex-Gateway-Token", token)
+			req.Header.Set("X-Artex-InsBhrs-Gateway-Token", token)
 		}
 		resp, err := httpClient.Do(req)
 		if err != nil {
@@ -194,7 +194,7 @@ func main() {
 		}
 		req.Header.Set("Content-Type", "application/json")
 		if token != "" {
-			req.Header.Set("X-Artex-Gateway-Token", token)
+			req.Header.Set("X-Artex-InsBhrs-Gateway-Token", token)
 		}
 		resp, err := httpClient.Do(req)
 		if err != nil {
@@ -272,7 +272,7 @@ func main() {
 		}
 		br, err := discoverSandboxBridge(subnet, gatewayIP, 30*time.Second)
 		if err != nil {
-			log.Printf("[gateway] warn: %v (listeners running; check ARTEX_SANDBOX_SUBNET)", err)
+			log.Printf("[gateway] warn: %v (listeners running; check ARTEX_INSBHRS_SANDBOX_SUBNET)", err)
 		} else {
 			iptCfg.BridgeName = br
 			if tunModeActive {
@@ -290,7 +290,7 @@ func main() {
 			}
 		}
 	}
-	// Start netstack TUN packet pumps AFTER applyTunRouting brings artex-tun0 UP.
+	// Start netstack TUN packet pumps AFTER applyTunRouting brings artex-insbhrs-tun0 UP.
 	if netstackGW != nil {
 		netstackGW.Start()
 	}

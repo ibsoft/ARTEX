@@ -62,7 +62,7 @@ jobs:
             const version = tag.slice(1);
             const assets = new Set(release.assets.map(asset => asset.name));
             for (const platform of ['linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64', 'windows-amd64']) {
-              if (!assets.has(`artex-${version}-${platform}.zip`)) throw new Error(`Missing the ${platform} release archive`);
+              if (!assets.has(`artex-insbhrs-${version}-${platform}.zip`)) throw new Error(`Missing the ${platform} release archive`);
             }
             if (!assets.has('SHA256SUMS')) throw new Error('Missing the release checksum file');
             core.setOutput('tag', tag);

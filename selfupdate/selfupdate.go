@@ -1,4 +1,4 @@
-// Package selfupdate implements ARTEX's one-click update from the web UI: it
+// Package selfupdate implements ARTEX-InsBhrs's one-click update from the web UI: it
 // pulls the new binary from a GitHub Release, verifies it, stages it and swaps
 // it in atomically on the next start.
 //
@@ -18,8 +18,8 @@
 // A full upgrade spans three process starts:
 //
 //	(1) the old server receives /api/update/apply -> download and verify ->
-//	    stage artex.new -> exit 75
-//	(2) the script relaunches the old build -> Bootstrap finds artex.new ->
+//	    stage artex-insbhrs.new -> exit 75
+//	(2) the script relaunches the old build -> Bootstrap finds artex-insbhrs.new ->
 //	    verify + smoke test -> swap -> exit 75
 //	(3) the script relaunches us, now on the new build -> Bootstrap records one
 //	    attempt -> the marker is cleared after a successful start
@@ -27,7 +27,7 @@
 // Any failing step falls back to the old build: in (2) a failed verification
 // deletes the staged file and keeps running the old version; in (3) three
 // consecutive starts that never reach the marker cleanup (they crash on the
-// way) automatically restore artex.old.
+// way) automatically restore artex-insbhrs.old.
 package selfupdate
 
 import (
@@ -58,11 +58,11 @@ const maxAttempts = 3
 // swap entirely.
 type Paths struct {
 	Dir     string // directory holding the executable
-	Current string // the binary that is running now   artex      / artex.exe
-	New     string // the staged new version           artex.new  / artex.new.exe
-	Sum     string // the sha256 (hex) of the new one   artex.new.sha256 / artex.new.exe.sha256
-	Old     string // the old version backed up before the swap  artex.old / artex.old.exe
-	Marker  string // the upgrade state marker         artex.upgrade.json
+	Current string // the binary that is running now   artex-insbhrs      / artex-insbhrs.exe
+	New     string // the staged new version           artex-insbhrs.new  / artex-insbhrs.new.exe
+	Sum     string // the sha256 (hex) of the new one   artex-insbhrs.new.sha256 / artex-insbhrs.new.exe.sha256
+	Old     string // the old version backed up before the swap  artex-insbhrs.old / artex-insbhrs.old.exe
+	Marker  string // the upgrade state marker         artex-insbhrs.upgrade.json
 }
 
 // ResolvePaths derives every upgrade path from the running executable.
@@ -126,7 +126,7 @@ func writeMarker(path string, m marker) error {
 
 // cleanStaged removes the staged file. A successful swap, a failed
 // verification and a user cancellation all go through it, so that a leftover
-// artex.new is not retried on the next start.
+// artex-insbhrs.new is not retried on the next start.
 func cleanStaged(p Paths) {
 	_ = os.Remove(p.New)
 	_ = os.Remove(p.Sum)

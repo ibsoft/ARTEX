@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/notify"
+	"github.com/Autumn-27/artex-insbhrs/db"
+	"github.com/Autumn-27/artex-insbhrs/notify"
 )
 
 // This file holds the HTTP endpoints of the notification feature. Every route is
@@ -469,8 +469,8 @@ func notifyTestMessage(baseURL string) notify.Message {
 			Name:      "Test message · channel configuration is valid",
 			VulnClass: "Connectivity test",
 			Severity:  "low",
-			Summary:   "This is a test message from an ARTEX notification channel. Receiving it means the channel configuration works.",
-			Assets:    []string{"artex.example.com"},
+			Summary:   "This is a test message from an ARTEX-InsBhrs notification channel. Receiving it means the channel configuration works.",
+			Assets:    []string{"artex-insbhrs.example.com"},
 			DetailURL: baseURL,
 		}},
 		HomeURL: baseURL,

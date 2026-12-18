@@ -1,6 +1,6 @@
 <div align="center">
 
-# ARTEX
+# ARTEX-InsBhrs
 
 AI Autonomous Penetration Testing System (Go Backend + Next.js Frontend)
 
@@ -21,7 +21,7 @@ AI Autonomous Penetration Testing System (Go Backend + Next.js Frontend)
 
 ## Screenshots
 
-> See the [Live Demo](https://artex-demo-ruoji6.vercel.app/) for the full interactive experience.
+> See the [Live Demo](https://artex-insbhrs-demo-ruoji6.vercel.app/) for the full interactive experience.
 
 | Dashboard (Overview / Token Usage / Activity Stream) | Task List |
 | :---: | :---: |
@@ -56,7 +56,7 @@ AI Autonomous Penetration Testing System (Go Backend + Next.js Frontend)
 
 ## Approval Record Details
 
-Global **Approval Records**, per-task **Intercept Approvals**, and inline approval cards in chat all support expanding the full call details. The layout draws inspiration from [AegisHook's CallDetail component](https://github.com/RuoJi6/AegisHook/blob/main/web/src/components/CallDetail.vue) while adopting ARTEX's own components and theme.
+Global **Approval Records**, per-task **Intercept Approvals**, and inline approval cards in chat all support expanding the full call details. The layout draws inspiration from [AegisHook's CallDetail component](https://github.com/RuoJi6/AegisHook/blob/main/web/src/components/CallDetail.vue) while adopting ARTEX-InsBhrs's own components and theme.
 
 
 ## Asset Sync (ScopeSentry)
@@ -65,7 +65,7 @@ Import asset inventories directly from [ScopeSentry](https://github.com/Autumn-2
 
 - Enter your ScopeSentry address and API Key on the **Asset Sync** page to connect the data source;
 - Select the targets and asset types (domain / subdomain / IP / port / site / endpoint…) by **project** or by **task**;
-- Import in one click and merge them into the company asset scopes, feeding them straight into ARTEX's asset graph for the agents to explore.
+- Import in one click and merge them into the company asset scopes, feeding them straight into ARTEX-InsBhrs's asset graph for the agents to explore.
 
 ---
 
@@ -77,7 +77,7 @@ Release pipeline: the official release packages, `SHA256SUMS` and Docker images 
 
 ### Initial Vercel Setup
 
-1. Create an empty project in your own Vercel account and give it a name (for example `artex-demo-ruoji6`). Leave **Git disconnected** so that not every commit triggers a deployment. `web/vercel.json` also disables automatic Git deployments.
+1. Create an empty project in your own Vercel account and give it a name (for example `artex-insbhrs-demo-ruoji6`). Leave **Git disconnected** so that not every commit triggers a deployment. `web/vercel.json` also disables automatic Git deployments.
 2. Under **Settings → Build and Deployment**, select **Next.js** and Node.js **22.x**; the install command may be overridden with `npm ci`, the build command is `npm run build`, and the Output Directory stays at its default. **Leave the Root Directory empty**: this workflow calls the Vercel CLI from the checked-out `web/` directory, so it must not nest `web` a second time.
 3. Under the project's **Environment Variables**, add `NEXT_PUBLIC_MOCK=1`, at least for **Production**. Do not set `NEXT_EXPORT=1`, and do not fill in any database connection or model keys.
 4. Copy the **Project ID** from the project's **Settings → General**, and the **Team ID** from the team's **Settings → General** (the latter maps to `VERCEL_ORG_ID`). Make sure the production domain you intend to use is listed under **Domains**.
@@ -89,7 +89,7 @@ Add the following under **Variables** on the same GitHub settings page:
 | --- | --- |
 | `VERCEL_ORG_ID` | Vercel Team ID |
 | `VERCEL_PROJECT_ID` | Vercel Project ID |
-| `DEMO_URL` | Fixed public production URL including `https://`, e.g. `https://artex-demo-ruoji6.vercel.app` |
+| `DEMO_URL` | Fixed public production URL including `https://`, e.g. `https://artex-insbhrs-demo-ruoji6.vercel.app` |
 
 ### First Deployment & Retries
 
@@ -113,13 +113,13 @@ The release workflow calls the deployment job directly because a Release created
 
 ```bash
 git clone https://github.com/RuoJi6/ARTEX.git
-cd ARTEX
+cd ARTEX-InsBhrs
 ./install.sh
 ```
 
 The script offers two deployment modes, Docker deployment and a local build:
 
-- **① Docker Deployment (Recommended)**: Uses `docker-compose.yml` (`postgres` + `docker-socket-proxy` + `artex` + `artex-gateway`, a TUN/netstack transparent gateway, + dynamically spawned non-root `artex-sandbox` containers). The script automatically fills in `ARTEX_HOST_DATA_DIR`, `ARTEX_GATEWAY_TOKEN` and a random `POSTGRES_PASSWORD`.
+- **① Docker Deployment (Recommended)**: Uses `docker-compose.yml` (`postgres` + `docker-socket-proxy` + `artex-insbhrs` + `artex-insbhrs-gateway`, a TUN/netstack transparent gateway, + dynamically spawned non-root `artex-insbhrs-sandbox` containers). The script automatically fills in `ARTEX_INSBHRS_HOST_DATA_DIR`, `ARTEX_INSBHRS_GATEWAY_TOKEN` and a random `POSTGRES_PASSWORD`.
 - **② Local Build**: Choose the database (connect to an existing one / start one with Docker) → generate `config.json` → compile the single binary with the embedded frontend → start.
 
 Non-interactive installation is also supported:
@@ -133,18 +133,18 @@ Once it is installed, open **http://localhost:8787** (the first visit to `/setup
 
 ```bash
 git clone https://github.com/RuoJi6/ARTEX.git
-cd ARTEX
-cp .env.example .env          # Set POSTGRES_PASSWORD, ARTEX_HOST_DATA_DIR, ARTEX_GATEWAY_TOKEN
-docker compose up -d          # Starts postgres + docker-socket-proxy + artex + artex-gateway
+cd ARTEX-InsBhrs
+cp .env.example .env          # Set POSTGRES_PASSWORD, ARTEX_INSBHRS_HOST_DATA_DIR, ARTEX_INSBHRS_GATEWAY_TOKEN
+docker compose up -d          # Starts postgres + docker-socket-proxy + artex-insbhrs + artex-insbhrs-gateway
 # → http://localhost:8787
 ```
 
-All images support `linux/amd64` and `linux/arm64`: `ruoji6/artex:<tag>` + `ruoji6/artex-gateway:<tag>` + `ruoji6/artex-sandbox:<tag>` (default `latest`).
+All images support `linux/amd64` and `linux/arm64`: `ruoji6/artex-insbhrs:<tag>` + `ruoji6/artex-insbhrs-gateway:<tag>` + `ruoji6/artex-insbhrs-sandbox:<tag>` (default `latest`).
 #### Memory & Process Protection
 
-- **Compose Container**: `artex` defaults to **4 GiB of memory and 512 processes/threads**, with container swap disabled; PostgreSQL is not bound by these two limits. Adjust them through `ARTEX_MEMORY_LIMIT` and `ARTEX_PIDS_LIMIT` in `.env`. On a low-memory VPS, lower the memory limit to leave headroom for the host, the database and the other services. After editing the Compose file or `.env`, run `docker compose up -d artex` to recreate the container; a hot binary update alone does not change the container limits.
-- **Per-Command Tool Limits**: Foreground/background Bash, custom commands and Python scripts default to **2048 MiB** of memory and a **120 second** timeout. An explicit `timeout_ms` is capped at 600 seconds (or at the operator's default if that was raised). Adjust them via `ARTEX_TOOL_MEMORY_LIMIT_MB` and `ARTEX_TOOL_TIMEOUT_S`; setting the memory limit to `0` disables the per-command memory protection. A foreground command that times out is terminated and is no longer moved into the background automatically. Exceeding the memory limit returns an explicit error; explicit background tasks can be inspected with `TaskOutput` to find out why.
-- **Enforcement**: A delegatable Linux cgroup v2 enforces the kernel memory limit and also applies `ARTEX_TOOL_PIDS_LIMIT` when the PID controller is enabled (default 256, `0` disables it). By default the sub-groups are only created inside the service's own cgroup; a local deployment can point `ARTEX_TOOL_CGROUP_PARENT` at an admin-delegated parent group that contains the service, and the container/service limits should be set on that group or one of its parents. In ordinary Docker the cgroup is often not writable, and no privileges are required: on Linux the process-tree RSS plus swapped-memory sampling acts as a fallback, on macOS the RSS sampling is used. The sampling is not a hard cap, so some spikes may only be caught by the container limit; Windows does not support per-command memory sampling. The SDK's `Monitor` and the interactive PTYs are not subject to the per-command limits, but they remain bound by the container limits in Compose.
+- **Compose Container**: `artex-insbhrs` defaults to **4 GiB of memory and 512 processes/threads**, with container swap disabled; PostgreSQL is not bound by these two limits. Adjust them through `ARTEX_INSBHRS_MEMORY_LIMIT` and `ARTEX_INSBHRS_PIDS_LIMIT` in `.env`. On a low-memory VPS, lower the memory limit to leave headroom for the host, the database and the other services. After editing the Compose file or `.env`, run `docker compose up -d artex-insbhrs` to recreate the container; a hot binary update alone does not change the container limits.
+- **Per-Command Tool Limits**: Foreground/background Bash, custom commands and Python scripts default to **2048 MiB** of memory and a **120 second** timeout. An explicit `timeout_ms` is capped at 600 seconds (or at the operator's default if that was raised). Adjust them via `ARTEX_INSBHRS_TOOL_MEMORY_LIMIT_MB` and `ARTEX_INSBHRS_TOOL_TIMEOUT_S`; setting the memory limit to `0` disables the per-command memory protection. A foreground command that times out is terminated and is no longer moved into the background automatically. Exceeding the memory limit returns an explicit error; explicit background tasks can be inspected with `TaskOutput` to find out why.
+- **Enforcement**: A delegatable Linux cgroup v2 enforces the kernel memory limit and also applies `ARTEX_INSBHRS_TOOL_PIDS_LIMIT` when the PID controller is enabled (default 256, `0` disables it). By default the sub-groups are only created inside the service's own cgroup; a local deployment can point `ARTEX_INSBHRS_TOOL_CGROUP_PARENT` at an admin-delegated parent group that contains the service, and the container/service limits should be set on that group or one of its parents. In ordinary Docker the cgroup is often not writable, and no privileges are required: on Linux the process-tree RSS plus swapped-memory sampling acts as a fallback, on macOS the RSS sampling is used. The sampling is not a hard cap, so some spikes may only be caught by the container limit; Windows does not support per-command memory sampling. The SDK's `Monitor` and the interactive PTYs are not subject to the per-command limits, but they remain bound by the container limits in Compose.
 - **Inspecting the Limits**: The startup log and the `limits` field of the authenticated `GET /api/system/metrics` show the tool limits and the enforcement mode; on Linux the memory and PID caps are reported as well when the container cgroup is readable.
 
 Remote MCP servers can use `http` (Streamable HTTP) or `sse` (legacy SSE) in the system settings.
@@ -154,27 +154,27 @@ request header as `Authorization=Bearer <token>`.
 
 ### Option 3: Prebuilt Binaries (Releases)
 
-Download the zip for your platform from the [Releases](https://github.com/RuoJi6/ARTEX/releases) of this repository; extracting it gives `artex` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`. For Linux ARM64 (including ARM64 Kali) choose `linux-arm64`, for x86_64 choose `linux-amd64`:
+Download the zip for your platform from the [Releases](https://github.com/RuoJi6/ARTEX/releases) of this repository; extracting it gives `artex-insbhrs` + `start.sh` (`start.bat` on Windows) + `skills/` + `config.example.json`. For Linux ARM64 (including ARM64 Kali) choose `linux-arm64`, for x86_64 choose `linux-amd64`:
 
 ```bash
 cp config.example.json config.json   # Fill in the database connection
 ./start.sh                           # → http://localhost:8787
 ```
 
-> Start it with `start.sh` / `start.bat` instead of running `./artex` directly. It is a supervisor script: after the program exits it decides based on the exit code whether to start it again, and **the [one-click in-app update](#option-1-one-click-in-app-update-recommended) relies on it to swap the binary**. When you run `./artex` directly, the updated binary is never started again.
-> Background daemon: `nohup ./start.sh >artex.log 2>&1 &`.
+> Start it with `start.sh` / `start.bat` instead of running `./artex-insbhrs` directly. It is a supervisor script: after the program exits it decides based on the exit code whether to start it again, and **the [one-click in-app update](#option-1-one-click-in-app-update-recommended) relies on it to swap the binary**. When you run `./artex-insbhrs` directly, the updated binary is never started again.
+> Background daemon: `nohup ./start.sh >artex-insbhrs.log 2>&1 &`.
 
 ### Option 4: Build a Single Binary from Source
 
 ```bash
-# 1) Export the static frontend (BUILD_ID defaults to the short hash of the current commit; ARTEX_BUILD_ID can override it with letters, digits, dot, underscore and hyphen only)
+# 1) Export the static frontend (BUILD_ID defaults to the short hash of the current commit; ARTEX_INSBHRS_BUILD_ID can override it with letters, digits, dot, underscore and hyphen only)
 cd web && npm ci && npm run build:static && cd ..
 # 2) Create the embed directory
 mkdir -p server/webui/dist
 # 3) Copy the exported assets into the embed directory
 cp -r web/out/. server/webui/dist
 # 4) Build the binary (only -tags embedui embeds the frontend)
-CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
+CGO_ENABLED=0 go build -tags embedui -o artex-insbhrs ./cmd/artex-insbhrs
 ./start.sh
 ```
 
@@ -184,13 +184,13 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 
 ```bash
 ./build.sh --release
-# Output: dist/artex-0.3.3-*.zip
+# Output: dist/artex-insbhrs-0.3.3-*.zip
 ```
 
-UPX self-extracting binaries may be incompatible with some Linux kernels, virtualization environments or security policies, so they are disabled by default. You can customize the targets with `ARTEX_TARGETS`; if you have confirmed that the target runtime is compatible, pass `--upx` explicitly to shrink the binary further:
+UPX self-extracting binaries may be incompatible with some Linux kernels, virtualization environments or security policies, so they are disabled by default. You can customize the targets with `ARTEX_INSBHRS_TARGETS`; if you have confirmed that the target runtime is compatible, pass `--upx` explicitly to shrink the binary further:
 
 ```bash
-ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
+ARTEX_INSBHRS_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 ./build.sh --target linux/amd64 --upx
 ```
 
@@ -200,17 +200,17 @@ ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 
 Under the **Backup & Migration** card in **System Settings → System & Account**:
 
-- **Download Backup**: Produces a single `artex-backup-<timestamp>.tar.zst` that the browser writes straight to disk. Before exporting, you have to pause or wait for all running/queued tasks to finish, so that files written during the export cannot make the data inconsistent. It contains all PostgreSQL business tables (streamed out in shards inside a single snapshot transaction, so the tables stay consistent), the data directory (task workspaces, sessions, evidence, task archive packages, the MITM CA certificate, the traffic and its SQLite index snapshots) and the `skills/` directory. It does not contain the system runtime logs (`server_logs`) or `jwt.key`.
-- **Restore from Backup**: Install and start ARTEX normally on the new machine, log in and upload the backup file. The server unpacks it completely and validates it against the current database structure, and only then restarts; during the restart the data is replaced before any component opens it: the database is replaced inside a single transaction (on failure the original data stays untouched and the restore package is moved to `data/.restore-failed` for inspection), and the data directory is replaced item by item; if the file replacement fails, the process exits with a non-zero status and the supervisor script retries until everything has been replaced, and only then does the business engine start. The card shows the result of the last restore.
+- **Download Backup**: Produces a single `artex-insbhrs-backup-<timestamp>.tar.zst` that the browser writes straight to disk. Before exporting, you have to pause or wait for all running/queued tasks to finish, so that files written during the export cannot make the data inconsistent. It contains all PostgreSQL business tables (streamed out in shards inside a single snapshot transaction, so the tables stay consistent), the data directory (task workspaces, sessions, evidence, task archive packages, the MITM CA certificate, the traffic and its SQLite index snapshots) and the `skills/` directory. It does not contain the system runtime logs (`server_logs`) or `jwt.key`.
+- **Restore from Backup**: Install and start ARTEX-InsBhrs normally on the new machine, log in and upload the backup file. The server unpacks it completely and validates it against the current database structure, and only then restarts; during the restart the data is replaced before any component opens it: the database is replaced inside a single transaction (on failure the original data stays untouched and the restore package is moved to `data/.restore-failed` for inspection), and the data directory is replaced item by item; if the file replacement fails, the process exits with a non-zero status and the supervisor script retries until everything has been replaced, and only then does the business engine start. The card shows the result of the last restore.
 - A restore **overwrites all data on the current instance** and stops the currently running tasks; tasks that were unfinished in the backup stay paused after the restore and have to be resumed manually, so the new machine never fires requests at the targets on its own. The login password, Basic Auth, the LLM and all other settings migrate with the database; after the restore, log in with the password of the original instance.
 - Skills with the same name that already exist on the new machine keep their local version (so that an old backup cannot overwrite a newer built-in skill); all the other skills are installed from the backup.
-- A restore is only possible onto the **same or a newer version** of ARTEX; it is refused when the backup contains tables or columns the current version does not know. Old paths (such as the absolute paths of task archive packages) are rewritten to the new data directory automatically.
+- A restore is only possible onto the **same or a newer version** of ARTEX-InsBhrs; it is refused when the backup contains tables or columns the current version does not know. Old paths (such as the absolute paths of task archive packages) are rewritten to the new data directory automatically.
 - The restore relies on `start.sh` / `start.bat` (the image ENTRYPOINT under Docker) to restart the program, exactly like the in-app one-click update.
 - During the restore, reserve additional temporary space of roughly one **uncompressed backup package** on the disk that holds the data directory (the extracted database text and the files). If there is an Nginx reverse proxy in front, widen `client_max_body_size` for `/api/system/backup/` and disable `proxy_request_buffering` as shown in the reverse proxy example below.
 
 ## Upgrading
 
-> An upgrade only replaces the program and leaves the data alone: the Postgres data volume `pgdata`, `./data` (`jwt.key` / SQLite, etc.) and `./skills` are all preserved. **No manual database migration is needed**—`artex` idempotently re-runs `schema.sql` (`ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`) on every startup, so "restarting is migrating". Backing up `./data` and the database before the upgrade is still recommended.
+> An upgrade only replaces the program and leaves the data alone: the Postgres data volume `pgdata`, `./data` (`jwt.key` / SQLite, etc.) and `./skills` are all preserved. **No manual database migration is needed**—`artex-insbhrs` idempotently re-runs `schema.sql` (`ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`) on every startup, so "restarting is migrating". Backing up `./data` and the database before the upgrade is still recommended.
 
 ### Option 1: One-Click In-App Update (Recommended)
 
@@ -218,15 +218,15 @@ In the **Version and Updates** card of the **System Settings** page (sidebar "Sy
 
 The builds of this repository always check the latest official GitHub Release of `RuoJi6/ARTEX` for updates, skipping drafts and pre-releases. The older official binaries still point at the original author's repository, so the first switch requires manually installing a build from this repository; afterwards, publishing a higher three-part version is enough to upgrade through the page. Pushing only to `main` or pushing a Git tag without publishing a Release does not produce a version that can be installed online.
 
-After clicking **Update**: download the release package for the current platform → compare it against the Release's `SHA256SUMS` → smoke-test the new binary with `-h` → stage it as `artex.new` → the program exits and `start.sh` / `start.bat` starts it again and completes the swap. The page automatically waits for the new version to be online and then refreshes.
+After clicking **Update**: download the release package for the current platform → compare it against the Release's `SHA256SUMS` → smoke-test the new binary with `-h` → stage it as `artex-insbhrs.new` → the program exits and `start.sh` / `start.bat` starts it again and completes the swap. The page automatically waits for the new version to be online and then refreshes.
 
-- **A failure never leaves a broken program behind**: if the checksum or the smoke test does not pass, the staged file is discarded and the current version keeps running; if the swapped-in new version fails to start three times in a row, it automatically rolls back to `artex.old` (the failing one is kept as `artex.failed` for inspection).
-- **You can roll back at any time**: the previous version is kept as `artex.old` and the card offers a "roll back to the previous version". Note that the database structure is not rolled back.
+- **A failure never leaves a broken program behind**: if the checksum or the smoke test does not pass, the staged file is discarded and the current version keeps running; if the swapped-in new version fails to start three times in a row, it automatically rolls back to `artex-insbhrs.old` (the failing one is kept as `artex-insbhrs.failed` for inspection).
+- **You can roll back at any time**: the previous version is kept as `artex-insbhrs.old` and the card offers a "roll back to the previous version". Note that the database structure is not rolled back.
 - **An update interrupts the running tasks**—updating means restarting, so do it while the system is idle.
 - **Development builds do not offer updates**: it is disabled when the version is `dev` or when `git describe` yields a suffix, so that an official release cannot overwrite a locally debugged binary.
-- **Under Docker only the program is replaced, not the image**: the toolchain inside the image (playwright / nmap, etc.) is not upgraded with it, and recreating the container with `docker compose up -d` falls back to the version baked into the image. To upgrade the image as well, use `docker compose pull artex && docker compose up -d artex`.
+- **Under Docker only the program is replaced, not the image**: the toolchain inside the image (playwright / nmap, etc.) is not upgraded with it, and recreating the container with `docker compose up -d` falls back to the version baked into the image. To upgrade the image as well, use `docker compose pull artex-insbhrs && docker compose up -d artex-insbhrs`.
 - **Update Proxy (optional)** uses the same "address input field + save" mechanism as the other proxy settings. Fill in a dedicated update proxy and save it, for example `http://127.0.0.1:7897`; `http://`, `https://`, `socks5://`, `socks5h://` and username/password authentication are supported. Clearing the field and saving means a direct connection, unaffected by the global proxy or the `HTTP_PROXY` / `HTTPS_PROXY` environment variables. After saving, the check runs again automatically, and the version check, the checksum and download and the release package download all use the same egress path. Updates are only downloaded from GitHub domains and always over HTTPS.
-- The proxy address is accessed by the **ARTEX server**. Inside Docker, `127.0.0.1` refers to the container itself; if the proxy runs on the host, use an address the container can reach (on Docker Desktop that is usually `http://host.docker.internal:7897`), and allow the container to reach the proxy port.
+- The proxy address is accessed by the **ARTEX-InsBhrs server**. Inside Docker, `127.0.0.1` refers to the container itself; if the proxy runs on the host, use an address the container can reach (on Docker Desktop that is usually `http://host.docker.internal:7897`), and allow the container to reach the proxy port.
 
 ### Maintainers: Releasing Online Updates via GitHub Actions
 
@@ -240,40 +240,40 @@ git push origin v0.3.17
 
 The workflow pins the commit of the tag, exports the frontend with Node.js 22, compiles the five platform binaries with the embedded frontend using the Go version from `go.mod`, and generates the ZIP archives and `SHA256SUMS`. The AMD64 and ARM64 images are built on the native GitHub runners, where a temporary PostgreSQL verifies the program startup, the version and the embedded frontend; after both architectures pass, the multi-architecture image tags for the version and `latest` are published. Once the images have been published, the complete ZIP archives and the checksum file are uploaded, and finally the Release is made public. A published version cannot be overwritten; publish a new tag instead.
 
-Maintainers have to configure the variable `ARTEX_DOCKER_IMAGE` (the Docker Hub user name / image name) and the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (with permission to push images) in the repository under Settings → Secrets and variables → Actions. The packages are uploaded with GitHub's own `GITHUB_TOKEN`, while the images are pushed to Docker Hub with the credentials above. The credentials are only used by the workflow to log in; they are never written into the source code or the images. The image address is recorded in `.env.example` and in the Compose defaults as well.
+Maintainers have to configure the variable `ARTEX_INSBHRS_DOCKER_IMAGE` (the Docker Hub user name / image name) and the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (with permission to push images) in the repository under Settings → Secrets and variables → Actions. The packages are uploaded with GitHub's own `GITHUB_TOKEN`, while the images are pushed to Docker Hub with the credentials above. The credentials are only used by the workflow to log in; they are never written into the source code or the images. The image address is recorded in `.env.example` and in the Compose defaults as well.
 
 ### Migrating an Existing Docker Deployment to This Repository's Images
 
-Back up `.env`, the Compose files, `data/` and the PostgreSQL data in the original deployment directory, keeping the original database volume and the skills mount. Set `ARTEX_IMAGE` in `.env` to the image address of this repository and `ARTEX_TAG` to the target version; if the old Compose file still hardcodes the original author's image, you can create the following override file (merge the image configuration if an override file already exists):
+Back up `.env`, the Compose files, `data/` and the PostgreSQL data in the original deployment directory, keeping the original database volume and the skills mount. Set `ARTEX_INSBHRS_IMAGE` in `.env` to the image address of this repository and `ARTEX_INSBHRS_TAG` to the target version; if the old Compose file still hardcodes the original author's image, you can create the following override file (merge the image configuration if an override file already exists):
 
 ```yaml
 # docker-compose.override.yml
 services:
-  artex:
-    image: ${ARTEX_IMAGE}:${ARTEX_TAG:-latest}
+  artex-insbhrs:
+    image: ${ARTEX_INSBHRS_IMAGE}:${ARTEX_INSBHRS_TAG:-latest}
 ```
 
 Then update only the application container:
 
 ```bash
-docker compose pull artex
-docker compose up -d --no-deps artex
+docker compose pull artex-insbhrs
+docker compose up -d --no-deps artex-insbhrs
 curl --fail http://127.0.0.1:8787/api/health
-docker compose logs --tail=50 artex
+docker compose logs --tail=50 artex-insbhrs
 ```
 
 Keep using the original deployment directory and Compose project name so that `./data`, `./skills` and the PostgreSQL data volume still point at the original data. After the migration the program checks `RuoJi6/ARTEX` for online updates; afterwards you can update the program through the page or update the whole image with the command above.
 
-When migrating an existing Docker deployment for the first time, unpack the verified new ARM64 ZIP on the host, back up the original program and then replace only `/app/artex` inside the existing container. For example, when the existing container is named `artex-artex-1`:
+When migrating an existing Docker deployment for the first time, unpack the verified new ARM64 ZIP on the host, back up the original program and then replace only `/app/artex-insbhrs` inside the existing container. For example, when the existing container is named `artex-insbhrs-artex-insbhrs-1`:
 
 ```bash
 # Run this in the download directory; verify the downloaded ZIP against SHA256SUMS first, then unpack it.
 sha256sum --ignore-missing --check SHA256SUMS
-unzip artex-0.3.17-linux-arm64.zip
-sudo docker stop artex-artex-1
-sudo docker cp artex-artex-1:/app/artex ./artex-before-migration
-sudo docker cp ./artex-0.3.17-linux-arm64/artex artex-artex-1:/app/artex
-sudo docker start artex-artex-1
+unzip artex-insbhrs-0.3.17-linux-arm64.zip
+sudo docker stop artex-insbhrs-artex-insbhrs-1
+sudo docker cp artex-insbhrs-artex-insbhrs-1:/app/artex-insbhrs ./artex-insbhrs-before-migration
+sudo docker cp ./artex-insbhrs-0.3.17-linux-arm64/artex-insbhrs artex-insbhrs-artex-insbhrs-1:/app/artex-insbhrs
+sudo docker start artex-insbhrs-artex-insbhrs-1
 curl --fail http://127.0.0.1:8787/api/health
 ```
 
@@ -282,18 +282,18 @@ This keeps the existing database, data and skills mounts. Log into the system se
 ### Option 2: One-Click Upgrade & Rollback Script (Recommended)
 
 ```bash
-cd ARTEX
+cd ARTEX-InsBhrs
 ./update.sh
 ```
 
-The script **automatically creates a rollback snapshot before every upgrade** (stored in `.artex-deploy/snapshots/<id>/`, containing `.env`, the local rollback tags `artex-rollback/*` for the exact image IDs that are currently running, and the PostgreSQL logical backup `postgres.sql.gz`):
+The script **automatically creates a rollback snapshot before every upgrade** (stored in `.artex-insbhrs-deploy/snapshots/<id>/`, containing `.env`, the local rollback tags `artex-insbhrs-rollback/*` for the exact image IDs that are currently running, and the PostgreSQL logical backup `postgres.sql.gz`):
 
 - **Upgrade the Docker deployment**:
   ```bash
   ./update.sh --upgrade                  # Upgrade to the latest images
   ./update.sh --upgrade --tag v0.3.33    # Upgrade to a specific version
   ```
-  The original `pgdata` data volume, `./data` and `./skills` are preserved, `ARTEX_HOST_DATA_DIR` / `ARTEX_GATEWAY_TOKEN` are filled in automatically in `.env`, and the non-root write permissions of the existing `./data/tasks`, `./data/sessions` and `./data/ephemeral` are safely corrected (symlinks are skipped). If the health check of the new version fails, it automatically rolls back to the snapshot taken before the upgrade.
+  The original `pgdata` data volume, `./data` and `./skills` are preserved, `ARTEX_INSBHRS_HOST_DATA_DIR` / `ARTEX_INSBHRS_GATEWAY_TOKEN` are filled in automatically in `.env`, and the non-root write permissions of the existing `./data/tasks`, `./data/sessions` and `./data/ephemeral` are safely corrected (symlinks are skipped). If the health check of the new version fails, it automatically rolls back to the snapshot taken before the upgrade.
 - **Roll back to a historical snapshot**:
   ```bash
   ./update.sh --list-snapshots            # Show all available snapshots
@@ -301,23 +301,23 @@ The script **automatically creates a rollback snapshot before every upgrade** (s
   ./update.sh --rollback <SNAP_ID>        # Roll back to a specific snapshot
   ./update.sh --rollback <SNAP_ID> --restore-db  # Also restore the database from postgres.sql.gz in the snapshot
   ```
-  > The rollback prefers the locally pinned exact image IDs (`artex-rollback/*`), so it restores precisely even when `:latest` has already been overwritten or the host is offline. The database structure is forward and backward compatible, so a regular rollback rarely needs to overwrite the database.
-  > Note: under Docker the in-app "one-click update / rollback" only affects the `artex` control-plane binary and does not switch the `artex-gateway` and `artex-sandbox` images; use `./update.sh` for a full-stack upgrade and rollback.
+  > The rollback prefers the locally pinned exact image IDs (`artex-insbhrs-rollback/*`), so it restores precisely even when `:latest` has already been overwritten or the host is offline. The database structure is forward and backward compatible, so a regular rollback rarely needs to overwrite the database.
+  > Note: under Docker the in-app "one-click update / rollback" only affects the `artex-insbhrs` control-plane binary and does not switch the `artex-insbhrs-gateway` and `artex-insbhrs-sandbox` images; use `./update.sh` for a full-stack upgrade and rollback.
 
 ### Option 3: Docker Compose (Manual)
 
 ```bash
-cd ARTEX
+cd ARTEX-InsBhrs
 git pull                       # Update compose / scripts (optional)
-docker compose pull && docker pull "${ARTEX_SANDBOX_IMAGE:-ruoji6/artex-sandbox:latest}"
+docker compose pull && docker pull "${ARTEX_INSBHRS_SANDBOX_IMAGE:-ruoji6/artex-insbhrs-sandbox:latest}"
 docker compose up -d --remove-orphans
 ```
 ### Option 4: Prebuilt Binaries (Releases)
 
-Download the new zip from the [Releases](https://github.com/RuoJi6/ARTEX/releases), stop the old process, overwrite `artex` and `skills/` (keep your own `config.json` and `data/`) and restart:
+Download the new zip from the [Releases](https://github.com/RuoJi6/ARTEX/releases), stop the old process, overwrite `artex-insbhrs` and `skills/` (keep your own `config.json` and `data/`) and restart:
 
 ```bash
-cp -r <extracted-dir>/skills ./ && cp <extracted-dir>/artex ./
+cp -r <extracted-dir>/skills ./ && cp <extracted-dir>/artex-insbhrs ./
 ./start.sh
 ```
 
@@ -328,7 +328,7 @@ git pull
 cd web && npm ci && npm run build:static && cd ..
 mkdir -p server/webui/dist
 cp -r web/out/. server/webui/dist
-CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
+CGO_ENABLED=0 go build -tags embedui -o artex-insbhrs ./cmd/artex-insbhrs
 # Restart ./start.sh
 ```
 
@@ -336,42 +336,42 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 
 ## Configuration
 
-**Database** (`config.json`, or override it with the `ARTEX_PG_DSN` environment variable):
+**Database** (`config.json`, or override it with the `ARTEX_INSBHRS_PG_DSN` environment variable):
 
 ```json
 {
   "database": {
     "host": "127.0.0.1", "port": 5432,
-    "user": "artex", "password": "yourpass",
-    "dbname": "artex", "sslmode": "disable"
+    "user": "artex-insbhrs", "password": "yourpass",
+    "dbname": "artex-insbhrs", "sslmode": "disable"
   }
 }
 ```
 
 **LLM**: `export ANTHROPIC_API_KEY=sk-...` (or `OPENAI_API_KEY`); you can also fill it in on the **LLM Configuration** page of the UI.
-Optional: `ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`.
+Optional: `ARTEX_INSBHRS_LLM_PROVIDER` / `ARTEX_INSBHRS_LLM_MODEL` / `ARTEX_INSBHRS_LLM_BASE_URL` / `ARTEX_INSBHRS_LLM_PROXY`.
 
-**HTTP User-Agent**: The built-in WebFetch (worker / planner / main / chat), the automatic HTTP enrichment of assets, the egress connectivity probes, the HTTP custom tools, the request repeater, the GitHub self-update and the optional `harvest_static.py` / `spider_mpa.py` all pick randomly from 20 browser UA samples by default, without exposing the tool name. Go picks one value per logical request and reuses the same value for redirects and for the direct-connection retry after a proxy failure in WebFetch; the Python scripts pick one value per run, and the entry point, the download and the retries stay consistent. The random selection allows duplicates and does not depend on an AI service. A fixed value can be specified with `ARTEX_HTTP_USER_AGENT`; an empty or invalid value falls back to the random strategy. Export the environment variable and restart the service to apply it directly; under Docker, configure it in `.env` and recreate the container. The explicit `--user-agent VALUE` of Python, and the explicit UA in the custom tools and the repeater, take precedence, and an explicit empty value still omits the header. The value is stripped of leading and trailing whitespace and only printable ASCII is accepted. The recording proxy preserves the existing UA and the semantics of an explicit omission. Randomizing the UA does not change TLS, cookies or other browser characteristics in sync and does not guarantee that the client is unidentifiable. This setting does not affect the browser, the SDK web search, the LLM / MCP / Webhook service traffic or external standalone tools; this repository does not include phpfinger, whose `--user-agent` has to be configured in that tool separately.
+**HTTP User-Agent**: The built-in WebFetch (worker / planner / main / chat), the automatic HTTP enrichment of assets, the egress connectivity probes, the HTTP custom tools, the request repeater, the GitHub self-update and the optional `harvest_static.py` / `spider_mpa.py` all pick randomly from 20 browser UA samples by default, without exposing the tool name. Go picks one value per logical request and reuses the same value for redirects and for the direct-connection retry after a proxy failure in WebFetch; the Python scripts pick one value per run, and the entry point, the download and the retries stay consistent. The random selection allows duplicates and does not depend on an AI service. A fixed value can be specified with `ARTEX_INSBHRS_HTTP_USER_AGENT`; an empty or invalid value falls back to the random strategy. Export the environment variable and restart the service to apply it directly; under Docker, configure it in `.env` and recreate the container. The explicit `--user-agent VALUE` of Python, and the explicit UA in the custom tools and the repeater, take precedence, and an explicit empty value still omits the header. The value is stripped of leading and trailing whitespace and only printable ASCII is accepted. The recording proxy preserves the existing UA and the semantics of an explicit omission. Randomizing the UA does not change TLS, cookies or other browser characteristics in sync and does not guarantee that the client is unidentifiable. This setting does not affect the browser, the SDK web search, the LLM / MCP / Webhook service traffic or external standalone tools; this repository does not include phpfinger, whose `--user-agent` has to be configured in that tool separately.
 
 See [HTTP Request Identity Audit](HTTP_USER_AGENT.md) for the full troubleshooting scope, the additional findings and the service traffic that is not covered.
 
 **Concurrency**: The number of work agents per task is configured in **System Settings** (default `3`).
 
-**Common flags**: `./start.sh -addr :8787 -proxy :8788` (`-addr` for the frontend + API, `-proxy` for the traffic recording proxy). The startup script forwards the flags verbatim to `artex`.
+**Common flags**: `./start.sh -addr :8787 -proxy :8788` (`-addr` for the frontend + API, `-proxy` for the traffic recording proxy). The startup script forwards the flags verbatim to `artex-insbhrs`.
 
 ### Optional HTTP Basic Auth Access Protection
 
 Under **System Settings → HTTP Basic Auth**, enter a dedicated user name and password, turn on **Enable access protection** and click **Save access protection**. It is disabled by default and takes effect immediately after saving, without a restart; the password must be at least 8 characters and at most 72 bytes, and the user name must not contain a colon.
 
-Once it is enabled, visitors first complete the browser's native user name / password prompt and only then reach the existing ARTEX login page. Web pages, static assets and APIs are all protected (except the `/mcp` endpoint of the MCP server: it does not go through Basic Auth and cannot be accessed with Basic credentials either, it only accepts access tokens — see "MCP Server" below); the GET/HEAD health check of `/api/health` also requires Basic Auth and returns `401` when it is not authenticated. After passing the check it only returns `{"ok":true}` and exposes neither the application name nor the version. The health check does not additionally require the administrator JWT; external probes have to be configured with the same Basic Auth credentials, for example `curl --fail --user '<user name>' http://127.0.0.1:8787/api/health`, entering the password when prompted. While Basic Auth is disabled the previous credential-free liveness behavior is preserved. The version number is provided by `/api/version`, which requires the administrator JWT, and that endpoint is protected by Basic Auth as well once access protection is enabled. The Basic Auth realm of unauthenticated requests uses the generic name `Restricted`; passing the access verification still requires logging into ARTEX before the business APIs can be used. Use HTTPS for deployments on the public internet.
+Once it is enabled, visitors first complete the browser's native user name / password prompt and only then reach the existing ARTEX-InsBhrs login page. Web pages, static assets and APIs are all protected (except the `/mcp` endpoint of the MCP server: it does not go through Basic Auth and cannot be accessed with Basic credentials either, it only accepts access tokens — see "MCP Server" below); the GET/HEAD health check of `/api/health` also requires Basic Auth and returns `401` when it is not authenticated. After passing the check it only returns `{"ok":true}` and exposes neither the application name nor the version. The health check does not additionally require the administrator JWT; external probes have to be configured with the same Basic Auth credentials, for example `curl --fail --user '<user name>' http://127.0.0.1:8787/api/health`, entering the password when prompted. While Basic Auth is disabled the previous credential-free liveness behavior is preserved. The version number is provided by `/api/version`, which requires the administrator JWT, and that endpoint is protected by Basic Auth as well once access protection is enabled. The Basic Auth realm of unauthenticated requests uses the generic name `Restricted`; passing the access verification still requires logging into ARTEX-InsBhrs before the business APIs can be used. Use HTTPS for deployments on the public internet.
 
 When upgrading from an older web UI that still reads the version from `/api/health`, the old page may not be able to detect the upgrade automatically; refresh the page manually after the service has restarted. The version display and the upgrade polling of the new web UI both use `/api/version`.
 
-The configuration is persisted in the database, only the bcrypt hash of the password is stored, and the interface never echoes it back. Leaving the password empty when saving means "do not modify"; disabling it keeps the credentials so that it can be enabled again quickly. The independent HttpOnly verification cookie is valid for 12 hours and is compatible with the existing JWT and SSE. When the verification expires, background requests trigger a re-verification of the current page, keeping the ARTEX login state and without needing a new tab; saving the configuration invalidates the old verification cookies of the other browsers, while the current administrator browser keeps its access. Browsers may cache the Basic Auth credentials, so you can check the verification dialog with a new incognito window.
+The configuration is persisted in the database, only the bcrypt hash of the password is stored, and the interface never echoes it back. Leaving the password empty when saving means "do not modify"; disabling it keeps the credentials so that it can be enabled again quickly. The independent HttpOnly verification cookie is valid for 12 hours and is compatible with the existing JWT and SSE. When the verification expires, background requests trigger a re-verification of the current page, keeping the ARTEX-InsBhrs login state and without needing a new tab; saving the configuration invalidates the old verification cookies of the other browsers, while the current administrator browser keeps its access. Browsers may cache the Basic Auth credentials, so you can check the verification dialog with a new incognito window.
 
 Docker and the embedded-frontend binary support this feature directly. The authentication check of `next dev` only forwards the credentials to the local loopback backend (`localhost`, `127.0.0.1` or `::1`); the frontend and the backend should use the same host name. A remote development backend can still be used while the verification is disabled; once it is enabled, access the remote service through the embedded frontend to avoid cross-origin verification cookie problems.
 
-If you forget the dedicated verification password, connect to the application database on the server, execute the following statement and restart ARTEX to disable this access protection, then log in with the original ARTEX account and configure it again:
+If you forget the dedicated verification password, connect to the application database on the server, execute the following statement and restart ARTEX-InsBhrs to disable this access protection, then log in with the original ARTEX-InsBhrs account and configure it again:
 
 ```sql
 UPDATE settings
@@ -382,9 +382,9 @@ WHERE key = 'auth.http_basic';
 
 ### MCP Server (For External Agent Orchestration)
 
-ARTEX can run as an MCP server, allowing external agents (personal assistants, bots, etc.) to inspect the tasks and findings, create tasks, and pause or resume tasks.
+ARTEX-InsBhrs can run as an MCP server, allowing external agents (personal assistants, bots, etc.) to inspect the tasks and findings, create tasks, and pause or resume tasks.
 
-Note the distinction: the **System → MCP** page manages the external MCP servers that ARTEX's own agents *call*; this section describes the MCP endpoint that ARTEX *exposes*.
+Note the distinction: the **System → MCP** page manages the external MCP servers that ARTEX-InsBhrs's own agents *call*; this section describes the MCP endpoint that ARTEX-InsBhrs *exposes*.
 
 #### Enabling & Connecting
 
@@ -394,19 +394,19 @@ Note the distinction: the **System → MCP** page manages the external MCP serve
 
 | Field | Value |
 | --- | --- |
-| URL | `https://<your ARTEX address>/mcp` |
+| URL | `https://<your ARTEX-InsBhrs address>/mcp` |
 | Transport | Streamable HTTP (stateless, only answers `application/json`, no SSE, no stdio) |
-| Auth | Request header `Authorization: Bearer artex_mcp_...` |
+| Auth | Request header `Authorization: Bearer artex_insbhrs_mcp_...` |
 
 ```bash
-curl -s https://artex.example.com/mcp \
-  -H 'Authorization: Bearer artex_mcp_xxx' -H 'Content-Type: application/json' \
+curl -s https://artex-insbhrs.example.com/mcp \
+  -H 'Authorization: Bearer artex_insbhrs_mcp_xxx' -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
 #### HTTP Basic Auth Is Not Supported
 
-`/mcp` **bypasses** the HTTP Basic Auth verification and also **does not accept** Basic credentials, the ARTEX login password or the JWT of an administrator who has logged in; it only accepts access tokens.
+`/mcp` **bypasses** the HTTP Basic Auth verification and also **does not accept** Basic credentials, the ARTEX-InsBhrs login password or the JWT of an administrator who has logged in; it only accepts access tokens.
 
 The reason: an HTTP request has only one `Authorization` header, so an external agent cannot carry the Basic credentials and the Bearer token at the same time. Therefore:
 
@@ -420,7 +420,7 @@ Enter the source addresses that are allowed to call `/mcp` in the **source allow
 
 - The allowlist is checked before the token: a source that is not on the list is rejected even with a valid token, and the response contains the source address as seen by the server, which makes troubleshooting easier.
 - The allowlist only applies to `/mcp`; it does not affect the web pages and the management API, so a mistake cannot lock you out of the back office.
-- **Deployed behind a reverse proxy**: the direct address is then always the proxy. You have to enter the proxy address in **trusted proxies** so that ARTEX uses the address from `X-Forwarded-For` as the source (the first address from the right that is not a trusted proxy). Without trusted proxies this header is ignored, so that callers cannot spoof their source. The proxy has to append the real source to that header, for example nginx's `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- **Deployed behind a reverse proxy**: the direct address is then always the proxy. You have to enter the proxy address in **trusted proxies** so that ARTEX-InsBhrs uses the address from `X-Forwarded-For` as the source (the first address from the right that is not a trusted proxy). Without trusted proxies this header is ignored, so that callers cannot spoof their source. The proxy has to append the real source to that header, for example nginx's `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 - The card displays "the source address the server sees for you right now", which you can use to verify that the trusted proxies are configured correctly.
 
 #### Permission Scopes and Tools
@@ -437,7 +437,7 @@ A token can only see and call the tools within its permission scopes.
 | `task:create` | `spawn_task` | Create and start a task, optionally with `company_ids` and `category_id` |
 | `task:control` | `pause_task` / `resume_task` / `add_task_hint` | Pause, resume or add hints |
 
-ARTEX has no separate "project" entity. What an agent calls "a certain project" corresponds to a group of tasks under a certain company or task category.
+ARTEX-InsBhrs has no separate "project" entity. What an agent calls "a certain project" corresponds to a group of tasks under a certain company or task category.
 
 Capabilities that are never exposed: creating/modifying custom tools, MCP servers and skills; reading and writing workspace files; the LLM keys; the system settings.
 
@@ -542,7 +542,7 @@ After saving, the egress IP in the top bar, the proxy test, the proxy pool healt
 ./dev.sh    # Backend (:8787) + Traffic proxy (:8788) + Next.js dev (:5173) → http://localhost:5173
 ```
 
-- Backend: `go run ./cmd/artex` (without `-tags embedui` the frontend is not embedded)
+- Backend: `go run ./cmd/artex-insbhrs` (without `-tags embedui` the frontend is not embedded)
 - Frontend: `cd web && npm run dev` (proxies `/api` to the backend, with hot reload)
 - Tests: `go test ./...`
 - Mock Preview (no backend): `cd web && NEXT_PUBLIC_MOCK=1 npm run dev`
@@ -551,7 +551,7 @@ After saving, the egress IP in the top bar, the proxy test, the proxy pool healt
 
 ## System Architecture
 
-ARTEX is an **LLM multi-agent autonomous penetration testing system**: a Go monolithic backend (with the embedded Next.js frontend) + PostgreSQL, where the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is the **dual-graph architecture**, plus two autonomy mechanisms around it: **process-level information exchange between workers** and a **shared multi-turn planner todolist for stable attack chains**.
+ARTEX-InsBhrs is an **LLM multi-agent autonomous penetration testing system**: a Go monolithic backend (with the embedded Next.js frontend) + PostgreSQL, where the agent capabilities are provided by the [`norma`](https://github.com/Autumn-27/norma) SDK (`agentcore` / `tool` / `permission` / `harness` / `memory` / `transcript`). Its core is the **dual-graph architecture**, plus two autonomy mechanisms around it: **process-level information exchange between workers** and a **shared multi-turn planner todolist for stable attack chains**.
 
 ### Overall Layers
 
@@ -715,7 +715,7 @@ flowchart TB
   R3["Wakeup 3 (② yields a fact)  dispatch intent ③"] --> T3
 ```
 
-The attack chain therefore keeps **advancing stably in an "event-driven + stateless session" environment, without repetitions and without a wrong order**—this is the key to ARTEX being able to walk a multi-step exploitation chain autonomously.
+The attack chain therefore keeps **advancing stably in an "event-driven + stateless session" environment, without repetitions and without a wrong order**—this is the key to ARTEX-InsBhrs being able to walk a multi-step exploitation chain autonomously.
 
 ---
 
@@ -747,11 +747,11 @@ This means that anyone is free to use, modify and distribute this project, but *
 
 **Contribution Notice**: By submitting a Pull Request you agree that your contributions may be used under both AGPL-3.0 and the commercial license of this project.
 
-**ARTEX (forked from [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX)), maintained by [ChainReactors](https://www.chainreactors.ai)**
+**ARTEX-InsBhrs (forked from [Autumn-27/ARTEX](https://github.com/Autumn-27/ARTEX)), maintained by [ChainReactors](https://www.chainreactors.ai)**
 
 > ⚠️ **Important Notice**: The open-source license itself does not restrict the field of use. The "usage restrictions" and the "disclaimer" below are additional agreements and a formal declaration from the authors to the users; you must comply with them strictly.
 
-**ARTEX is only for personal learning, code research and local technical verification, and must not be used to launch real tests against any online system or website.**
+**ARTEX-InsBhrs is only for personal learning, code research and local technical verification, and must not be used to launch real tests against any online system or website.**
 
 ### Permitted Use
 

@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/Autumn-27/artex/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
 	actool "github.com/Autumn-27/norma/tool"
 )
 

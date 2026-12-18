@@ -17,7 +17,7 @@ function gitCommitBuildId() {
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   } catch {
-    return "artex";
+    return "artex-insbhrs";
   }
 }
 
@@ -28,11 +28,11 @@ function gitCommitBuildId() {
 const buildIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function resolveBuildId() {
-  const override = process.env.ARTEX_BUILD_ID;
+  const override = process.env.ARTEX_INSBHRS_BUILD_ID;
   if (!override) return gitCommitBuildId();
   if (!buildIdPattern.test(override)) {
     throw new Error(
-      `ARTEX_BUILD_ID may only contain letters, digits, dots, underscores and hyphens and it has to start with a letter or a digit: ${JSON.stringify(override)}`,
+      `ARTEX_INSBHRS_BUILD_ID may only contain letters, digits, dots, underscores and hyphens and it has to start with a letter or a digit: ${JSON.stringify(override)}`,
     );
   }
   return override;
@@ -48,8 +48,8 @@ const nextConfig = {
   // the same source end up with different binaries. By default the short hash of the
   // current commit is used: rebuilding the same commit is still byte for byte
   // identical and two different commits never share the same artifact directory.
-  // ARTEX_BUILD_ID can override it explicitly (letters, digits, dots, underscores and
-  // hyphens only); a source archive without a .git falls back to "artex".
+  // ARTEX_INSBHRS_BUILD_ID can override it explicitly (letters, digits, dots, underscores and
+  // hyphens only); a source archive without a .git falls back to "artex-insbhrs".
   generateBuildId: async () => resolveBuildId(),
   // Allow the dev resources (HMR) to be reached from the LAN addresses, add or remove them as needed.
   // During development any IPv4 source may access /_next/* and the HMR (it also keeps working when the LAN addresses change).

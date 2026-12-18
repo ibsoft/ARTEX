@@ -155,7 +155,7 @@ export function downloadFilename(contentDisposition: string, fallback: string): 
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("artex_token");
+  return localStorage.getItem("artex_insbhrs_token");
 }
 
 let basicAuthReloading = false;
@@ -168,7 +168,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   if (basicAuthReloading) throw new Error("The access check has expired, re-verifying");
   const response = await fetch(input, init);
   if (basicAuthReloading) throw new Error("The access check has expired, re-verifying");
-  if (response.status === 401 && response.headers.get("X-Artex-Auth") === "basic") {
+  if (response.status === 401 && response.headers.get("X-Artex-InsBhrs-Auth") === "basic") {
     basicAuthReloading = true;
     window.location.reload();
     throw new Error("The access check has expired, re-verifying");
@@ -278,8 +278,8 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
       // Keep the status-based fallback for empty or non-JSON error responses.
     }
     if (r.status === 401 && typeof window !== "undefined") {
-      localStorage.removeItem("artex_token");
-      document.cookie = "artex_token=; path=/; max-age=0";
+      localStorage.removeItem("artex_insbhrs_token");
+      document.cookie = "artex_insbhrs_token=; path=/; max-age=0";
       window.location.href = "/login";
     }
     throw new ApiError(message, code, params);
@@ -306,7 +306,7 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
 // Token is appended as ?token= because SSE can't carry cookies cross-origin.
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
-  return `# ARTEX Penetration Test Report — Acme Corp
+  return `# ARTEX-InsBhrs Penetration Test Report — Acme Corp
 
 ## Overview
 - Scope: acme.com (including the www / admin / api / shop / vpn subdomains)
@@ -464,7 +464,7 @@ export const api = {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     if (!response.ok) {
-      const code = response.headers.get("X-Artex-Error-Code") ?? (response.status === 409 ? "backup_busy" : undefined);
+      const code = response.headers.get("X-Artex-InsBhrs-Error-Code") ?? (response.status === 409 ? "backup_busy" : undefined);
       throw new ApiError(`HEAD /system/backup/export: ${response.status}`, code);
     }
     const a = document.createElement("a");
@@ -1387,7 +1387,7 @@ export const api = {
     put<{ enabled: boolean; username: string; password_set: boolean }>("/settings/basic-auth", settings),
   setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
 
-  // ---- MCP server (the /mcp endpoint ARTEX exposes): switch, access tokens, call audit ----
+  // ---- MCP server (the /mcp endpoint ARTEX-InsBhrs exposes): switch, access tokens, call audit ----
   mcpServerSettings: () => get<McpServerSettings>("/mcp-server/settings"),
   setMcpServerEnabled: (enabled: boolean) => put<McpServerSettings>("/mcp-server/settings", { enabled }),
   setMcpServerAccess: (access: { allowed_ips: string[]; trusted_proxies: string[] }) =>

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/agent"
+	"github.com/Autumn-27/artex-insbhrs/db"
 )
 
 // Without any configuration the resolved result has to be all zero — that is

@@ -1,4 +1,4 @@
-# ARTEX `/btw`
+# ARTEX-InsBhrs `/btw`
 
 Regular chat, the task MainAgent and the Worker of the current task support standalone side questions. Type `/btw <question>` in the main input box to submit it; an empty `/btw` or the "side question" button opens the history. On the desktop a resizable side panel is used, on mobile a Drawer.
 
@@ -63,4 +63,4 @@ The question is limited to 4000 characters. A missing snapshot, a changed model 
 
 See [VALIDATION.md](VALIDATION.md) for the automated checks, the real model usage and the known limitations.
 
-The standalone request follows [Grok CLI side-question.ts (pinned commit)](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/utils/side-question.ts) and the isolated run follows [OpenCode (pinned commit)](https://github.com/anomalyco/opencode/tree/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b). ARTEX uses norma's structured messages for the context instead of concatenating text from frontend logs.
+The standalone request follows [Grok CLI side-question.ts (pinned commit)](https://github.com/superagent-ai/grok-cli/blob/fb97af83f06dca873281d60168430f06c8de6324/src/utils/side-question.ts) and the isolated run follows [OpenCode (pinned commit)](https://github.com/anomalyco/opencode/tree/b3f1a96c6dd7adeb28b36dd11add1998fc84d67b). ARTEX-InsBhrs uses norma's structured messages for the context instead of concatenating text from frontend logs.

@@ -30,14 +30,14 @@ func TestBashKillReapsDetachedDescendants(t *testing.T) {
 	}
 	t.Setenv(EnvToolMemoryLimitMB, "0")
 	t.Setenv(EnvToolPidsLimit, "0")
-	mgr, err := actool.NewManager("artex-toolguard-detached-" + filepath.Base(t.TempDir()))
+	mgr, err := actool.NewManager("artex-insbhrs-toolguard-detached-" + filepath.Base(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(mgr.Cleanup)
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "detached.pid")
-	tc := &actool.ToolContext{Tasks: mgr, WorkingDir: dir, Env: []string{"ARTEX_TEST_MARKER=detached"}}
+	tc := &actool.ToolContext{Tasks: mgr, WorkingDir: dir, Env: []string{"ARTEX_INSBHRS_TEST_MARKER=detached"}}
 
 	// The shell stays alive while the detached child sleeps, so the child keeps
 	// the shell as its parent and a tree walk can still find it.

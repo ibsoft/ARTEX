@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# ARTEX upgrade and rollback script:
+# ARTEX-InsBhrs upgrade and rollback script:
 #   - Upgrade the Docker deployment (keeps pgdata / ./data / ./skills and auto-corrects directory
 #     permissions when coming from a legacy version)
 #   - Roll back to any historical deployment snapshot (locally pinned image IDs allow a 100% exact
 #     rollback even offline or after :latest moved on; a failed health check rolls back automatically)
-#   - Local Go rebuild (backs up ./artex -> ./artex.old automatically so a rollback is possible)
+#   - Local Go rebuild (backs up ./artex-insbhrs -> ./artex-insbhrs.old automatically so a rollback is possible)
 set -euo pipefail
 cd "$(cd "$(dirname "$0")" && pwd)"
-ARTEX_ORIG_ARGS=("$@")
+ARTEX_INSBHRS_ORIG_ARGS=("$@")
 # If the caller passes a proxy through the upper-case HTTP_PROXY / HTTPS_PROXY / ALL_PROXY variables
 # (e.g. an upgrade command copied from the console), mirror it into the lower-case variables so that
 # tools such as curl / git, which prefer the lower-case names, all behave consistently.
@@ -32,7 +32,7 @@ is_managed_deploy_file(){
 
 # When `git pull --ff-only` is blocked only by local modifications/untracked files of legacy deployment
 # scripts or config files and the branch has not diverged, back the conflicting files up to
-# .artex-deploy/pull-backups/<ts>/ first, then overwrite them with the latest upstream files and
+# .artex-insbhrs-deploy/pull-backups/<ts>/ first, then overwrite them with the latest upstream files and
 # complete the fast-forward merge.
 # If the branch has diverged or non-deployment source files conflict, nothing is overwritten and a
 # non-zero status is returned so the caller can ask the user to handle it manually.
@@ -132,7 +132,7 @@ recover_git_pull_conflicts(){
 }
 
 sync_repo(){
-  [ "${ARTEX_SKIP_GIT_PULL:-0}" = "1" ] && return 0
+  [ "${ARTEX_INSBHRS_SKIP_GIT_PULL:-0}" = "1" ] && return 0
   [ -d .git ] && command -v git >/dev/null 2>&1 || { warn_l "Not a git working tree; skipping git pull"; return 0; }
   is_yes "$(ask_l 'Pull latest code (git pull --ff-only)? (y/n)' y)" || return 0
   local before after recovered=0
@@ -149,10 +149,10 @@ sync_repo(){
   # This script and scripts/deploy-lib.sh were already read into memory before the pull; if they
   # changed during the pull, re-run once with the new scripts so this upgrade really uses the new
   # logic (only one restart, to avoid a loop).
-  if [ -n "$before" ] && [ "$before" != "$after" ] && [ "${ARTEX_UPDATE_REEXEC:-0}" != "1" ] \
+  if [ -n "$before" ] && [ "$before" != "$after" ] && [ "${ARTEX_INSBHRS_UPDATE_REEXEC:-0}" != "1" ] \
      && { [ "$recovered" -eq 1 ] || ! git diff --quiet "$before" "$after" -- update.sh scripts/deploy-lib.sh 2>/dev/null; }; then
     info_l "Upgrade scripts changed; re-running with the updated version..."
-    local reexec_args=("${ARTEX_ORIG_ARGS[@]+"${ARTEX_ORIG_ARGS[@]}"}")
+    local reexec_args=("${ARTEX_INSBHRS_ORIG_ARGS[@]+"${ARTEX_INSBHRS_ORIG_ARGS[@]}"}")
     # Entering through the interactive menu passes no action argument, so add the matching action
     # to avoid showing the menu again after the re-execution.
     if [ -n "${1:-}" ]; then
@@ -161,7 +161,7 @@ sync_repo(){
         *) reexec_args+=("$1") ;;
       esac
     fi
-    ARTEX_UPDATE_REEXEC=1 ARTEX_SKIP_GIT_PULL=1 exec bash ./update.sh "${reexec_args[@]+"${reexec_args[@]}"}"
+    ARTEX_INSBHRS_UPDATE_REEXEC=1 ARTEX_INSBHRS_SKIP_GIT_PULL=1 exec bash ./update.sh "${reexec_args[@]+"${reexec_args[@]}"}"
   fi
 }
 
@@ -177,7 +177,7 @@ update_docker(){
   require_docker_env
   preflight_docker
 
-  if [ -z "$tag" ] && [ "${ARTEX_NONINTERACTIVE:-0}" != "1" ]; then
+  if [ -z "$tag" ] && [ "${ARTEX_INSBHRS_NONINTERACTIVE:-0}" != "1" ]; then
     tag="$(ask_l 'Target image tag (Enter to keep .env / latest; e.g. v0.3.35)' '')"
   fi
 
@@ -194,7 +194,7 @@ update_docker(){
   deploy_with_rollback "$snap_id"
   ok_l "Upgrade complete -> http://localhost:8787"
   info_l "To roll back to the previous state: ./update.sh --rollback ${snap_id}"
-  info_l "View logs: docker compose -f ${COMPOSE_FILE} logs -f artex"
+  info_l "View logs: docker compose -f ${COMPOSE_FILE} logs -f artex-insbhrs"
 }
 
 # ── (4) Roll back to a historical deployment snapshot ────────────────────────────────────
@@ -214,7 +214,7 @@ interactive_rollback(){
   local snap_dir="${DEPLOY_SNAP_DIR}/${snap_id}"
   [ -f "${snap_dir}/meta.env" ] || die_l "Snapshot not found: ${snap_id}"
 
-  if [ "$restore_db" != "1" ] && [ "$(env_get HAS_PG_DUMP "${snap_dir}/meta.env")" = "1" ] && [ "${ARTEX_NONINTERACTIVE:-0}" != "1" ]; then
+  if [ "$restore_db" != "1" ] && [ "$(env_get HAS_PG_DUMP "${snap_dir}/meta.env")" = "1" ] && [ "${ARTEX_INSBHRS_NONINTERACTIVE:-0}" != "1" ]; then
     warn_l "The database schema is forward/backward compatible; restoring the DB dump is usually unnecessary."
     if is_yes "$(ask_l 'Also overwrite and restore the database from snapshot postgres.sql.gz? (y/n)' n)"; then
       restore_db=1
@@ -230,9 +230,9 @@ update_local(){
   [ -f config.json ] || warn_l "config.json not found -- run ./install.sh for initial setup"
   ok "Go: $(go version)"
 
-  if [ -x ./artex ]; then
-    cp ./artex ./artex.old
-    ok_l "Backed up current binary -> ./artex.old (to roll back: mv ./artex.old ./artex and restart)"
+  if [ -x ./artex-insbhrs ]; then
+    cp ./artex-insbhrs ./artex-insbhrs.old
+    ok_l "Backed up current binary -> ./artex-insbhrs.old (to roll back: mv ./artex-insbhrs.old ./artex-insbhrs and restart)"
   fi
 
   if command -v npm >/dev/null 2>&1; then
@@ -240,13 +240,13 @@ update_local(){
     ( cd web && npm ci && npm run build:static )
     rm -rf server/webui/dist && cp -r web/out server/webui/dist
     info_l "Rebuilding embedded single binary..."
-    CGO_ENABLED=0 go build -tags embedui -trimpath -o artex ./cmd/artex
+    CGO_ENABLED=0 go build -tags embedui -trimpath -o artex-insbhrs ./cmd/artex-insbhrs
   else
     warn_l "npm not found: building backend WITHOUT embedded frontend (run npm run dev separately)"
-    CGO_ENABLED=0 go build -o artex ./cmd/artex
+    CGO_ENABLED=0 go build -o artex-insbhrs ./cmd/artex-insbhrs
   fi
-  ok_l "Build complete -> ./artex"
-  warn_l "Please restart the running artex process to take effect (schema migrates automatically on startup)"
+  ok_l "Build complete -> ./artex-insbhrs"
+  warn_l "Please restart the running artex-insbhrs process to take effect (schema migrates automatically on startup)"
 }
 
 usage(){
@@ -291,9 +291,9 @@ while [ "$#" -gt 0 ]; do
     --tag)            shift; [ "$#" -gt 0 ] || die_l "--tag requires a value"; OPT_TAG="$1" ;;
     --restore-db)     OPT_RESTORE_DB=1 ;;
     --no-db-backup)   OPT_SKIP_DB=1 ;;
-    --skip-pull)      export ARTEX_SKIP_PULL=1 ;;
-    --skip-git-pull)  export ARTEX_SKIP_GIT_PULL=1 ;;
-    -y|--yes)         export ARTEX_NONINTERACTIVE=1 ;;
+    --skip-pull)      export ARTEX_INSBHRS_SKIP_PULL=1 ;;
+    --skip-git-pull)  export ARTEX_INSBHRS_SKIP_GIT_PULL=1 ;;
+    -y|--yes)         export ARTEX_INSBHRS_NONINTERACTIVE=1 ;;
     -h|--help)        usage; exit 0 ;;
     *)                die_l "Unknown option: $1 (use --help for usage)" ;;
   esac
@@ -322,7 +322,7 @@ case "$ACTION" in
 esac
 
 echo "=========================================="
-echo "$(msg '  ARTEX Upgrade & Rollback')"
+echo "$(msg '  ARTEX-InsBhrs Upgrade & Rollback')"
 echo "$(msg '  1) Docker upgrade (auto-creates rollback snapshot)')"
 echo "$(msg '  2) Roll back to a previous snapshot')"
 echo "$(msg '  3) Local update (rebuild with Go)')"

@@ -10,17 +10,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/internal/sandbox"
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/internal/sandbox"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 )
 
-// authorizeGatewayRequest authenticates internal requests from artex-gateway.
-// When ARTEX_GATEWAY_TOKEN is configured, X-Artex-Gateway-Token must match
+// authorizeGatewayRequest authenticates internal requests from artex-insbhrs-gateway.
+// When ARTEX_INSBHRS_GATEWAY_TOKEN is configured, X-Artex-InsBhrs-Gateway-Token must match
 // exactly (constant-time). When unset, only loopback callers are permitted.
 func (s *Server) authorizeGatewayRequest(r *http.Request) bool {
-	expected := strings.TrimSpace(os.Getenv("ARTEX_GATEWAY_TOKEN"))
+	expected := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_GATEWAY_TOKEN"))
 	if expected != "" {
-		got := strings.TrimSpace(r.Header.Get("X-Artex-Gateway-Token"))
+		got := strings.TrimSpace(r.Header.Get("X-Artex-InsBhrs-Gateway-Token"))
 		return len(got) == len(expected) && subtle.ConstantTimeCompare([]byte(got), []byte(expected)) == 1
 	}
 	host := r.RemoteAddr
@@ -175,15 +175,15 @@ func (s *Server) postGatewayEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 // startEmbeddedTransparentGatewayIfConfigured optionally launches an in-process
-// TransparentGateway when bare-metal Linux operators set ARTEX_EMBEDDED_TRANSPARENT_TCP
-// / ARTEX_EMBEDDED_TRANSPARENT_DNS / ARTEX_EMBEDDED_TRANSPARENT_UDP directly on artex.
+// TransparentGateway when bare-metal Linux operators set ARTEX_INSBHRS_EMBEDDED_TRANSPARENT_TCP
+// / ARTEX_INSBHRS_EMBEDDED_TRANSPARENT_DNS / ARTEX_INSBHRS_EMBEDDED_TRANSPARENT_UDP directly on artex-insbhrs.
 func (s *Server) startEmbeddedTransparentGatewayIfConfigured() {
 	if s.m.traffic == nil {
 		return
 	}
-	tcpAddr := strings.TrimSpace(os.Getenv("ARTEX_EMBEDDED_TRANSPARENT_TCP"))
-	dnsAddr := strings.TrimSpace(os.Getenv("ARTEX_EMBEDDED_TRANSPARENT_DNS"))
-	udpAddr := strings.TrimSpace(os.Getenv("ARTEX_EMBEDDED_TRANSPARENT_UDP"))
+	tcpAddr := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_EMBEDDED_TRANSPARENT_TCP"))
+	dnsAddr := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_EMBEDDED_TRANSPARENT_DNS"))
+	udpAddr := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_EMBEDDED_TRANSPARENT_UDP"))
 	if tcpAddr == "" && dnsAddr == "" && udpAddr == "" {
 		return
 	}

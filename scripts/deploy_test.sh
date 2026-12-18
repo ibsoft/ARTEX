@@ -27,7 +27,7 @@ bash -n "$REPO_ROOT/build.sh"
 bash -n "$REPO_ROOT/dev.sh"
 bash -n "$REPO_ROOT/reset-password.sh"
 sh -n "$REPO_ROOT/start.sh"
-sh -n "$REPO_ROOT/scripts/artex-sandbox-firewall.sh"
+sh -n "$REPO_ROOT/scripts/artex-insbhrs-sandbox-firewall.sh"
 pass "shell syntax checks"
 
 # 2. Unit-test tag normalization & env helpers
@@ -53,47 +53,47 @@ pass "tag normalization and env helpers"
 (
   # shellcheck source=scripts/deploy-lib.sh
   . "$REPO_ROOT/scripts/deploy-lib.sh"
-  assert_eq "$(ARTEX_LANG= TZ=Asia/Shanghai detect_script_lang)" "zh" "Asia/Shanghai -> zh"
-  assert_eq "$(ARTEX_LANG= TZ=:Asia/Hong_Kong detect_script_lang)" "zh" ":Asia/Hong_Kong -> zh"
-  assert_eq "$(ARTEX_LANG= TZ=Asia/Taipei detect_script_lang)" "zh" "Asia/Taipei -> zh"
-  assert_eq "$(ARTEX_LANG= TZ=Asia/Macau detect_script_lang)" "zh" "Asia/Macau -> zh"
-  assert_eq "$(ARTEX_LANG= TZ=Asia/Urumqi detect_script_lang)" "zh" "Asia/Urumqi -> zh"
-  assert_eq "$(ARTEX_LANG= TZ=CST-8 detect_script_lang)" "zh" "CST-8 -> zh"
-  assert_eq "$(ARTEX_LANG= TZ=UTC detect_script_lang)" "en" "UTC -> en"
-  assert_eq "$(ARTEX_LANG= TZ=America/New_York detect_script_lang)" "en" "America/New_York -> en"
-  assert_eq "$(ARTEX_LANG= TZ=Europe/London detect_script_lang)" "en" "Europe/London -> en"
-  assert_eq "$(ARTEX_LANG= TZ=Asia/Tokyo detect_script_lang)" "en" "Asia/Tokyo -> en"
-  assert_eq "$(ARTEX_LANG= TZ=Asia/Singapore detect_script_lang)" "en" "Asia/Singapore -> en"
-  assert_eq "$(ARTEX_LANG= TZ=CST6CDT detect_script_lang)" "en" "US CST6CDT -> en"
-  assert_eq "$(ARTEX_LANG=en TZ=Asia/Shanghai detect_script_lang)" "en" "ARTEX_LANG=en overrides zh timezone"
-  assert_eq "$(ARTEX_LANG=zh TZ=UTC detect_script_lang)" "zh" "ARTEX_LANG=zh overrides en timezone"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai detect_script_lang)" "zh" "Asia/Shanghai -> zh"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=:Asia/Hong_Kong detect_script_lang)" "zh" ":Asia/Hong_Kong -> zh"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Asia/Taipei detect_script_lang)" "zh" "Asia/Taipei -> zh"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Asia/Macau detect_script_lang)" "zh" "Asia/Macau -> zh"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Asia/Urumqi detect_script_lang)" "zh" "Asia/Urumqi -> zh"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=CST-8 detect_script_lang)" "zh" "CST-8 -> zh"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=UTC detect_script_lang)" "en" "UTC -> en"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=America/New_York detect_script_lang)" "en" "America/New_York -> en"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Europe/London detect_script_lang)" "en" "Europe/London -> en"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Asia/Tokyo detect_script_lang)" "en" "Asia/Tokyo -> en"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=Asia/Singapore detect_script_lang)" "en" "Asia/Singapore -> en"
+  assert_eq "$(ARTEX_INSBHRS_LANG= TZ=CST6CDT detect_script_lang)" "en" "US CST6CDT -> en"
+  assert_eq "$(ARTEX_INSBHRS_LANG=en TZ=Asia/Shanghai detect_script_lang)" "en" "ARTEX_INSBHRS_LANG=en overrides zh timezone"
+  assert_eq "$(ARTEX_INSBHRS_LANG=zh TZ=UTC detect_script_lang)" "zh" "ARTEX_INSBHRS_LANG=zh overrides en timezone"
 
   # Verify script CLI help switches language by TZ
-  ARTEX_LANG= TZ=Asia/Shanghai "$REPO_ROOT/update.sh" --help > "$TMP_DIR/update-zh.out"
-  ARTEX_LANG= TZ=America/New_York "$REPO_ROOT/update.sh" --help > "$TMP_DIR/update-en.out"
+  ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai "$REPO_ROOT/update.sh" --help > "$TMP_DIR/update-zh.out"
+  ARTEX_INSBHRS_LANG= TZ=America/New_York "$REPO_ROOT/update.sh" --help > "$TMP_DIR/update-en.out"
   assert_contains "$TMP_DIR/update-zh.out" "Usage: ./update.sh" "update.sh --help outputs English for Asia/Shanghai"
   assert_contains "$TMP_DIR/update-en.out" "Usage: ./update.sh" "update.sh --help outputs en for America/New_York"
 
-  ARTEX_LANG= TZ=Asia/Shanghai "$REPO_ROOT/install.sh" --help > "$TMP_DIR/install-zh.out"
-  ARTEX_LANG= TZ=UTC "$REPO_ROOT/install.sh" --help > "$TMP_DIR/install-en.out"
+  ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai "$REPO_ROOT/install.sh" --help > "$TMP_DIR/install-zh.out"
+  ARTEX_INSBHRS_LANG= TZ=UTC "$REPO_ROOT/install.sh" --help > "$TMP_DIR/install-en.out"
   assert_contains "$TMP_DIR/install-zh.out" "Usage: ./install.sh" "install.sh --help outputs English for Asia/Shanghai"
   assert_contains "$TMP_DIR/install-en.out" "Usage: ./install.sh" "install.sh --help outputs en for UTC"
 
-  ARTEX_LANG= TZ=Asia/Shanghai "$REPO_ROOT/build.sh" --help > "$TMP_DIR/build-zh.out"
-  ARTEX_LANG= TZ=UTC "$REPO_ROOT/build.sh" --help > "$TMP_DIR/build-en.out"
+  ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai "$REPO_ROOT/build.sh" --help > "$TMP_DIR/build-zh.out"
+  ARTEX_INSBHRS_LANG= TZ=UTC "$REPO_ROOT/build.sh" --help > "$TMP_DIR/build-en.out"
   assert_contains "$TMP_DIR/build-zh.out" "Usage:" "build.sh --help outputs English for Asia/Shanghai"
   assert_contains "$TMP_DIR/build-en.out" "Usage:" "build.sh --help outputs en for UTC"
 
-  ARTEX_LANG= TZ=Asia/Shanghai "$REPO_ROOT/reset-password.sh" --help > "$TMP_DIR/reset-zh.out"
-  ARTEX_LANG= TZ=UTC "$REPO_ROOT/reset-password.sh" --help > "$TMP_DIR/reset-en.out"
-  assert_contains "$TMP_DIR/reset-zh.out" "ARTEX Admin Password Reset Script" "reset-password.sh --help outputs English for Asia/Shanghai"
-  assert_contains "$TMP_DIR/reset-en.out" "ARTEX Admin Password Reset Script" "reset-password.sh --help outputs en for UTC"
+  ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai "$REPO_ROOT/reset-password.sh" --help > "$TMP_DIR/reset-zh.out"
+  ARTEX_INSBHRS_LANG= TZ=UTC "$REPO_ROOT/reset-password.sh" --help > "$TMP_DIR/reset-en.out"
+  assert_contains "$TMP_DIR/reset-zh.out" "ARTEX-InsBhrs Admin Password Reset Script" "reset-password.sh --help outputs English for Asia/Shanghai"
+  assert_contains "$TMP_DIR/reset-en.out" "ARTEX-InsBhrs Admin Password Reset Script" "reset-password.sh --help outputs en for UTC"
 
   mkdir -p "$TMP_DIR/start-check"
   cp "$REPO_ROOT/start.sh" "$TMP_DIR/start-check/start.sh"
   chmod +x "$TMP_DIR/start-check/start.sh"
-  ( ARTEX_LANG= TZ=Asia/Shanghai "$TMP_DIR/start-check/start.sh" 2>"$TMP_DIR/start-zh.err" || true )
-  ( ARTEX_LANG= TZ=UTC "$TMP_DIR/start-check/start.sh" 2>"$TMP_DIR/start-en.err" || true )
+  ( ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai "$TMP_DIR/start-check/start.sh" 2>"$TMP_DIR/start-zh.err" || true )
+  ( ARTEX_INSBHRS_LANG= TZ=UTC "$TMP_DIR/start-check/start.sh" 2>"$TMP_DIR/start-en.err" || true )
   assert_contains "$TMP_DIR/start-zh.err" "Executable not found" "start.sh outputs the English error for Asia/Shanghai"
   assert_contains "$TMP_DIR/start-en.err" "Executable not found" "start.sh outputs en error for UTC"
 )
@@ -106,24 +106,24 @@ STATE_STUB="$TMP_DIR/stub-state"
 mkdir -p "$WORK/scripts" "$BIN_STUB" "$STATE_STUB/images"
 cp "$REPO_ROOT/install.sh" "$REPO_ROOT/update.sh" "$REPO_ROOT/.env.example" \
    "$REPO_ROOT/docker-compose.yml" "$WORK/"
-cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall.sh" "$WORK/scripts/"
-chmod +x "$WORK/install.sh" "$WORK/update.sh" "$WORK/scripts/deploy-lib.sh" "$WORK/scripts/artex-sandbox-firewall.sh"
+cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-insbhrs-sandbox-firewall.sh" "$WORK/scripts/"
+chmod +x "$WORK/install.sh" "$WORK/update.sh" "$WORK/scripts/deploy-lib.sh" "$WORK/scripts/artex-insbhrs-sandbox-firewall.sh"
 
 # Seed mock docker image store (existing installation before upgrade)
-printf 'sha256:old0332artex\n' > "$STATE_STUB/images/sha256_old0332artex"
-printf 'sha256:old0332artex\n' > "$STATE_STUB/images/ruoji6_artex_v0.3.32"
+printf 'sha256:old0332artexinsbhrs\n' > "$STATE_STUB/images/sha256_old0332artexinsbhrs"
+printf 'sha256:old0332artexinsbhrs\n' > "$STATE_STUB/images/ruoji6_artex-insbhrs_v0.3.32"
 printf 'sha256:old0332gw\n' > "$STATE_STUB/images/sha256_old0332gw"
-printf 'sha256:old0332gw\n' > "$STATE_STUB/images/ruoji6_artex-gateway_latest"
+printf 'sha256:old0332gw\n' > "$STATE_STUB/images/ruoji6_artex-insbhrs-gateway_latest"
 printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/sha256_old0332sbx"
-printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/ruoji6_artex-sandbox_latest"
-printf 'ruoji6/artex:v0.3.32\n' > "$STATE_STUB/artex_image_ref"
-printf 'sha256:old0332artex\n' > "$STATE_STUB/artex_image_id"
+printf 'sha256:old0332sbx\n' > "$STATE_STUB/images/ruoji6_artex-insbhrs-sandbox_latest"
+printf 'ruoji6/artex-insbhrs:v0.3.32\n' > "$STATE_STUB/artex_insbhrs_image_ref"
+printf 'sha256:old0332artexinsbhrs\n' > "$STATE_STUB/artex_insbhrs_image_id"
 printf 'ok\n' > "$STATE_STUB/health_mode"
 
 cat > "$BIN_STUB/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-STATE="$ARTEX_TEST_STUB_STATE"
+STATE="$ARTEX_INSBHRS_TEST_STUB_STATE"
 LOG="$STATE/docker.log"
 printf '%s\n' "$*" >> "$LOG"
 
@@ -143,21 +143,21 @@ case "${1:-}" in
             cat "$STATE/compose_images"
             exit 0
           fi
-          artex_img="ruoji6/artex"; gw_img="ruoji6/artex-gateway"; artex_tag="latest"
+          artex_insbhrs_img="ruoji6/artex-insbhrs"; gw_img="ruoji6/artex-insbhrs-gateway"; artex_insbhrs_tag="latest"
           if [ -f .env ]; then
-            v="$(grep -E '^ARTEX_IMAGE=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && artex_img="$v"
-            v="$(grep -E '^ARTEX_GATEWAY_IMAGE=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && gw_img="$v"
-            v="$(grep -E '^ARTEX_TAG=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && artex_tag="$v"
+            v="$(grep -E '^ARTEX_INSBHRS_IMAGE=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && artex_insbhrs_img="$v"
+            v="$(grep -E '^ARTEX_INSBHRS_GATEWAY_IMAGE=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && gw_img="$v"
+            v="$(grep -E '^ARTEX_INSBHRS_TAG=' .env | tail -n 1 | cut -d= -f2- || true)"; [ -n "$v" ] && artex_insbhrs_tag="$v"
           fi
-          printf 'postgres:16-alpine\n%s:%s\n%s:%s\n%s:%s\n' "$artex_img" "$artex_tag" "$artex_img" "$artex_tag" "$gw_img" "$artex_tag"
+          printf 'postgres:16-alpine\n%s:%s\n%s:%s\n%s:%s\n' "$artex_insbhrs_img" "$artex_insbhrs_tag" "$artex_insbhrs_img" "$artex_insbhrs_tag" "$gw_img" "$artex_insbhrs_tag"
           exit 0
         fi ;;
       ps)
         svc="${!#}"
         case "$svc" in
-          artex) echo "cid-artex" ;;
+          artex-insbhrs) echo "cid-artex-insbhrs" ;;
           postgres) echo "cid-pg" ;;
-          artex-gateway) echo "cid-gw" ;;
+          artex-insbhrs-gateway) echo "cid-gw" ;;
           docker-socket-proxy) echo "cid-dsp" ;;
         esac
         exit 0 ;;
@@ -167,11 +167,11 @@ case "${1:-}" in
         exit 0 ;;
       up)
         if [ "$cfile" = "docker-compose.yml" ]; then
-          printf 'ruoji6/artex:latest\n' > "$STATE/artex_image_ref"
-          printf 'sha256:new0333artex\n' > "$STATE/artex_image_id"
-          printf 'sha256:new0333artex\n' > "$STATE/images/sha256_new0333artex"
+          printf 'ruoji6/artex-insbhrs:latest\n' > "$STATE/artex_insbhrs_image_ref"
+          printf 'sha256:new0333artexinsbhrs\n' > "$STATE/artex_insbhrs_image_id"
+          printf 'sha256:new0333artexinsbhrs\n' > "$STATE/images/sha256_new0333artexinsbhrs"
           printf 'sha256:new0333gw\n' > "$STATE/images/sha256_new0333gw"
-          printf 'sha256:new0333sbx\n' > "$STATE/images/ruoji6_artex-sandbox_latest"
+          printf 'sha256:new0333sbx\n' > "$STATE/images/ruoji6_artex-insbhrs-sandbox_latest"
         fi
         exit 0 ;;
     esac ;;
@@ -264,18 +264,18 @@ case "${1:-}" in
   inspect)
     fmt="$3"; cid="$4"
     case "$cid:$fmt" in
-      cid-artex:*Config.Image*) cat "$STATE/artex_image_ref" ;;
-      cid-artex:*.Image*)       cat "$STATE/artex_image_id" ;;
-      cid-artex:*State.Status*) echo "running" ;;
-      cid-artex:*NetworkSettings.Networks*) [ -f "$STATE/artex_nets" ] && cat "$STATE/artex_nets" || echo "artex-internal artex-sandbox " ;;
-      cid-gw:*Config.Image*)    echo "ruoji6/artex-gateway:latest" ;;
+      cid-artex-insbhrs:*Config.Image*) cat "$STATE/artex_insbhrs_image_ref" ;;
+      cid-artex-insbhrs:*.Image*)       cat "$STATE/artex_insbhrs_image_id" ;;
+      cid-artex-insbhrs:*State.Status*) echo "running" ;;
+      cid-artex-insbhrs:*NetworkSettings.Networks*) [ -f "$STATE/artex_insbhrs_nets" ] && cat "$STATE/artex_insbhrs_nets" || echo "artex-insbhrs-internal artex-insbhrs-sandbox " ;;
+      cid-gw:*Config.Image*)    echo "ruoji6/artex-insbhrs-gateway:latest" ;;
       cid-gw:*.Image*)          echo "sha256:old0332gw" ;;
       cid-pg:*State.Running*)   echo "true" ;;
-      cid-pg:*NetworkSettings.Networks*) [ -f "$STATE/pg_nets" ] && cat "$STATE/pg_nets" || echo "artex-internal " ;;
-      cid-dsp:*Config.Image*)   [ -f "$STATE/dsp_image_ref" ] && cat "$STATE/dsp_image_ref" || echo "ruoji6/artex:latest" ;;
+      cid-pg:*NetworkSettings.Networks*) [ -f "$STATE/pg_nets" ] && cat "$STATE/pg_nets" || echo "artex-insbhrs-internal " ;;
+      cid-dsp:*Config.Image*)   [ -f "$STATE/dsp_image_ref" ] && cat "$STATE/dsp_image_ref" || echo "ruoji6/artex-insbhrs:latest" ;;
       cid-dsp:*State.Status*)   [ -f "$STATE/dsp_status" ] && cat "$STATE/dsp_status" || echo "running" ;;
-      cid-dsp:*Aliases*)        [ -f "$STATE/dsp_aliases" ] && cat "$STATE/dsp_aliases" || echo "artex-docker-socket-proxy-1 docker-socket-proxy " ;;
-      cid-dsp:*NetworkSettings.Networks*) [ -f "$STATE/dsp_nets" ] && cat "$STATE/dsp_nets" || echo "artex-internal " ;;
+      cid-dsp:*Aliases*)        [ -f "$STATE/dsp_aliases" ] && cat "$STATE/dsp_aliases" || echo "artex-insbhrs-docker-socket-proxy-1 docker-socket-proxy " ;;
+      cid-dsp:*NetworkSettings.Networks*) [ -f "$STATE/dsp_nets" ] && cat "$STATE/dsp_nets" || echo "artex-insbhrs-internal " ;;
     esac
     exit 0 ;;
   exec)
@@ -308,7 +308,7 @@ chmod +x "$BIN_STUB/docker"
 
 cat > "$BIN_STUB/ip" <<'STUB'
 #!/usr/bin/env bash
-STATE="$ARTEX_TEST_STUB_STATE"
+STATE="$ARTEX_INSBHRS_TEST_STUB_STATE"
 case "$*" in
   *addr*)  [ -f "$STATE/ip_addr" ] && cat "$STATE/ip_addr" ;;
   *route*) [ -f "$STATE/ip_route" ] && cat "$STATE/ip_route" ;;
@@ -319,7 +319,7 @@ chmod +x "$BIN_STUB/ip"
 
 cat > "$BIN_STUB/curl" <<'STUB'
 #!/usr/bin/env bash
-STATE="$ARTEX_TEST_STUB_STATE"
+STATE="$ARTEX_INSBHRS_TEST_STUB_STATE"
 printf '%s\n' "$*" >> "$STATE/curl.log"
 # Simulate real curl behavior: if proxy env is set and caller forgot --noproxy '*', fail!
 has_noproxy=0
@@ -349,13 +349,13 @@ esac
 STUB
 chmod +x "$BIN_STUB/curl"
 
-# Create legacy .env (no ARTEX_HOST_DATA_DIR, no ARTEX_GATEWAY_TOKEN)
+# Create legacy .env (no ARTEX_INSBHRS_HOST_DATA_DIR, no ARTEX_INSBHRS_GATEWAY_TOKEN)
 cat > "$WORK/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
-ARTEX_TAG=v0.3.32
-POSTGRES_USER=artex
+ARTEX_INSBHRS_IMAGE=ruoji6/artex-insbhrs
+ARTEX_INSBHRS_TAG=v0.3.32
+POSTGRES_USER=artex-insbhrs
 POSTGRES_PASSWORD=legacy-secret-pw
-POSTGRES_DB=artex
+POSTGRES_DB=artex-insbhrs
 ENV
 
 # Create simulated legacy workspace with read-only file + external symlink target
@@ -369,26 +369,26 @@ chmod 0444 "$WORK/data/tasks/5/findings/note.txt"
 ln -s "$OUTSIDE_FILE" "$WORK/data/tasks/5/escape-link"
 
 export PATH="$BIN_STUB:$PATH"
-export ARTEX_TEST_STUB_STATE="$STATE_STUB"
-export ARTEX_HEALTH_TIMEOUT=2
+export ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB"
+export ARTEX_INSBHRS_HEALTH_TIMEOUT=2
 
 # 3a. Upgrade legacy .env -> current Docker topology
 (
   cd "$WORK"
   ./update.sh --upgrade --tag v0.3.33 --skip-git-pull --yes
 )
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_TAG .env)" "v0.3.33" "ARTEX_TAG updated"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_SANDBOX_MODE .env)" "docker" "ARTEX_SANDBOX_MODE set to docker"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_HOST_DATA_DIR .env)" "$WORK/data" "ARTEX_HOST_DATA_DIR populated"
-[ -n "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_TOKEN .env)" ] || fail "ARTEX_GATEWAY_TOKEN not generated"
-[ -n "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_DOCKER_PROXY_TOKEN .env)" ] || fail "ARTEX_DOCKER_PROXY_TOKEN not generated"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_TAG .env)" "v0.3.33" "ARTEX_INSBHRS_TAG updated"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_SANDBOX_MODE .env)" "docker" "ARTEX_INSBHRS_SANDBOX_MODE set to docker"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_HOST_DATA_DIR .env)" "$WORK/data" "ARTEX_INSBHRS_HOST_DATA_DIR populated"
+[ -n "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_GATEWAY_TOKEN .env)" ] || fail "ARTEX_INSBHRS_GATEWAY_TOKEN not generated"
+[ -n "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_DOCKER_PROXY_TOKEN .env)" ] || fail "ARTEX_INSBHRS_DOCKER_PROXY_TOKEN not generated"
 [ -w "$WORK/data/tasks/5/findings/note.txt" ] || fail "migrated task file not writable"
 # Outside symlink target must still be 0400
 outside_perm="$(stat -f '%Lp' "$OUTSIDE_FILE" 2>/dev/null || stat -c '%a' "$OUTSIDE_FILE")"
 assert_eq "$outside_perm" "400" "symlink target permissions must not be modified"
-snap_upg="$(cat "$WORK/.artex-deploy/latest")"
-assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "ARTEX_IMAGE_REF=ruoji6/artex:v0.3.32" "upgrade snapshot records v0.3.32 image"
-assert_contains "$WORK/.artex-deploy/snapshots/$snap_upg/meta.env" "HAS_PG_DUMP=1" "upgrade snapshot includes PG dump"
+snap_upg="$(cat "$WORK/.artex-insbhrs-deploy/latest")"
+assert_contains "$WORK/.artex-insbhrs-deploy/snapshots/$snap_upg/meta.env" "ARTEX_INSBHRS_IMAGE_REF=ruoji6/artex-insbhrs:v0.3.32" "upgrade snapshot records v0.3.32 image"
+assert_contains "$WORK/.artex-insbhrs-deploy/snapshots/$snap_upg/meta.env" "HAS_PG_DUMP=1" "upgrade snapshot includes PG dump"
 assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml up -d --remove-orphans" "started compose"
 pass "upgrade + legacy workspace permission migration"
 
@@ -397,23 +397,23 @@ pass "upgrade + legacy workspace permission migration"
   cd "$WORK"
   ./update.sh --rollback "$snap_upg" --restore-db --yes
 )
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "artex-rollback/artex" "rollback pinned local image repo"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_TAG .env)" "$snap_upg" "rollback pinned local image tag"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_IMAGE .env)" "artex-rollback/gateway" "rollback pinned local gateway repo"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_IMAGE .env)" "artex-insbhrs-rollback/artex-insbhrs" "rollback pinned local image repo"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_TAG .env)" "$snap_upg" "rollback pinned local image tag"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_GATEWAY_IMAGE .env)" "artex-insbhrs-rollback/gateway" "rollback pinned local gateway repo"
 assert_contains "$STATE_STUB/docker.log" "stop -t 10 cid-sbx-1" "stopped running sandbox container on rollback"
-assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml stop -t 15 artex-gateway" "gracefully stopped artex-gateway on rollback"
+assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml stop -t 15 artex-insbhrs-gateway" "gracefully stopped artex-insbhrs-gateway on rollback"
 assert_contains "$STATE_STUB/docker.log" "exec -i cid-pg psql" "restored PG dump when --restore-db passed"
 pass "manual rollback + DB restore"
 
-# 3c. Post-rollback upgrade unpins artex-rollback/* back to upstream
+# 3c. Post-rollback upgrade unpins artex-insbhrs-rollback/* back to upstream
 printf 'ok\n' > "$STATE_STUB/health_mode"
 (
   cd "$WORK"
   ./update.sh --upgrade --tag v0.3.34 --skip-git-pull --yes
 )
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "ruoji6/artex" "post-rollback upgrade unpinned artex-rollback/* image"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_IMAGE .env)" "ruoji6/artex-gateway" "post-rollback upgrade unpinned gateway image"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_TAG .env)" "v0.3.34" "post-rollback upgrade applied requested tag"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_IMAGE .env)" "ruoji6/artex-insbhrs" "post-rollback upgrade unpinned artex-insbhrs-rollback/* image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_GATEWAY_IMAGE .env)" "ruoji6/artex-insbhrs-gateway" "post-rollback upgrade unpinned gateway image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_TAG .env)" "v0.3.34" "post-rollback upgrade applied requested tag"
 pass "post-rollback upstream unpinning"
 
 # 3d. Failed upgrade triggers automatic rollback
@@ -421,26 +421,26 @@ printf 'fail-once\n' > "$STATE_STUB/health_mode"
 if ( cd "$WORK" && ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes ); then
   fail "upgrade with failing health check should exit non-zero after auto-rollback"
 fi
-snap_auto="$(cat "$WORK/.artex-deploy/latest")"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_IMAGE .env)" "artex-rollback/artex" "auto-rollback pinned previous image"
-assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_TAG .env)" "$snap_auto" "auto-rollback pinned snapshot tag"
+snap_auto="$(cat "$WORK/.artex-insbhrs-deploy/latest")"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_IMAGE .env)" "artex-insbhrs-rollback/artex-insbhrs" "auto-rollback pinned previous image"
+assert_eq "$(cd "$WORK" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_TAG .env)" "$snap_auto" "auto-rollback pinned snapshot tag"
 pass "auto-rollback on failed upgrade health check"
 
 # 3e. Fresh install
 FRESH="$TMP_DIR/fresh"
 mkdir -p "$FRESH/scripts"
 cp "$REPO_ROOT/install.sh" "$REPO_ROOT/.env.example" "$REPO_ROOT/docker-compose.yml" "$FRESH/"
-cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall.sh" "$FRESH/scripts/"
+cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-insbhrs-sandbox-firewall.sh" "$FRESH/scripts/"
 chmod +x "$FRESH/install.sh" "$FRESH/scripts/deploy-lib.sh"
 printf 'ok\n' > "$STATE_STUB/health_mode"
 ( cd "$FRESH" && ./install.sh --docker --yes )
-assert_eq "$(cd "$FRESH" && . ./scripts/deploy-lib.sh && env_get ARTEX_SANDBOX_MODE .env)" "docker" "fresh install sets ARTEX_SANDBOX_MODE=docker"
-assert_eq "$(cd "$FRESH" && . ./scripts/deploy-lib.sh && env_get ARTEX_HOST_DATA_DIR .env)" "$FRESH/data" "fresh install sets ARTEX_HOST_DATA_DIR"
-[ -n "$(cd "$FRESH" && . ./scripts/deploy-lib.sh && env_get ARTEX_GATEWAY_TOKEN .env)" ] || fail "fresh install sets ARTEX_GATEWAY_TOKEN"
+assert_eq "$(cd "$FRESH" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_SANDBOX_MODE .env)" "docker" "fresh install sets ARTEX_INSBHRS_SANDBOX_MODE=docker"
+assert_eq "$(cd "$FRESH" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_HOST_DATA_DIR .env)" "$FRESH/data" "fresh install sets ARTEX_INSBHRS_HOST_DATA_DIR"
+[ -n "$(cd "$FRESH" && . ./scripts/deploy-lib.sh && env_get ARTEX_INSBHRS_GATEWAY_TOKEN .env)" ] || fail "fresh install sets ARTEX_INSBHRS_GATEWAY_TOKEN"
 pass "fresh install.sh"
 
 # 3f. Outdated 2-service docker-compose.yml must be rejected (and snapshot backs up compose file)
-[ -f "$WORK/.artex-deploy/snapshots/$snap_upg/docker-compose.yml" ] || fail "upgrade snapshot did not back up docker-compose.yml"
+[ -f "$WORK/.artex-insbhrs-deploy/snapshots/$snap_upg/docker-compose.yml" ] || fail "upgrade snapshot did not back up docker-compose.yml"
 LEGACY_COMPOSE="$TMP_DIR/legacy-compose"
 mkdir -p "$LEGACY_COMPOSE/scripts"
 cp "$REPO_ROOT/update.sh" "$REPO_ROOT/install.sh" "$LEGACY_COMPOSE/"
@@ -453,15 +453,15 @@ cat > "$LEGACY_COMPOSE/docker-compose.yml" <<'YML'
 services:
   postgres:
     image: postgres:16-alpine
-  artex:
-    image: ruoji6/artex:v0.3.32
+  artex-insbhrs:
+    image: ruoji6/artex-insbhrs:v0.3.32
 YML
-if ( cd "$LEGACY_COMPOSE" && ARTEX_LANG= TZ=Asia/Shanghai ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-zh.err" ); then
+if ( cd "$LEGACY_COMPOSE" && ARTEX_INSBHRS_LANG= TZ=Asia/Shanghai ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-zh.err" ); then
   fail "legacy 2-service docker-compose.yml should be rejected (zh)"
 fi
 assert_contains "$TMP_DIR/legacy-zh.err" "Detected legacy single-container" "error mentions the legacy compose file"
 assert_contains "$TMP_DIR/legacy-zh.err" "RuoJi6/ARTEX/v0.3.35/docker-compose.yml" "zh error includes exact sync URL"
-if ( cd "$LEGACY_COMPOSE" && ARTEX_LANG= TZ=UTC ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-en.err" ); then
+if ( cd "$LEGACY_COMPOSE" && ARTEX_INSBHRS_LANG= TZ=UTC ./update.sh --upgrade --tag v0.3.35 --skip-git-pull --yes 2>"$TMP_DIR/legacy-en.err" ); then
   fail "legacy 2-service docker-compose.yml should be rejected (en)"
 fi
 assert_contains "$TMP_DIR/legacy-en.err" "Detected legacy single-container" "en error mentions legacy compose"
@@ -493,14 +493,14 @@ printf '2: eth2    inet 127.0.0.1/8 scope global eth2\n3: eth3    inet 10.211.55
 printf 'default via 10.211.55.1 dev eth0\n10.211.55.0/24 dev eth0 proto kernel\nlocal 127.0.0.1 dev lo table local\n' > "$STATE_STUB/ip_route"
 printf 'n1 bridge 172.17.0.0/16 172.17.0.1\n' > "$STATE_STUB/networks"
 run_ensure
-assert_eq "$(subnet_of ARTEX_SANDBOX_SUBNET)" "" "no conflict keeps default subnet (no .env entry)"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_SUBNET)" "" "no conflict keeps default subnet (no .env entry)"
 
 # 4b. Host LAN uses 172.30.x -> auto switch to 10.230.0.0/16
 reset_net_state
 printf '2: eth2    inet 192.168.1.20/24 scope global eth2\n3: eth3    inet 172.30.8.15/16 scope global eth3\n' > "$STATE_STUB/ip_addr"
 run_ensure
-assert_eq "$(subnet_of ARTEX_SANDBOX_SUBNET)" "10.230.0.0/16" "LAN conflict switches subnet"
-assert_eq "$(subnet_of ARTEX_SANDBOX_GATEWAY)" "10.230.0.1" "LAN conflict sets matching gateway"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_SUBNET)" "10.230.0.0/16" "LAN conflict switches subnet"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_GATEWAY)" "10.230.0.1" "LAN conflict sets matching gateway"
 assert_contains "$TMP_DIR/subnet.err" "10.230.0.0/16" "subnet switch is reported to the user"
 
 # 4c. Another Docker project owns 172.30 and a VPN route covers 10.230/16 -> skip both
@@ -508,28 +508,28 @@ reset_net_state
 printf 'n1 other_net 172.30.0.0/16 172.30.0.1\n' > "$STATE_STUB/networks"
 printf '10.230.0.0/16 dev tun0\n' > "$STATE_STUB/ip_route"
 run_ensure
-assert_eq "$(subnet_of ARTEX_SANDBOX_SUBNET)" "10.231.0.0/16" "skips Docker network and VPN route conflicts"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_SUBNET)" "10.231.0.0/16" "skips Docker network and VPN route conflicts"
 
-# 4d. Existing artex-sandbox network -> reuse its subnet, never renumber on upgrade
+# 4d. Existing artex-insbhrs-sandbox network -> reuse its subnet, never renumber on upgrade
 reset_net_state
-printf 'nsbx artex-sandbox 10.233.0.0/16 10.233.0.1\n' > "$STATE_STUB/networks"
+printf 'nsbx artex-insbhrs-sandbox 10.233.0.0/16 10.233.0.1\n' > "$STATE_STUB/networks"
 printf '10.233.0.0/16 dev br-x proto kernel\n' > "$STATE_STUB/ip_route"
 run_ensure
-assert_eq "$(subnet_of ARTEX_SANDBOX_SUBNET)" "10.233.0.0/16" "reuses existing sandbox network subnet"
-assert_eq "$(subnet_of ARTEX_SANDBOX_GATEWAY)" "10.233.0.1" "reuses existing sandbox network gateway"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_SUBNET)" "10.233.0.0/16" "reuses existing sandbox network subnet"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_GATEWAY)" "10.233.0.1" "reuses existing sandbox network gateway"
 reset_net_state
-printf 'nsbx artex-sandbox 172.30.0.0/16 172.30.0.1\n' > "$STATE_STUB/networks"
+printf 'nsbx artex-insbhrs-sandbox 172.30.0.0/16 172.30.0.1\n' > "$STATE_STUB/networks"
 printf '172.30.0.0/16 dev br-x proto kernel\n' > "$STATE_STUB/ip_route"
 run_ensure
-assert_eq "$(subnet_of ARTEX_SANDBOX_SUBNET)" "" "existing default sandbox network keeps .env untouched"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_SUBNET)" "" "existing default sandbox network keeps .env untouched"
 
 # 4e. User-specified subnet is respected; missing gateway is filled in
 reset_net_state
-printf 'ARTEX_SANDBOX_SUBNET=192.168.77.0/24\n' > "$SUBNET_DIR/.env"
+printf 'ARTEX_INSBHRS_SANDBOX_SUBNET=192.168.77.0/24\n' > "$SUBNET_DIR/.env"
 printf '2: eth2    inet 192.168.77.5/24 scope global eth2\n' > "$STATE_STUB/ip_addr"
 run_ensure
-assert_eq "$(subnet_of ARTEX_SANDBOX_SUBNET)" "192.168.77.0/24" "user subnet is kept"
-assert_eq "$(subnet_of ARTEX_SANDBOX_GATEWAY)" "192.168.77.1" "missing gateway derived from user subnet"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_SUBNET)" "192.168.77.0/24" "user subnet is kept"
+assert_eq "$(subnet_of ARTEX_INSBHRS_SANDBOX_GATEWAY)" "192.168.77.1" "missing gateway derived from user subnet"
 reset_net_state
 pass "sandbox subnet auto-selection"
 
@@ -537,50 +537,50 @@ pass "sandbox subnet auto-selection"
 RB="$TMP_DIR/rb-nogw"
 mkdir -p "$RB"
 snap="20261205-020108-upgrade"
-printf 'sha256:rbartex\n' > "$STATE_STUB/images/artex-rollback_artex_${snap}"
-printf 'sha256:gw0335\n' > "$STATE_STUB/images/ruoji6_artex-gateway_v0.3.35"
-rm -f "$STATE_STUB/images/ruoji6_artex-gateway_latest"
-printf 'ARTEX_IMAGE=ruoji6/artex\nARTEX_TAG=v0.3.35\nARTEX_GATEWAY_IMAGE=ruoji6/artex-gateway\n' > "$RB/.env"
+printf 'sha256:rbartexinsbhrs\n' > "$STATE_STUB/images/artex-insbhrs-rollback_artex-insbhrs_${snap}"
+printf 'sha256:gw0335\n' > "$STATE_STUB/images/ruoji6_artex-insbhrs-gateway_v0.3.35"
+rm -f "$STATE_STUB/images/ruoji6_artex-insbhrs-gateway_latest"
+printf 'ARTEX_INSBHRS_IMAGE=ruoji6/artex-insbhrs\nARTEX_INSBHRS_TAG=v0.3.35\nARTEX_INSBHRS_GATEWAY_IMAGE=ruoji6/artex-insbhrs-gateway\n' > "$RB/.env"
 cat > "$RB/meta.env" <<META
-ARTEX_IMAGE_REF=ruoji6/artex:v0.3.34
-ARTEX_ROLLBACK_TAG=artex-rollback/artex:${snap}
+ARTEX_INSBHRS_IMAGE_REF=ruoji6/artex-insbhrs:v0.3.34
+ARTEX_INSBHRS_ROLLBACK_TAG=artex-insbhrs-rollback/artex-insbhrs:${snap}
 GATEWAY_IMAGE_REF=
 GATEWAY_ROLLBACK_TAG=
 SANDBOX_IMAGE_REF=
 SANDBOX_ROLLBACK_TAG=
 META
 (cd "$RB" && . "$REPO_ROOT/scripts/deploy-lib.sh" && restore_snapshot_images meta.env) >/dev/null 2>&1
-assert_eq "$(cd "$RB" && . "$REPO_ROOT/scripts/deploy-lib.sh" && env_get ARTEX_TAG .env)" "$snap" "rollback pins snapshot tag"
-assert_eq "$(cd "$RB" && . "$REPO_ROOT/scripts/deploy-lib.sh" && env_get ARTEX_GATEWAY_IMAGE .env)" "artex-rollback/gateway" "gateway repo pinned to local rollback image"
-assert_eq "$(cat "$STATE_STUB/images/artex-rollback_gateway_${snap}" 2>/dev/null)" "sha256:gw0335" "gateway rollback tag points at local v0.3.35 image (not :latest)"
+assert_eq "$(cd "$RB" && . "$REPO_ROOT/scripts/deploy-lib.sh" && env_get ARTEX_INSBHRS_TAG .env)" "$snap" "rollback pins snapshot tag"
+assert_eq "$(cd "$RB" && . "$REPO_ROOT/scripts/deploy-lib.sh" && env_get ARTEX_INSBHRS_GATEWAY_IMAGE .env)" "artex-insbhrs-rollback/gateway" "gateway repo pinned to local rollback image"
+assert_eq "$(cat "$STATE_STUB/images/artex-insbhrs-rollback_gateway_${snap}" 2>/dev/null)" "sha256:gw0335" "gateway rollback tag points at local v0.3.35 image (not :latest)"
 grep -q 'up -d --remove-orphans --no-build' "$REPO_ROOT/scripts/deploy-lib.sh" || fail "rollback compose up must use --no-build"
 pass "rollback without gateway snapshot falls back to local target-version gateway"
 
 # 6. Internal network has a fixed name that sorts before the sandbox network
 #    (Docker picks the default route / published-port target by network name order).
-awk '/^networks:/{n=1} n && /^  artex-internal:/{f=1} f && /name: artex-internal/{ok=1} END{exit !ok}' "$REPO_ROOT/docker-compose.yml" \
-  || fail "docker-compose.yml must pin networks.artex-internal.name: artex-internal"
-first="$(printf 'artex-sandbox\nartex-internal\n' | LC_ALL=C sort | head -n 1)"
-assert_eq "$first" "artex-internal" "artex-internal sorts before default sandbox network name"
+awk '/^networks:/{n=1} n && /^  artex-insbhrs-internal:/{f=1} f && /name: artex-insbhrs-internal/{ok=1} END{exit !ok}' "$REPO_ROOT/docker-compose.yml" \
+  || fail "docker-compose.yml must pin networks.artex-insbhrs-internal.name: artex-insbhrs-internal"
+first="$(printf 'artex-insbhrs-sandbox\nartex-internal\n' | LC_ALL=C sort | head -n 1)"
+assert_eq "$first" "artex-insbhrs-internal" "artex-insbhrs-internal sorts before default sandbox network name"
 WARN_DIR="$TMP_DIR/netname"; mkdir -p "$WARN_DIR"
-printf 'ARTEX_SANDBOX_NETWORK=aaa-sandbox\nPOSTGRES_PASSWORD=x\n' > "$WARN_DIR/.env"
+printf 'ARTEX_INSBHRS_SANDBOX_NETWORK=aaa-sandbox\nPOSTGRES_PASSWORD=x\n' > "$WARN_DIR/.env"
 (cd "$WARN_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && prepare_env_for_docker v0.3.35 .env) >/dev/null 2>"$TMP_DIR/netname.err" || true
-assert_contains "$TMP_DIR/netname.err" "aaa-sandbox" "warns when custom sandbox network sorts before artex-internal"
+assert_contains "$TMP_DIR/netname.err" "aaa-sandbox" "warns when custom sandbox network sorts before artex-insbhrs-internal"
 pass "fixed internal network name keeps :8787 off the sandbox bridge"
 
 # 7. git pull that updates the upgrade scripts re-executes update.sh with the new version (once)
 UPSTREAM="$TMP_DIR/upstream"; CLONE="$TMP_DIR/clone"
 mkdir -p "$UPSTREAM/scripts"
 cp "$REPO_ROOT/update.sh" "$REPO_ROOT/install.sh" "$REPO_ROOT/.env.example" "$REPO_ROOT/docker-compose.yml" "$UPSTREAM/"
-cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall.sh" "$UPSTREAM/scripts/"
+cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-insbhrs-sandbox-firewall.sh" "$UPSTREAM/scripts/"
 (
   cd "$UPSTREAM" && git init -q -b main && git config user.email t@t && git config user.name t
   git add -A && git commit -qm base
 )
 git clone -q "$UPSTREAM" "$CLONE"
 cat > "$CLONE/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
-ARTEX_TAG=v0.3.32
+ARTEX_INSBHRS_IMAGE=ruoji6/artex-insbhrs
+ARTEX_INSBHRS_TAG=v0.3.32
 POSTGRES_PASSWORD=pw
 ENV
 mkdir -p "$CLONE/data"
@@ -590,29 +590,29 @@ mkdir -p "$CLONE/data"
   git commit -qam "new deploy-lib"
 )
 printf 'ok\n' > "$STATE_STUB/health_mode"
-( cd "$CLONE" && ARTEX_LANG=en ./update.sh --upgrade --tag v0.3.35 --yes ) >"$TMP_DIR/reexec.out" 2>&1 || { cat "$TMP_DIR/reexec.out"; fail "update.sh with self re-exec failed"; }
+( cd "$CLONE" && ARTEX_INSBHRS_LANG=en ./update.sh --upgrade --tag v0.3.35 --yes ) >"$TMP_DIR/reexec.out" 2>&1 || { cat "$TMP_DIR/reexec.out"; fail "update.sh with self re-exec failed"; }
 assert_contains "$TMP_DIR/reexec.out" "Upgrade scripts changed; re-running" "update.sh announces re-exec after git pull"
 assert_eq "$(grep -c REEXEC_NEW_LIB_LOADED "$TMP_DIR/reexec.out")" "1" "new deploy-lib loaded exactly once (re-exec, no loop)"
-assert_eq "$(cd "$CLONE" && . ./scripts/deploy-lib.sh 2>/dev/null && env_get ARTEX_TAG .env)" "v0.3.35" "re-executed run still applies requested tag"
+assert_eq "$(cd "$CLONE" && . ./scripts/deploy-lib.sh 2>/dev/null && env_get ARTEX_INSBHRS_TAG .env)" "v0.3.35" "re-executed run still applies requested tag"
 # No script changes upstream -> no re-exec
 ( cd "$UPSTREAM" && echo "doc" > NOTES.md && git add NOTES.md && git commit -qm docs )
-( cd "$CLONE" && ARTEX_LANG=en ./update.sh --upgrade --tag v0.3.35 --yes ) >"$TMP_DIR/reexec2.out" 2>&1 || { cat "$TMP_DIR/reexec2.out"; fail "update.sh second run failed"; }
+( cd "$CLONE" && ARTEX_INSBHRS_LANG=en ./update.sh --upgrade --tag v0.3.35 --yes ) >"$TMP_DIR/reexec2.out" 2>&1 || { cat "$TMP_DIR/reexec2.out"; fail "update.sh second run failed"; }
 grep -q "re-running" "$TMP_DIR/reexec2.out" && fail "must not re-exec when scripts are unchanged"
 pass "update.sh re-executes itself once when git pull updates the upgrade scripts"
 
 # 8. Hardened docker-socket-proxy compose invariants & guardrails
 grep -Fq 'tecnativa/docker-socket-proxy' "$REPO_ROOT/docker-compose.yml" \
   && fail "docker-compose.yml must not use unauthenticated tecnativa/docker-socket-proxy"
-assert_contains "$REPO_ROOT/docker-compose.yml" "ARTEX_DOCKER_PROXY_TOKEN" "docker-compose.yml must require ARTEX_DOCKER_PROXY_TOKEN"
+assert_contains "$REPO_ROOT/docker-compose.yml" "ARTEX_INSBHRS_DOCKER_PROXY_TOKEN" "docker-compose.yml must require ARTEX_INSBHRS_DOCKER_PROXY_TOKEN"
 assert_contains "$REPO_ROOT/docker-compose.yml" 'command: ["docker-proxy"]' "docker-compose.yml must run built-in docker-proxy"
 if awk '
   /^  docker-socket-proxy:[[:space:]]*$/ { in_dsp=1; next }
   in_dsp && (/^  [a-zA-Z0-9_-]+:[[:space:]]*$/ || /^[a-zA-Z0-9_-]+:[[:space:]]*$/) { in_dsp=0 }
   in_dsp && /^[[:space:]]+ports:[[:space:]]*$/ { bad=1 }
-  in_dsp && /^[[:space:]]*-[[:space:]]*artex-sandbox[[:space:]]*$/ { bad=1 }
+  in_dsp && /^[[:space:]]*-[[:space:]]*artex-insbhrs-sandbox[[:space:]]*$/ { bad=1 }
   END { exit(bad ? 0 : 1) }
 ' "$REPO_ROOT/docker-compose.yml"; then
-  fail "docker-socket-proxy in docker-compose.yml must not expose ports or join artex-sandbox"
+  fail "docker-socket-proxy in docker-compose.yml must not expose ports or join artex-insbhrs-sandbox"
 fi
 
 BAD_COMPOSE_DIR="$TMP_DIR/bad-compose"
@@ -621,11 +621,11 @@ cat > "$BAD_COMPOSE_DIR/old-tecnativa.yml" <<'YAML'
 services:
   docker-socket-proxy:
     image: tecnativa/docker-socket-proxy:latest
-  artex:
+  artex-insbhrs:
     environment:
-      ARTEX_SANDBOX_MODE: docker
-  artex-gateway:
-    image: ruoji6/artex-gateway:latest
+      ARTEX_INSBHRS_SANDBOX_MODE: docker
+  artex-insbhrs-gateway:
+    image: ruoji6/artex-insbhrs-gateway:latest
 YAML
 if ( cd "$BAD_COMPOSE_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && validate_sandbox_compose old-tecnativa.yml v0.3.36 ) >/dev/null 2>&1; then
   fail "validate_sandbox_compose must reject legacy tecnativa/docker-socket-proxy compose"
@@ -634,18 +634,18 @@ fi
 cat > "$BAD_COMPOSE_DIR/exposed-proxy.yml" <<'YAML'
 services:
   docker-socket-proxy:
-    image: ruoji6/artex:latest
+    image: ruoji6/artex-insbhrs:latest
     environment:
-      ARTEX_DOCKER_PROXY_TOKEN: tok
+      ARTEX_INSBHRS_DOCKER_PROXY_TOKEN: tok
     ports:
       - "2375:2375"
     networks:
-      - artex-internal
-  artex:
+      - artex-insbhrs-internal
+  artex-insbhrs:
     environment:
-      ARTEX_SANDBOX_MODE: docker
-  artex-gateway:
-    image: ruoji6/artex-gateway:latest
+      ARTEX_INSBHRS_SANDBOX_MODE: docker
+  artex-insbhrs-gateway:
+    image: ruoji6/artex-insbhrs-gateway:latest
 YAML
 if ( cd "$BAD_COMPOSE_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && validate_sandbox_compose exposed-proxy.yml v0.3.36 ) >/dev/null 2>&1; then
   fail "validate_sandbox_compose must reject docker-socket-proxy with published ports"
@@ -654,20 +654,20 @@ fi
 cat > "$BAD_COMPOSE_DIR/sandbox-proxy.yml" <<'YAML'
 services:
   docker-socket-proxy:
-    image: ruoji6/artex:latest
+    image: ruoji6/artex-insbhrs:latest
     environment:
-      ARTEX_DOCKER_PROXY_TOKEN: tok
+      ARTEX_INSBHRS_DOCKER_PROXY_TOKEN: tok
     networks:
-      - artex-internal
-      - artex-sandbox
-  artex:
+      - artex-insbhrs-internal
+      - artex-insbhrs-sandbox
+  artex-insbhrs:
     environment:
-      ARTEX_SANDBOX_MODE: docker
-  artex-gateway:
-    image: ruoji6/artex-gateway:latest
+      ARTEX_INSBHRS_SANDBOX_MODE: docker
+  artex-insbhrs-gateway:
+    image: ruoji6/artex-insbhrs-gateway:latest
 YAML
 if ( cd "$BAD_COMPOSE_DIR" && . "$REPO_ROOT/scripts/deploy-lib.sh" && validate_sandbox_compose sandbox-proxy.yml v0.3.36 ) >/dev/null 2>&1; then
-  fail "validate_sandbox_compose must reject docker-socket-proxy attached to artex-sandbox"
+  fail "validate_sandbox_compose must reject docker-socket-proxy attached to artex-insbhrs-sandbox"
 fi
 pass "hardened docker-socket-proxy compose invariants and upgrade guards"
 
@@ -676,7 +676,7 @@ pass "hardened docker-socket-proxy compose invariants and upgrade guards"
   cd "$WORK"
   printf 'ok\n' > "$STATE_STUB/health_mode"
   http_proxy="http://192.0.2.1:5330" https_proxy="http://192.0.2.1:5330" all_proxy="socks5://192.0.2.1:5330" \
-    PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+    PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
     bash -c '. ./scripts/deploy-lib.sh && wait_for_health docker-compose.yml 6 http://127.0.0.1:8787/api/health'
 ) >/dev/null
 assert_contains "$STATE_STUB/curl.log" "--noproxy *" "wait_for_health must pass --noproxy '*' to curl"
@@ -691,9 +691,9 @@ services:
   docker-socket-proxy:
     image: tecnativa/docker-socket-proxy:latest
 YAML
-  snap_legacy="$(PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+  snap_legacy="$(PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
     bash -c '. ./scripts/deploy-lib.sh && create_deploy_snapshot upgrade 1')"
-  assert_contains ".artex-deploy/snapshots/${snap_legacy}/docker-compose.yml" "tecnativa/docker-socket-proxy" \
+  assert_contains ".artex-insbhrs-deploy/snapshots/${snap_legacy}/docker-compose.yml" "tecnativa/docker-socket-proxy" \
     "snapshot must keep legacy compose from .bak while legacy tecnativa container is still running"
   rm -f docker-compose.yml.bak "$STATE_STUB/dsp_image_ref"
 )
@@ -703,14 +703,14 @@ pass "create_deploy_snapshot preserves matching legacy compose for safe rollback
 (
   cd "$WORK"
   printf '401\n' > "$STATE_STUB/health_mode"
-  PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+  PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
     bash -c '. ./scripts/deploy-lib.sh && wait_for_health docker-compose.yml 4 http://127.0.0.1:8787/api/health'
 ) >/dev/null
 for bad_code in 403 500; do
   printf '%s\n' "$bad_code" > "$STATE_STUB/health_mode"
   if (
     cd "$WORK"
-    PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+    PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
       bash -c '. ./scripts/deploy-lib.sh && wait_for_health docker-compose.yml 2 http://127.0.0.1:8787/api/health'
   ) >/dev/null 2>&1; then
     fail "wait_for_health must reject HTTP ${bad_code}"
@@ -719,36 +719,36 @@ done
 printf 'ok\n' > "$STATE_STUB/health_mode"
 pass "wait_for_health accepts HTTP 401 (Basic Auth) and rejects 403/500"
 
-# 9. needs_internal_network_recreate catches drifted docker-socket-proxy even when postgres is already on artex-internal
+# 9. needs_internal_network_recreate catches drifted docker-socket-proxy even when postgres is already on artex-insbhrs-internal
 (
   cd "$WORK"
-  printf 'artex-internal \n' > "$STATE_STUB/pg_nets"
-  printf 'artex_artex-internal \n' > "$STATE_STUB/dsp_nets"
-  PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+  printf 'artex-insbhrs-internal \n' > "$STATE_STUB/pg_nets"
+  printf 'artex-insbhrs_artex-insbhrs-internal \n' > "$STATE_STUB/dsp_nets"
+  PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
     bash -c '. ./scripts/deploy-lib.sh && needs_internal_network_recreate docker-compose.yml' \
     || fail "needs_internal_network_recreate must trigger when docker-socket-proxy is still on legacy *_artex-internal"
-  printf 'artex_default \n' > "$STATE_STUB/dsp_nets"
-  PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+  printf 'artex_insbhrs_default \n' > "$STATE_STUB/dsp_nets"
+  PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
     bash -c '. ./scripts/deploy-lib.sh && needs_internal_network_recreate docker-compose.yml' \
-    || fail "needs_internal_network_recreate must trigger when docker-socket-proxy is missing artex-internal"
-  printf 'artex-internal \n' > "$STATE_STUB/dsp_nets"
+    || fail "needs_internal_network_recreate must trigger when docker-socket-proxy is missing artex-insbhrs-internal"
+  printf 'artex-insbhrs-internal \n' > "$STATE_STUB/dsp_nets"
   rm -f "$STATE_STUB/pg_nets" "$STATE_STUB/dsp_nets"
 )
 pass "needs_internal_network_recreate detects docker-socket-proxy network drift"
 
-# 10. prepare_env_for_docker upgrades stale pinned ARTEX_TAG (<v0.3.36) to latest when compose uses built-in docker-proxy
+# 10. prepare_env_for_docker upgrades stale pinned ARTEX_INSBHRS_TAG (<v0.3.36) to latest when compose uses built-in docker-proxy
 (
   cd "$WORK"
   env_tmp="$TMP_DIR/stale-tag.env"
   cat > "$env_tmp" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
-ARTEX_TAG=v0.3.35
+ARTEX_INSBHRS_IMAGE=ruoji6/artex-insbhrs
+ARTEX_INSBHRS_TAG=v0.3.35
 POSTGRES_PASSWORD=pw
 ENV
-  PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
+  PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
     bash -c '. ./scripts/deploy-lib.sh && prepare_env_for_docker "" "'"$env_tmp"'"' >/dev/null 2>&1
-  got_tag="$(. "$REPO_ROOT/scripts/deploy-lib.sh" && env_get ARTEX_TAG "$env_tmp")"
-  assert_eq "$got_tag" "latest" "stale ARTEX_TAG=v0.3.35 must auto-upgrade to latest for built-in docker-proxy compose"
+  got_tag="$(. "$REPO_ROOT/scripts/deploy-lib.sh" && env_get ARTEX_INSBHRS_TAG "$env_tmp")"
+  assert_eq "$got_tag" "latest" "stale ARTEX_INSBHRS_TAG=v0.3.35 must auto-upgrade to latest for built-in docker-proxy compose"
 )
 pass "prepare_env_for_docker auto-upgrades stale pre-v0.3.36 pinned tag"
 
@@ -758,10 +758,10 @@ pass "prepare_env_for_docker auto-upgrades stale pre-v0.3.36 pinned tag"
   printf 'ok\n' > "$STATE_STUB/health_mode"
   printf 'fail-once\n' > "$STATE_STUB/dsp_ping_mode"
   : > "$STATE_STUB/docker.log"
-  PATH="$BIN_STUB:$PATH" ARTEX_TEST_STUB_STATE="$STATE_STUB" \
-    bash -c '. ./scripts/deploy-lib.sh && ARTEX_SKIP_PULL=1 ARTEX_SKIP_FIREWALL=1 deploy_with_rollback ""' >/dev/null 2>&1
-  assert_contains "$STATE_STUB/docker.log" "--force-recreate docker-socket-proxy artex" \
-    "deploy_with_rollback must auto-recreate docker-socket-proxy and artex when proxy ping fails"
+  PATH="$BIN_STUB:$PATH" ARTEX_INSBHRS_TEST_STUB_STATE="$STATE_STUB" \
+    bash -c '. ./scripts/deploy-lib.sh && ARTEX_INSBHRS_SKIP_PULL=1 ARTEX_INSBHRS_SKIP_FIREWALL=1 deploy_with_rollback ""' >/dev/null 2>&1
+  assert_contains "$STATE_STUB/docker.log" "--force-recreate docker-socket-proxy artex-insbhrs" \
+    "deploy_with_rollback must auto-recreate docker-socket-proxy and artex-insbhrs when proxy ping fails"
   rm -f "$STATE_STUB/dsp_ping_mode"
 )
 pass "deploy_with_rollback auto-repairs broken docker-socket-proxy DNS/network"
@@ -771,16 +771,16 @@ pass "deploy_with_rollback auto-repairs broken docker-socket-proxy DNS/network"
   DIG_DIR="$TMP_DIR/digest-check"
   mkdir -p "$DIG_DIR/scripts" "$STATE_STUB/repo_digests" "$STATE_STUB/remote_digests" "$STATE_STUB/remote_manifest"
   cp "$REPO_ROOT/docker-compose.yml" "$REPO_ROOT/update.sh" "$DIG_DIR/"
-  cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall.sh" "$DIG_DIR/scripts/"
+  cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-insbhrs-sandbox-firewall.sh" "$DIG_DIR/scripts/"
   cat > "$DIG_DIR/.env" <<'ENV'
 POSTGRES_PASSWORD=pw
-ARTEX_IMAGE=ruoji6/artex
-ARTEX_GATEWAY_IMAGE=ruoji6/artex-gateway
-ARTEX_SANDBOX_IMAGE=ruoji6/artex-sandbox:latest
-ARTEX_TAG=latest
-ARTEX_HOST_DATA_DIR=/tmp/artex-digest-data
-ARTEX_GATEWAY_TOKEN=tok-gw
-ARTEX_DOCKER_PROXY_TOKEN=tok-dsp
+ARTEX_INSBHRS_IMAGE=ruoji6/artex-insbhrs
+ARTEX_INSBHRS_GATEWAY_IMAGE=ruoji6/artex-insbhrs-gateway
+ARTEX_INSBHRS_SANDBOX_IMAGE=ruoji6/artex-insbhrs-sandbox:latest
+ARTEX_INSBHRS_TAG=latest
+ARTEX_INSBHRS_HOST_DATA_DIR=/tmp/artex-insbhrs-digest-data
+ARTEX_INSBHRS_GATEWAY_TOKEN=tok-gw
+ARTEX_INSBHRS_DOCKER_PROXY_TOKEN=tok-dsp
 ENV
 
   seed_image() {
@@ -794,8 +794,8 @@ ENV
   }
 
   d_pg="sha256:1111111111111111111111111111111111111111111111111111111111111111"
-  d_artex="sha256:2222222222222222222222222222222222222222222222222222222222222222"
-  d_artex_new="sha256:2222222222222222222222222222222222222222222222222222222222222299"
+  d_artex_insbhrs="sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  d_artex_insbhrs_new="sha256:2222222222222222222222222222222222222222222222222222222222222299"
   d_gw="sha256:3333333333333333333333333333333333333333333333333333333333333333"
   d_sbx="sha256:4444444444444444444444444444444444444444444444444444444444444444"
   d_sbx_new="sha256:4444444444444444444444444444444444444444444444444444444444444499"
@@ -803,12 +803,12 @@ ENV
 
   # 12a. All four image digests match -> skip all pulls, still run compose up (config/compose-only upgrade)
   seed_image "postgres:16-alpine" "sha256:idpg" "$d_pg" "$d_pg"
-  seed_image "ruoji6/artex:latest" "sha256:idartex" "$d_artex" "$d_artex"
-  seed_image "ruoji6/artex-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
-  seed_image "ruoji6/artex-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx"
+  seed_image "ruoji6/artex-insbhrs:latest" "sha256:idartexinsbhrs" "$d_artex_insbhrs" "$d_artex_insbhrs"
+  seed_image "ruoji6/artex-insbhrs-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
+  seed_image "ruoji6/artex-insbhrs-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx"
   : > "$STATE_STUB/docker.log"
   printf 'ok\n' > "$STATE_STUB/health_mode"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en ARTEX_SKIP_FIREWALL=1 bash -c '. ./scripts/deploy-lib.sh && deploy_with_rollback ""' ) >"$TMP_DIR/dig-same.out" 2>&1
+  ( cd "$DIG_DIR" && ARTEX_INSBHRS_LANG=en ARTEX_INSBHRS_SKIP_FIREWALL=1 bash -c '. ./scripts/deploy-lib.sh && deploy_with_rollback ""' ) >"$TMP_DIR/dig-same.out" 2>&1
   if grep -Eq '^pull |^compose .* pull' "$STATE_STUB/docker.log"; then
     cat "$STATE_STUB/docker.log" >&2
     fail "unchanged digests must skip all docker pulls"
@@ -816,59 +816,59 @@ ENV
   assert_contains "$STATE_STUB/docker.log" "compose -f docker-compose.yml up -d --remove-orphans" \
     "compose up must still run when images are skipped so compose/env changes recreate containers"
   assert_contains "$TMP_DIR/dig-same.out" "skipping pull: postgres:16-alpine" "logs skip for postgres"
-  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex:latest" "logs skip for artex"
-  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-gateway:latest" "logs skip for artex-gateway"
-  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-sandbox:latest" "logs skip for artex-sandbox"
+  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-insbhrs:latest" "logs skip for artex-insbhrs"
+  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-insbhrs-gateway:latest" "logs skip for artex-insbhrs-gateway"
+  assert_contains "$TMP_DIR/dig-same.out" "skipping pull: ruoji6/artex-insbhrs-sandbox:latest" "logs skip for artex-insbhrs-sandbox"
 
-  # 12b. Only artex, postgres, and sandbox digests changed -> pull ONLY those three, skip artex-gateway
+  # 12b. Only artex-insbhrs, postgres, and sandbox digests changed -> pull ONLY those three, skip artex-insbhrs-gateway
   seed_image "postgres:16-alpine" "sha256:idpg" "$d_pg" "$d_pg_new"
-  seed_image "ruoji6/artex:latest" "sha256:idartex" "$d_artex" "$d_artex_new"
-  seed_image "ruoji6/artex-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
-  seed_image "ruoji6/artex-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx_new"
+  seed_image "ruoji6/artex-insbhrs:latest" "sha256:idartexinsbhrs" "$d_artex_insbhrs" "$d_artex_insbhrs_new"
+  seed_image "ruoji6/artex-insbhrs-gateway:latest" "sha256:idgw" "$d_gw" "$d_gw"
+  seed_image "ruoji6/artex-insbhrs-sandbox:latest" "sha256:idsbx" "$d_sbx" "$d_sbx_new"
   : > "$STATE_STUB/docker.log"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_docker_images' ) >"$TMP_DIR/dig-diff.out" 2>&1
+  ( cd "$DIG_DIR" && ARTEX_INSBHRS_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_docker_images' ) >"$TMP_DIR/dig-diff.out" 2>&1
   assert_contains "$STATE_STUB/docker.log" "pull postgres:16-alpine" "changed postgres digest must pull"
-  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex:latest" "changed artex digest must pull"
-  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex-sandbox:latest" "changed sandbox digest must pull"
-  if grep -Fq "pull ruoji6/artex-gateway:latest" "$STATE_STUB/docker.log"; then
-    fail "unchanged artex-gateway digest must not be pulled"
+  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex-insbhrs:latest" "changed artex-insbhrs digest must pull"
+  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex-insbhrs-sandbox:latest" "changed sandbox digest must pull"
+  if grep -Fq "pull ruoji6/artex-insbhrs-gateway:latest" "$STATE_STUB/docker.log"; then
+    fail "unchanged artex-insbhrs-gateway digest must not be pulled"
   fi
 
-  # 12c. --skip-pull (ARTEX_SKIP_PULL=1) skips remote digest inspection and pull completely
+  # 12c. --skip-pull (ARTEX_INSBHRS_SKIP_PULL=1) skips remote digest inspection and pull completely
   : > "$STATE_STUB/docker.log"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en ARTEX_SKIP_PULL=1 bash -c '. ./scripts/deploy-lib.sh && pull_docker_images' ) >"$TMP_DIR/dig-skip.out" 2>&1
+  ( cd "$DIG_DIR" && ARTEX_INSBHRS_LANG=en ARTEX_INSBHRS_SKIP_PULL=1 bash -c '. ./scripts/deploy-lib.sh && pull_docker_images' ) >"$TMP_DIR/dig-skip.out" 2>&1
   if grep -Eq 'imagetools|manifest|^pull ' "$STATE_STUB/docker.log"; then
     cat "$STATE_STUB/docker.log" >&2
-    fail "ARTEX_SKIP_PULL=1 must skip remote digest checks and pulls"
+    fail "ARTEX_INSBHRS_SKIP_PULL=1 must skip remote digest checks and pulls"
   fi
 
   # 12d. Fallback to docker manifest inspect -v when buildx is unavailable
   touch "$STATE_STUB/disable_buildx"
-  cat > "$STATE_STUB/remote_manifest/ruoji6_artex_latest" <<JSON
+  cat > "$STATE_STUB/remote_manifest/ruoji6_artex-insbhrs_latest" <<JSON
 [
   {
-    "Ref": "docker.io/ruoji6/artex:latest@sha256:aaaa",
+    "Ref": "docker.io/ruoji6/artex-insbhrs:latest@sha256:aaaa",
     "Descriptor": {
-      "digest": "${d_artex}",
+      "digest": "${d_artex_insbhrs}",
       "platform": { "architecture": "amd64", "os": "linux" }
     },
     "SchemaV2Manifest": {
-      "config": { "digest": "sha256:idartex" }
+      "config": { "digest": "sha256:idartexinsbhrs" }
     }
   }
 ]
 JSON
-  seed_image "ruoji6/artex:latest" "sha256:idartex" "$d_artex" "$d_artex"
+  seed_image "ruoji6/artex-insbhrs:latest" "sha256:idartexinsbhrs" "$d_artex_insbhrs" "$d_artex_insbhrs"
   : > "$STATE_STUB/docker.log"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed ruoji6/artex:latest' ) >"$TMP_DIR/dig-fb.out" 2>&1
-  if grep -Fq "pull ruoji6/artex:latest" "$STATE_STUB/docker.log"; then
+  ( cd "$DIG_DIR" && ARTEX_INSBHRS_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed ruoji6/artex-insbhrs:latest' ) >"$TMP_DIR/dig-fb.out" 2>&1
+  if grep -Fq "pull ruoji6/artex-insbhrs:latest" "$STATE_STUB/docker.log"; then
     fail "manifest inspect fallback must skip pull when digest matches"
   fi
   # When remote inspection fails completely, fail-safe and pull
-  rm -f "$STATE_STUB/remote_manifest/ruoji6_artex_latest"
+  rm -f "$STATE_STUB/remote_manifest/ruoji6_artex-insbhrs_latest"
   : > "$STATE_STUB/docker.log"
-  ( cd "$DIG_DIR" && ARTEX_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed ruoji6/artex:latest' ) >"$TMP_DIR/dig-fail.out" 2>&1
-  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex:latest" "failed remote inspect must conservatively fall back to docker pull"
+  ( cd "$DIG_DIR" && ARTEX_INSBHRS_LANG=en bash -c '. ./scripts/deploy-lib.sh && pull_image_if_changed ruoji6/artex-insbhrs:latest' ) >"$TMP_DIR/dig-fail.out" 2>&1
+  assert_contains "$STATE_STUB/docker.log" "pull ruoji6/artex-insbhrs:latest" "failed remote inspect must conservatively fall back to docker pull"
   rm -f "$STATE_STUB/disable_buildx"
 )
 pass "digest-aware image pull skipping (same skips, changed pulls, --skip-pull, manifest fallback)"
@@ -886,14 +886,14 @@ pass "digest-aware image pull skipping (same skips, changed pulls, --skip-pull, 
   )
   git clone -q "$UP13" "$CL13"
   cat > "$CL13/.env" <<'ENV'
-ARTEX_IMAGE=ruoji6/artex
-ARTEX_TAG=v0.3.32
+ARTEX_INSBHRS_IMAGE=ruoji6/artex-insbhrs
+ARTEX_INSBHRS_TAG=v0.3.32
 POSTGRES_PASSWORD=pw
 ENV
   mkdir -p "$CL13/data" "$CL13/scripts"
-  # Upstream adds scripts/deploy-lib.sh & scripts/artex-sandbox-firewall.sh and updates compose + update.sh
+  # Upstream adds scripts/deploy-lib.sh & scripts/artex-insbhrs-sandbox-firewall.sh and updates compose + update.sh
   mkdir -p "$UP13/scripts"
-  cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-sandbox-firewall.sh" "$UP13/scripts/"
+  cp "$REPO_ROOT/scripts/deploy-lib.sh" "$REPO_ROOT/scripts/artex-insbhrs-sandbox-firewall.sh" "$UP13/scripts/"
   printf '\nprintf "RECOVERED_NEW_LIB_LOADED\\n" >&2\n' >> "$UP13/scripts/deploy-lib.sh"
   printf '\n# upstream-compose-update\n' >> "$UP13/docker-compose.yml"
   printf '\n# upstream-update-script\n' >> "$UP13/update.sh"
@@ -904,10 +904,10 @@ ENV
   printf '\n# local-update-edit\n' >> "$CL13/update.sh"
   cp "$REPO_ROOT/scripts/deploy-lib.sh" "$CL13/scripts/deploy-lib.sh"
   printf '\n# stale-untracked-lib\n' >> "$CL13/scripts/deploy-lib.sh"
-  printf '#!/bin/sh\n# stale-untracked-fw\n' > "$CL13/scripts/artex-sandbox-firewall.sh"
+  printf '#!/bin/sh\n# stale-untracked-fw\n' > "$CL13/scripts/artex-insbhrs-sandbox-firewall.sh"
 
   printf 'ok\n' > "$STATE_STUB/health_mode"
-  ( cd "$CL13" && ARTEX_LANG=en ./update.sh --upgrade --tag v0.3.39 --yes ) >"$TMP_DIR/rec13a.out" 2>&1 \
+  ( cd "$CL13" && ARTEX_INSBHRS_LANG=en ./update.sh --upgrade --tag v0.3.39 --yes ) >"$TMP_DIR/rec13a.out" 2>&1 \
     || { cat "$TMP_DIR/rec13a.out"; fail "13a: update.sh conflict recovery failed"; }
 
   assert_eq "$(cd "$CL13" && git rev-parse HEAD)" "$(cd "$UP13" && git rev-parse HEAD)" \
@@ -915,13 +915,13 @@ ENV
   assert_eq "$(cd "$CL13" && git status --porcelain --untracked-files=no)" "" \
     "13a: tracked working tree must be clean after recovery"
   assert_contains "$TMP_DIR/rec13a.out" "RECOVERED_NEW_LIB_LOADED" "13a: must re-exec with new deploy-lib"
-  assert_contains "$TMP_DIR/rec13a.out" "Backed up overwritten files to .artex-deploy/pull-backups/" "13a: logs backup path"
+  assert_contains "$TMP_DIR/rec13a.out" "Backed up overwritten files to .artex-insbhrs-deploy/pull-backups/" "13a: logs backup path"
   assert_contains "$TMP_DIR/rec13a.out" "If you customized host ports or mounts in docker-compose.yml" "13a: reminds user about compose backup"
-  bak_dir="$(ls -1dt "$CL13/.artex-deploy/pull-backups"/*/ | head -n 1)"
+  bak_dir="$(ls -1dt "$CL13/.artex-insbhrs-deploy/pull-backups"/*/ | head -n 1)"
   assert_contains "${bak_dir}/docker-compose.yml" "# custom-port-marker" "13a: backed up local docker-compose.yml"
   assert_contains "${bak_dir}/update.sh" "# local-update-edit" "13a: backed up local update.sh"
   assert_contains "${bak_dir}/scripts/deploy-lib.sh" "# stale-untracked-lib" "13a: backed up untracked deploy-lib.sh"
-  assert_contains "${bak_dir}/scripts/artex-sandbox-firewall.sh" "# stale-untracked-fw" "13a: backed up untracked firewall script"
+  assert_contains "${bak_dir}/scripts/artex-insbhrs-sandbox-firewall.sh" "# stale-untracked-fw" "13a: backed up untracked firewall script"
 
   # 13b. Non-deployment source file conflict must NOT be auto-overwritten
   printf 'package server\n// upstream-change\n' > "$UP13/server/foo.go"
@@ -930,7 +930,7 @@ ENV
   before_13b="$(cd "$CL13" && git rev-parse HEAD)"
   printf 'package server\n// local-dev-change\n' > "$CL13/server/foo.go"
   printf '\n# local-update-edit-2\n' >> "$CL13/update.sh"
-  ( cd "$CL13" && ARTEX_LANG=en ./update.sh --upgrade --tag v0.3.39 --yes ) >"$TMP_DIR/rec13b.out" 2>&1 \
+  ( cd "$CL13" && ARTEX_INSBHRS_LANG=en ./update.sh --upgrade --tag v0.3.39 --yes ) >"$TMP_DIR/rec13b.out" 2>&1 \
     || { cat "$TMP_DIR/rec13b.out"; fail "13b: update.sh should still continue with warning on non-deploy conflict"; }
   assert_eq "$(cd "$CL13" && git rev-parse HEAD)" "$before_13b" "13b: HEAD must not move when source file conflicts"
   assert_contains "$CL13/server/foo.go" "// local-dev-change" "13b: local source file edit must be preserved"
@@ -942,7 +942,7 @@ ENV
   ( cd "$CL13" && printf '\n# local-commit\n' >> update.sh && git commit -qam "local diverged commit" )
   local_commit_13c="$(cd "$CL13" && git rev-parse HEAD)"
   ( cd "$UP13" && printf '\n# upstream-diverged\n' >> update.sh && git commit -qam "upstream diverged commit" )
-  ( cd "$CL13" && ARTEX_LANG=en ./update.sh --upgrade --tag v0.3.39 --yes ) >"$TMP_DIR/rec13c.out" 2>&1 \
+  ( cd "$CL13" && ARTEX_INSBHRS_LANG=en ./update.sh --upgrade --tag v0.3.39 --yes ) >"$TMP_DIR/rec13c.out" 2>&1 \
     || { cat "$TMP_DIR/rec13c.out"; fail "13c: update.sh should continue with warning on diverged branch"; }
   assert_eq "$(cd "$CL13" && git rev-parse HEAD)" "$local_commit_13c" "13c: diverged local commit must not be reset"
   assert_contains "$TMP_DIR/rec13c.out" "git pull could not fast-forward" "13c: warns about diverged branch"

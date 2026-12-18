@@ -288,7 +288,7 @@ func TestBasicAuthGate(t *testing.T) {
 				if got := w.Header().Get("WWW-Authenticate"); (got != "") != wantChallenge {
 					t.Fatalf("browser challenge=%q, want challenge=%v", got, wantChallenge)
 				}
-				if w.Header().Get("X-Artex-Auth") != "basic" {
+				if w.Header().Get("X-Artex-InsBhrs-Auth") != "basic" {
 					t.Fatal("missing gate failure marker")
 				}
 			}
@@ -311,7 +311,7 @@ func TestBasicAuthGate(t *testing.T) {
 }
 
 func TestBasicAuthExemptsInternalGatewayEndpoints(t *testing.T) {
-	t.Setenv("ARTEX_GATEWAY_TOKEN", "gw-secret-token")
+	t.Setenv("ARTEX_INSBHRS_GATEWAY_TOKEN", "gw-secret-token")
 	s, _ := basicAuthTestServer(t)
 	s.m = &Manager{tasks: map[string]*Task{}}
 	if w := saveBasicAuthForTest(s, `{"enabled":true,"username":"entry","password":"test-pass"}`); w.Code != 200 {
@@ -327,13 +327,13 @@ func TestBasicAuthExemptsInternalGatewayEndpoints(t *testing.T) {
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("missing gateway token: status=%d want 401", w.Code)
 	}
-	if w.Header().Get("X-Artex-Auth") == "basic" {
+	if w.Header().Get("X-Artex-InsBhrs-Auth") == "basic" {
 		t.Fatalf("gateway policy was intercepted by Basic Auth: %s", w.Body.String())
 	}
 
 	// Gateway policy with valid gateway token succeeds even when Basic Auth is on.
 	req = httptest.NewRequest(http.MethodGet, "/api/internal/gateway/policy?gateway_id=gw-1", nil)
-	req.Header.Set("X-Artex-Gateway-Token", "gw-secret-token")
+	req.Header.Set("X-Artex-InsBhrs-Gateway-Token", "gw-secret-token")
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -342,7 +342,7 @@ func TestBasicAuthExemptsInternalGatewayEndpoints(t *testing.T) {
 
 	// Gateway events ingest with valid gateway token succeeds even when Basic Auth is on.
 	req = httptest.NewRequest(http.MethodPost, "/api/internal/gateway/events", strings.NewReader(`{"gateway_id":"gw-1"}`))
-	req.Header.Set("X-Artex-Gateway-Token", "gw-secret-token")
+	req.Header.Set("X-Artex-InsBhrs-Gateway-Token", "gw-secret-token")
 	w = httptest.NewRecorder()
 	handler.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -354,8 +354,8 @@ func TestBasicAuthExemptsInternalGatewayEndpoints(t *testing.T) {
 		req = httptest.NewRequest(http.MethodGet, p, nil)
 		w = httptest.NewRecorder()
 		handler.ServeHTTP(w, req)
-		if w.Code != http.StatusUnauthorized || w.Header().Get("X-Artex-Auth") != "basic" {
-			t.Fatalf("path %s bypassed Basic Auth: status=%d header=%q", p, w.Code, w.Header().Get("X-Artex-Auth"))
+		if w.Code != http.StatusUnauthorized || w.Header().Get("X-Artex-InsBhrs-Auth") != "basic" {
+			t.Fatalf("path %s bypassed Basic Auth: status=%d header=%q", p, w.Code, w.Header().Get("X-Artex-InsBhrs-Auth"))
 		}
 	}
 }
@@ -437,7 +437,7 @@ func TestBasicAuthExpiredCookieAndSecureFlag(t *testing.T) {
 	cfg := s.basicAuth.snapshot()
 	for _, expires := range []*jwt.NumericDate{nil, jwt.NewNumericDate(time.Now().Add(-time.Minute))} {
 		token, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-			Subject: cfg.Revision, Audience: jwt.ClaimStrings{"artex-basic-auth"}, ExpiresAt: expires,
+			Subject: cfg.Revision, Audience: jwt.ClaimStrings{"artex-insbhrs-basic-auth"}, ExpiresAt: expires,
 		}).SignedString(s.basicAuthSigningKey())
 		r := httptest.NewRequest("GET", "/", nil)
 		r.AddCookie(&http.Cookie{Name: basicAuthCookie, Value: token})
@@ -537,11 +537,11 @@ func TestBasicAuthPostgresLoginFlow(t *testing.T) {
 	if err := restarted.basicAuth.load(m.pg); err != nil {
 		t.Fatal(err)
 	}
-	loginBody := `{"username":"ARTEX","password":"admin-password"}`
+	loginBody := `{"username":"ARTEX-InsBhrs","password":"admin-password"}`
 	r = httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(loginBody))
 	w = httptest.NewRecorder()
 	restarted.Handler().ServeHTTP(w, r)
-	if w.Code != 401 || w.Header().Get("X-Artex-Auth") != "basic" || w.Header().Get("WWW-Authenticate") != "" {
+	if w.Code != 401 || w.Header().Get("X-Artex-InsBhrs-Auth") != "basic" || w.Header().Get("WWW-Authenticate") != "" {
 		t.Fatal("login must fail with a recoverable gate error after restart")
 	}
 	r = httptest.NewRequest("POST", "/api/auth/login", strings.NewReader(loginBody))
@@ -575,7 +575,7 @@ func TestBasicAuthExpiredSessionRecovery(t *testing.T) {
 	}
 	cfg := s.basicAuth.snapshot()
 	expired, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Subject: cfg.Revision, Audience: jwt.ClaimStrings{"artex-basic-auth"},
+		Subject: cfg.Revision, Audience: jwt.ClaimStrings{"artex-insbhrs-basic-auth"},
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(-time.Minute)),
 	}).SignedString(s.basicAuthSigningKey())
 	if err != nil {
@@ -593,7 +593,7 @@ func TestBasicAuthExpiredSessionRecovery(t *testing.T) {
 			r.AddCookie(&http.Cookie{Name: basicAuthCookie, Value: expired})
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
-			if w.Code != 401 || w.Header().Get("X-Artex-Auth") != "basic" || w.Header().Get("WWW-Authenticate") != "" {
+			if w.Code != 401 || w.Header().Get("X-Artex-InsBhrs-Auth") != "basic" || w.Header().Get("WWW-Authenticate") != "" {
 				t.Fatalf("API must signal recovery without a browser challenge: %d %v", w.Code, w.Header())
 			}
 			if w.Header().Get("Cache-Control") != "no-store" || len(w.Result().Cookies()) != 0 {
@@ -604,7 +604,7 @@ func TestBasicAuthExpiredSessionRecovery(t *testing.T) {
 	// Reloading the current document can use Basic authorization, while the
 	// admin JWT stays in its cookie for subsequent API requests.
 	r := httptest.NewRequest("GET", "/function/tasks/", nil)
-	r.AddCookie(&http.Cookie{Name: "artex_token", Value: adminJWT})
+	r.AddCookie(&http.Cookie{Name: "artex_insbhrs_token", Value: adminJWT})
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 401 || w.Header().Get("WWW-Authenticate") == "" {

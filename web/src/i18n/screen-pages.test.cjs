@@ -368,7 +368,7 @@ test("ContainerRoutesTab localizes effective egress without mixed Chinese/Englis
       {
         scope: "session",
         owner_id: "conv-6",
-        container_name: "artex-sbx-session-conv-6",
+        container_name: "artex-insbhrs-sbx-session-conv-6",
         state: "running",
         ip: "172.30.0.3",
         mode: "inherit",
@@ -377,7 +377,7 @@ test("ContainerRoutesTab localizes effective egress without mixed Chinese/Englis
       {
         scope: "task",
         owner_id: "42",
-        container_name: "artex-sbx-task-42",
+        container_name: "artex-insbhrs-sbx-task-42",
         state: "inactive",
         mode: "inherit",
         effective_proxy: "direct (Global)",

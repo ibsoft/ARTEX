@@ -30,7 +30,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 	"github.com/Autumn-27/norma/permission"
 	actool "github.com/Autumn-27/norma/tool"
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
@@ -198,7 +198,7 @@ type Traffic struct {
 }
 // EnableSSRFGuard installs an outbound destination filter on the recording
 // proxy so sandboxed workloads cannot pivot to localhost, cloud metadata, or
-// ARTEX's own management/database endpoints.
+// ARTEX-InsBhrs's own management/database endpoints.
 func (t *Traffic) EnableSSRFGuard(cfg SSRFGuardConfig) {
 	if t == nil {
 		return
@@ -351,9 +351,9 @@ func (t *Traffic) rejectBlockedDestination(req *http.Request) error {
 			Source:   m.Source,
 		})
 		if m.Source == "ssrf_guard" {
-			return fmt.Errorf("blocked by ARTEX proxy SSRF guard: %s", m.Reason)
+			return fmt.Errorf("blocked by ARTEX-InsBhrs proxy SSRF guard: %s", m.Reason)
 		}
-		return fmt.Errorf("blocked by ARTEX egress blacklist: %s", m.Reason)
+		return fmt.Errorf("blocked by ARTEX-InsBhrs egress blacklist: %s", m.Reason)
 	}
 	return nil
 }
@@ -639,9 +639,9 @@ func (s *sink) Requestheaders(f *mproxy.Flow) {
 				Pattern:  m.Pattern,
 				Source:   m.Source,
 			})
-			prefix := "blocked by ARTEX egress blacklist: "
+			prefix := "blocked by ARTEX-InsBhrs egress blacklist: "
 			if m.Source == "ssrf_guard" {
-				prefix = "blocked by ARTEX proxy SSRF guard: "
+				prefix = "blocked by ARTEX-InsBhrs proxy SSRF guard: "
 			}
 			f.Response = &mproxy.Response{
 				StatusCode: http.StatusForbidden,

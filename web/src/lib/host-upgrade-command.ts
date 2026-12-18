@@ -80,7 +80,7 @@ export interface DockerHostUpgradeCommand {
   command: string | null;
   /** Base upgrade command without proxy environment variables, or null until targetTag is known. */
   baseCommand: string | null;
-  /** Non-null when .env ARTEX_TAG is pinned to a specific version rather than empty or latest. */
+  /** Non-null when .env ARTEX_INSBHRS_TAG is pinned to a specific version rather than empty or latest. */
   pinnedTag: string | null;
   /** Normalized v-prefixed latest official release tag passed to --tag, or null when unavailable. */
   targetTag: string | null;

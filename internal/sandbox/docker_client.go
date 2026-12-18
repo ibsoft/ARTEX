@@ -19,11 +19,11 @@ import (
 )
 
 // dockerAPIVersion is the Engine API path prefix used for every request. It is
-// configurable through ARTEX_DOCKER_API_VERSION (accepts "1.44" or "v1.44")
+// configurable through ARTEX_INSBHRS_DOCKER_API_VERSION (accepts "1.44" or "v1.44")
 // so the same build can talk to daemons that reject older clients. Default
 // is 1.44 because Docker 25+ refuses anything below 1.44.
 var dockerAPIVersion = func() string {
-	if v := strings.TrimSpace(os.Getenv("ARTEX_DOCKER_API_VERSION")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_DOCKER_API_VERSION")); v != "" {
 		return "/v" + strings.TrimPrefix(v, "v")
 	}
 	return "/v1.44"
@@ -35,7 +35,7 @@ var dockerAPIVersion = func() string {
 type dockerClient struct {
 	scheme  string // "unix" or "tcp"
 	address string // socket path or host:port
-	token   string // optional X-Artex-Docker-Token shared secret
+	token   string // optional X-Artex-InsBhrs-Docker-Token shared secret
 	http    *http.Client
 }
 
@@ -104,7 +104,7 @@ func (c *dockerClient) doJSON(ctx context.Context, method, path string, reqBody,
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if c.token != "" {
-		req.Header.Set("X-Artex-Docker-Token", c.token)
+		req.Header.Set("X-Artex-InsBhrs-Docker-Token", c.token)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -194,7 +194,7 @@ func (c *dockerClient) EnsureNetwork(ctx context.Context, name string) (*dockerN
 			"com.docker.network.bridge.enable_icc": "false",
 		},
 		"Labels": map[string]string{
-			"artex.managed": "true",
+			"artex-insbhrs.managed": "true",
 		},
 	}
 	if _, _, err := c.doJSON(ctx, http.MethodPost, "/networks/create", payload, nil); err != nil {
@@ -445,7 +445,7 @@ func (c *dockerClient) ExecStartStream(ctx context.Context, execID string) (*hij
 	body := `{"Detach":false,"Tty":false}`
 	authHeader := ""
 	if c.token != "" {
-		authHeader = "X-Artex-Docker-Token: " + c.token + "\r\n"
+		authHeader = "X-Artex-InsBhrs-Docker-Token: " + c.token + "\r\n"
 	}
 	reqStr := fmt.Sprintf(
 		"POST %s/exec/%s/start HTTP/1.1\r\nHost: docker\r\n%sConnection: Upgrade\r\nUpgrade: tcp\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s",

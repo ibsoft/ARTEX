@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 #
-# ARTEX Worker / Chat sandbox image:
+# ARTEX-InsBhrs Worker / Chat sandbox image:
 # hosts all untrusted tool execution (Bash / Python scripts / scanning tools /
-# Playwright browsers). It contains no ARTEX main service, no LLM keys and no
+# Playwright browsers). It contains no ARTEX-InsBhrs main service, no LLM keys and no
 # database credentials, and runs as a non-root user.
 #
 # Local build:
-#   docker build -f Dockerfile.sandbox -t ruoji6/artex-sandbox:latest .
+#   docker build -f Dockerfile.sandbox -t ruoji6/artex-insbhrs-sandbox:latest .
 FROM node:22-bookworm-slim AS node-stage
 
 FROM python:3.12-slim-bookworm
@@ -55,9 +55,9 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
     SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
     CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
     REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt \
-    NODE_EXTRA_CA_CERTS=/etc/artex/ca.crt \
+    NODE_EXTRA_CA_CERTS=/etc/artex-insbhrs/ca.crt \
     NMAP_PRIVILEGED=1
-RUN mkdir -p /ms-playwright /workspace /etc/artex /usr/local/share/ca-certificates \
+RUN mkdir -p /ms-playwright /workspace /etc/artex-insbhrs /usr/local/share/ca-certificates \
     && npm install -g --no-audit --no-fund @playwright/mcp@latest @playwright/cli@latest \
     && playwright-mcp --version \
     && playwright-cli --help \
@@ -75,12 +75,12 @@ RUN pip install --no-cache-dir requests httpx beautifulsoup4 pyyaml
 # Optional system CA refresh helper script (in the default run mode the main
 # service mounts the merged /etc/ssl/certs/ca-certificates.crt read-only, so no
 # root privileges are needed inside the container; when debugging as root or
-# starting a custom image, run this script to inject /etc/artex/ca.crt via
+# starting a custom image, run this script to inject /etc/artex-insbhrs/ca.crt via
 # update-ca-certificates).
-RUN printf '#!/bin/sh\nif [ -f /etc/artex/ca.crt ] && [ -w /usr/local/share/ca-certificates ]; then\n  cp /etc/artex/ca.crt /usr/local/share/ca-certificates/artex-mitm-ca.crt\n  update-ca-certificates >/dev/null 2>&1 || true\nfi\n' > /usr/local/bin/artex-update-ca.sh \
-    && chmod +x /usr/local/bin/artex-update-ca.sh
+RUN printf '#!/bin/sh\nif [ -f /etc/artex-insbhrs/ca.crt ] && [ -w /usr/local/share/ca-certificates ]; then\n  cp /etc/artex-insbhrs/ca.crt /usr/local/share/ca-certificates/artex-insbhrs-mitm-ca.crt\n  update-ca-certificates >/dev/null 2>&1 || true\nfi\n' > /usr/local/bin/artex-insbhrs-update-ca.sh \
+    && chmod +x /usr/local/bin/artex-insbhrs-update-ca.sh
 
-# Non-root runtime user (UID/GID 1000, aligned with the ARTEX_SANDBOX_USER default).
+# Non-root runtime user (UID/GID 1000, aligned with the ARTEX_INSBHRS_SANDBOX_USER default).
 RUN groupadd -g 1000 sandbox \
     && useradd -u 1000 -g 1000 -m -s /bin/bash sandbox \
     && chown -R 1000:1000 /workspace

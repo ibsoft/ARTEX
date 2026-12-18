@@ -21,10 +21,10 @@ import (
 )
 
 const (
-	labelManaged  = "artex.managed"
-	labelInstance = "artex.instance"
-	labelScope    = "artex.scope"
-	labelOwnerID  = "artex.owner_id"
+	labelManaged  = "artex-insbhrs.managed"
+	labelInstance = "artex-insbhrs.instance"
+	labelScope    = "artex-insbhrs.scope"
+	labelOwnerID  = "artex-insbhrs.owner_id"
 
 	defaultMaxExecOutput = 1 << 20 // 1 MiB
 	statsCacheTTL        = 10 * time.Second
@@ -171,7 +171,7 @@ func (m *Manager) SetProxyConfig(proxyURL, caCertPath string) {
 	}
 }
 
-// SetSystemCABundlePath sets the host path to the merged system + ARTEX MITM CA
+// SetSystemCABundlePath sets the host path to the merged system + ARTEX-InsBhrs MITM CA
 // bundle mounted read-only into sandbox containers at /etc/ssl/certs/ca-certificates.crt.
 func (m *Manager) SetSystemCABundlePath(bundlePath string) {
 	if m == nil {
@@ -277,9 +277,9 @@ func (m *Manager) IsSandboxSourceIP(remoteAddr string) bool {
 	m.netCIDRMu.RLock()
 	defer m.netCIDRMu.RUnlock()
 	// The bridge gateway address belongs to the host, never to a sandbox container.
-	// Some Docker versions (e.g. 28.x) route a published port to the artex endpoint on
+	// Some Docker versions (e.g. 28.x) route a published port to the artex-insbhrs endpoint on
 	// the sandbox bridge, so host-local requests to 127.0.0.1:8787 (update.sh health
-	// check, artex-gateway policy sync) arrive with this source address.
+	// check, artex-insbhrs-gateway policy sync) arrive with this source address.
 	for _, gw := range m.gatewayIPs {
 		if gw.Equal(ip) {
 			return false
@@ -476,7 +476,7 @@ func (m *Manager) ReconcileOnStartup(ctx context.Context, validTaskIDs, validSes
 	}
 	cfg := m.Config()
 	if cfg.DockerProxyNeedsUpgrade() {
-		log.Printf("[sandbox] warning: ARTEX_DOCKER_PROXY_TOKEN is not set; run ./update.sh --upgrade on the host to switch to the hardened authenticating docker-socket-proxy")
+		log.Printf("[sandbox] warning: ARTEX_INSBHRS_DOCKER_PROXY_TOKEN is not set; run ./update.sh --upgrade on the host to switch to the hardened authenticating docker-socket-proxy")
 	}
 	if err := m.docker.Ping(ctx); err != nil {
 		return fmt.Errorf("docker ping failed (%s): %w", cfg.DockerHost, err)
@@ -581,7 +581,7 @@ func (m *Manager) recordNetworkCIDRs(netInfo *dockerNetworkInspect) {
 		m.gatewayIP = gateway
 	}
 	m.netCIDRMu.Unlock()
-	// attached directly to artex-sandbox (eliminates bridge SNAT so the proxy
+	// attached directly to artex-insbhrs-sandbox (eliminates bridge SNAT so the proxy
 	// observes each sandbox container's real source IP). Fall back to the
 	// bridge gateway on single-network setups.
 	proxyHost := detectLocalIPInSubnets(cidrs)
@@ -738,8 +738,8 @@ func (m *Manager) Ensure(ctx context.Context, t Target) (string, error) {
 		"TEMP=/tmp",
 		"TMP=/tmp",
 		"TERM=dumb",
-		"ARTEX_SANDBOX=1",
-		"ARTEX_WORKSPACE=" + ContainerWorkDir,
+		"ARTEX_INSBHRS_SANDBOX=1",
+		"ARTEX_INSBHRS_WORKSPACE=" + ContainerWorkDir,
 	}
 	if cfg.AllowNetRaw {
 		baseEnv = append(baseEnv, "NMAP_PRIVILEGED=1")
@@ -1225,7 +1225,7 @@ func (m *Manager) Exec(ctx context.Context, t Target, spec ExecSpec) ExecResult 
 	cmd := spec.Cmd
 	var pgidFile string
 	if spec.KillOnAbort && len(cmd) > 0 {
-		pgidFile = "/tmp/.artex-pgid-" + randomToken(8)
+		pgidFile = "/tmp/.artex-insbhrs-pgid-" + randomToken(8)
 		cmd = wrapPGIDCommand(pgidFile, spec.Cmd)
 	}
 
@@ -1343,7 +1343,7 @@ func (m *Manager) ExecStream(ctx context.Context, t Target, spec ExecSpec) (*Str
 		}
 	}
 
-	pgidFile := "/tmp/.artex-stream-" + randomToken(8)
+	pgidFile := "/tmp/.artex-insbhrs-stream-" + randomToken(8)
 	cmd := wrapPGIDCommand(pgidFile, spec.Cmd)
 
 	execID, err := m.docker.ExecCreate(ctx, containerID, dockerExecCreateReq{

@@ -209,7 +209,7 @@ export function ContainerRoutesTab({
               </Badge>
             </CardTitle>
             <CardDescription className="mt-1">
-              {"artex-gateway transparently intercepts all sandbox TCP, DNS, and UDP egress at the bridge layer to prevent proxy-env bypass."}
+              {"artex-insbhrs-gateway transparently intercepts all sandbox TCP, DNS, and UDP egress at the bridge layer to prevent proxy-env bypass."}
             </CardDescription>
           </div>
           <Button size="sm" variant="outline" onClick={() => void onRefresh()}>
@@ -278,7 +278,7 @@ export function ContainerRoutesTab({
           {gw?.last_seen ? (
             <p className="font-mono text-muted-foreground text-xs">
               {"Gateway ID: "}
-              {gw.gateway_id || "artex-gateway"} · {"Last heartbeat: "}
+              {gw.gateway_id || "artex-insbhrs-gateway"} · {"Last heartbeat: "}
               {new Date(gw.last_seen).toLocaleString(locale)}
             </p>
           ) : null}

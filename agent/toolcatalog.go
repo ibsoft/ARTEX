@@ -44,7 +44,7 @@ type ToolSeed struct {
 // documentation lives in Prompt() (this table only overrides Description(), which
 // would be a misleading half-override). Not seeded → no DB row → ToolResolve
 // lets them through unchanged, the behaviour is the same as before. Only the
-// domain tools of artex itself are managed in the table.
+// domain tools of artex-insbhrs itself are managed in the table.
 func builtinToolsByAgent() map[string][]actool.CoreTool {
 	ts := NewToolSet(nil, "")
 	return map[string][]actool.CoreTool{

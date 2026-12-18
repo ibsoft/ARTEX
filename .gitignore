@@ -40,14 +40,14 @@ Thumbs.db
 .claude/
 
 # Single-binary build artifact with the embedded frontend
-/artex
+/artex-insbhrs
 # Intermediate artifacts left next to the executable by the one-click updater
 # (staged file / backup / failed version / upgrade marker)
-/artex.new
-/artex.new.sha256
-/artex.old
-/artex.failed
-/artex.upgrade.json
+/artex-insbhrs.new
+/artex-insbhrs.new.sha256
+/artex-insbhrs.old
+/artex-insbhrs.failed
+/artex-insbhrs.upgrade.json
 /server/webui/dist/
 /dist/
 
@@ -57,7 +57,7 @@ Thumbs.db
 # Local environment and upgrade/rollback snapshots produced by the Docker deployment
 # (contain passwords/keys/database backups, never committed)
 .env
-.artex-deploy/
+.artex-insbhrs-deploy/
 # Event logs produced by scheduler runs/simulations (test artifacts, not committed)
 *-events.csv
 

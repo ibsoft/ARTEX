@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 )
 
 // CRUD for the per-task asset block/allow rules. A rule belongs to a task_id and

@@ -85,7 +85,7 @@ func TestProxySSRFGuardBlocksLoopbackHTTPAndConnect(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("status=%d body=%s", resp.StatusCode, body)
 	}
-	if !strings.Contains(string(body), "blocked by ARTEX proxy SSRF guard") {
+	if !strings.Contains(string(body), "blocked by ARTEX-InsBhrs proxy SSRF guard") {
 		t.Fatalf("body=%s", body)
 	}
 	if hits.Load() != 0 {

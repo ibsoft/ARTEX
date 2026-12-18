@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	EnvToolMemoryLimitMB = "ARTEX_TOOL_MEMORY_LIMIT_MB"
-	EnvToolTimeoutS      = "ARTEX_TOOL_TIMEOUT_S"
-	EnvToolPidsLimit     = "ARTEX_TOOL_PIDS_LIMIT"
-	EnvToolCgroupParent  = "ARTEX_TOOL_CGROUP_PARENT"
+	EnvToolMemoryLimitMB = "ARTEX_INSBHRS_TOOL_MEMORY_LIMIT_MB"
+	EnvToolTimeoutS      = "ARTEX_INSBHRS_TOOL_TIMEOUT_S"
+	EnvToolPidsLimit     = "ARTEX_INSBHRS_TOOL_PIDS_LIMIT"
+	EnvToolCgroupParent  = "ARTEX_INSBHRS_TOOL_CGROUP_PARENT"
 
 	DefaultToolMemoryLimitMB = 2048
 	DefaultToolTimeoutS      = 120

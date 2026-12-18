@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 
 import { localizedError } from "./errors";
 
-// Only recognize messages owned by ARTEX. Provider responses remain verbatim.
+// Only recognize messages owned by ARTEX-InsBhrs. Provider responses remain verbatim.
 const messages: Record<string, string> = {
   "Invalid channel type": "notify.runtime.invalidKind",
   "Channel name is required": "notify.runtime.nameMissing",

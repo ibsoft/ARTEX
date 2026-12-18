@@ -17,11 +17,11 @@ import (
 // smokeEnv lets the child process started by the smoke test skip Bootstrap.
 //
 // Strictly speaking, leaving it out would not break anything: the child's
-// os.Executable() is artex.new, so every derived path carries the .new prefix
+// os.Executable() is artex-insbhrs.new, so every derived path carries the .new prefix
 // and never touches the real upgrade files. Relying on that coincidence is
 // too fragile though; the explicit short-circuit is obvious at a glance and
 // also saves the child one pointless disk probe.
-const smokeEnv = "ARTEX_SELFUPDATE_SMOKE"
+const smokeEnv = "ARTEX_INSBHRS_SELFUPDATE_SMOKE"
 
 // Action is the instruction Bootstrap gives to main.
 type Action int
@@ -49,7 +49,7 @@ type State struct {
 //
 // Three situations:
 //
-//	(1) a staged artex.new exists -> verify + smoke test; on success swap it in
+//	(1) a staged artex-insbhrs.new exists -> verify + smoke test; on success swap it in
 //	    and ask for a restart, on failure discard it and keep running the old
 //	    build
 //	(2) only the marker file is left -> the swap just happened, count one

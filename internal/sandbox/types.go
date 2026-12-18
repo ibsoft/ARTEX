@@ -34,9 +34,9 @@ const (
 const ContainerWorkDir = "/workspace"
 
 // ContainerCACertPath is where the recording MITM proxy CA cert is mounted read-only.
-const ContainerCACertPath = "/etc/artex/ca.crt"
+const ContainerCACertPath = "/etc/artex-insbhrs/ca.crt"
 
-// ContainerSystemCABundlePath is where the merged system + ARTEX MITM CA bundle
+// ContainerSystemCABundlePath is where the merged system + ARTEX-InsBhrs MITM CA bundle
 // is mounted read-only so static Go binaries and system TLS libraries trust the
 // recording proxy without needing root or runtime update-ca-certificates (#218 Phase 3).
 const ContainerSystemCABundlePath = "/etc/ssl/certs/ca-certificates.crt"
@@ -97,34 +97,34 @@ type RuntimeOverrides struct {
 
 // ConfigFromEnv builds a Config from environment variables with safe defaults.
 func ConfigFromEnv(dataDir, caCertPath string) Config {
-	mode := Mode(strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_MODE"))))
+	mode := Mode(strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_MODE"))))
 	if mode != ModeDocker {
 		mode = ModeLocal
 	}
-	dockerHost := strings.TrimSpace(os.Getenv("ARTEX_DOCKER_HOST"))
+	dockerHost := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_DOCKER_HOST"))
 	if dockerHost == "" {
 		dockerHost = strings.TrimSpace(os.Getenv("DOCKER_HOST"))
 	}
 	if dockerHost == "" {
 		dockerHost = "unix:///var/run/docker.sock"
 	}
-	hostDataDir := strings.TrimSpace(os.Getenv("ARTEX_HOST_DATA_DIR"))
+	hostDataDir := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_HOST_DATA_DIR"))
 	if hostDataDir == "" {
 		hostDataDir = dataDir
 	}
-	image := strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_IMAGE"))
+	image := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_IMAGE"))
 	if image == "" {
-		image = "ruoji6/artex-sandbox:latest"
+		image = "ruoji6/artex-insbhrs-sandbox:latest"
 	}
-	network := strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_NETWORK"))
+	network := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_NETWORK"))
 	if network == "" {
-		network = "artex-sandbox"
+		network = "artex-insbhrs-sandbox"
 	}
-	user := strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_USER"))
+	user := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_USER"))
 	if user == "" {
 		user = "1000:1000"
 	}
-	instanceID := strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_INSTANCE"))
+	instanceID := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_INSTANCE"))
 	if instanceID == "" {
 		sum := sha256.Sum256([]byte(filepath.Clean(hostDataDir)))
 		instanceID = hex.EncodeToString(sum[:4])
@@ -132,25 +132,25 @@ func ConfigFromEnv(dataDir, caCertPath string) Config {
 	return Config{
 		Mode:               mode,
 		DockerHost:         dockerHost,
-		DockerToken:        strings.TrimSpace(os.Getenv("ARTEX_DOCKER_PROXY_TOKEN")),
+		DockerToken:        strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_DOCKER_PROXY_TOKEN")),
 		Image:              image,
 		Network:            network,
-		Runtime:            strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_RUNTIME")),
+		Runtime:            strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_RUNTIME")),
 		DataDir:            filepath.Clean(dataDir),
 		HostDataDir:        filepath.Clean(hostDataDir),
-		ProxyURL:           strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_PROXY_URL")),
+		ProxyURL:           strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_PROXY_URL")),
 		CACertPath:         strings.TrimSpace(caCertPath),
-		TransparentGateway: envBool("ARTEX_SANDBOX_TRANSPARENT", true),
-		GatewayDNSIP:       strings.TrimSpace(os.Getenv("ARTEX_SANDBOX_DNS")),
-		MemoryMB:           envInt("ARTEX_SANDBOX_MEMORY_MB", 2048, 256),
-		CPUs:               envFloat("ARTEX_SANDBOX_CPUS", 2.0, 0.25),
-		PidsLimit:          envInt("ARTEX_SANDBOX_PIDS_LIMIT", 256, 32),
-		ShmSizeMB:          envInt("ARTEX_SANDBOX_SHM_MB", 512, 64),
-		TmpSizeMB:          envInt("ARTEX_SANDBOX_TMP_MB", 512, 64),
+		TransparentGateway: envBool("ARTEX_INSBHRS_SANDBOX_TRANSPARENT", true),
+		GatewayDNSIP:       strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_SANDBOX_DNS")),
+		MemoryMB:           envInt("ARTEX_INSBHRS_SANDBOX_MEMORY_MB", 2048, 256),
+		CPUs:               envFloat("ARTEX_INSBHRS_SANDBOX_CPUS", 2.0, 0.25),
+		PidsLimit:          envInt("ARTEX_INSBHRS_SANDBOX_PIDS_LIMIT", 256, 32),
+		ShmSizeMB:          envInt("ARTEX_INSBHRS_SANDBOX_SHM_MB", 512, 64),
+		TmpSizeMB:          envInt("ARTEX_INSBHRS_SANDBOX_TMP_MB", 512, 64),
 		User:               user,
-		AllowNetRaw:        envBool("ARTEX_SANDBOX_ALLOW_NET_RAW", true),
-		AutoStopOnComplete: envBool("ARTEX_SANDBOX_AUTO_STOP", true),
-		SessionIdleMinutes: envInt("ARTEX_SANDBOX_SESSION_IDLE_MIN", 20, 1),
+		AllowNetRaw:        envBool("ARTEX_INSBHRS_SANDBOX_ALLOW_NET_RAW", true),
+		AutoStopOnComplete: envBool("ARTEX_INSBHRS_SANDBOX_AUTO_STOP", true),
+		SessionIdleMinutes: envInt("ARTEX_INSBHRS_SANDBOX_SESSION_IDLE_MIN", 20, 1),
 		InstanceID:         instanceID,
 	}
 }
@@ -314,13 +314,13 @@ func TargetFrom(ctx context.Context) (Target, bool) {
 // ContainerName returns a deterministic, Docker-safe container name for target.
 func (c Config) ContainerName(t Target) string {
 	cleanID := sanitizeToken(t.OwnerID)
-	return fmt.Sprintf("artex-sbx-%s-%s-%s", c.InstanceID, string(t.Scope), cleanID)
+	return fmt.Sprintf("artex-insbhrs-sbx-%s-%s-%s", c.InstanceID, string(t.Scope), cleanID)
 }
 
-// DockerProxyNeedsUpgrade reports whether ARTEX is running in Docker sandbox mode
+// DockerProxyNeedsUpgrade reports whether ARTEX-InsBhrs is running in Docker sandbox mode
 // against a remote/TCP Docker proxy (e.g. legacy unauthenticated docker-socket-proxy)
-// without ARTEX_DOCKER_PROXY_TOKEN configured. Once the operator runs host upgrade
-// (./update.sh --upgrade), ARTEX_DOCKER_PROXY_TOKEN is populated and this returns false.
+// without ARTEX_INSBHRS_DOCKER_PROXY_TOKEN configured. Once the operator runs host upgrade
+// (./update.sh --upgrade), ARTEX_INSBHRS_DOCKER_PROXY_TOKEN is populated and this returns false.
 func (c Config) DockerProxyNeedsUpgrade() bool {
 	if c.Mode != ModeDocker || strings.TrimSpace(c.DockerToken) != "" {
 		return false

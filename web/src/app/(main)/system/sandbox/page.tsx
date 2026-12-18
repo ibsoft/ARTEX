@@ -432,7 +432,7 @@ export default function SandboxPage() {
               {"Upgrade to Sandbox Edition"}
             </CardTitle>
             <CardDescription>
-              {"In-app updates only replace the artex binary inside the container and cannot start docker-socket-proxy, artex-gateway, or isolated sandbox containers. Run the following commands on the host in your deployment directory to switch:"}
+              {"In-app updates only replace the artex-insbhrs binary inside the container and cannot start docker-socket-proxy, artex-insbhrs-gateway, or isolated sandbox containers. Run the following commands on the host in your deployment directory to switch:"}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3.5">
@@ -491,7 +491,7 @@ export default function SandboxPage() {
             </div>
 
             <p className="text-muted-foreground text-xs leading-relaxed">
-              {"Preserves PostgreSQL data, ./data, and ./skills, and starts 4 services (postgres, docker-socket-proxy, artex, artex-gateway). This switch is irreversible but significantly improves isolation security; refresh this page after upgrading."}
+              {"Preserves PostgreSQL data, ./data, and ./skills, and starts 4 services (postgres, docker-socket-proxy, artex-insbhrs, artex-insbhrs-gateway). This switch is irreversible but significantly improves isolation security; refresh this page after upgrading."}
             </p>
           </CardContent>
         </Card>
@@ -881,7 +881,7 @@ export default function SandboxPage() {
                         formDirtyRef.current = true;
                         setImage(e.target.value);
                       }}
-                      placeholder="ruoji6/artex-sandbox:latest"
+                      placeholder="ruoji6/artex-insbhrs-sandbox:latest"
                     />
                   </div>
                   <div className="space-y-1">

@@ -72,7 +72,7 @@ import {
   UNASSIGNED_TASK,
 } from "./_components/findings-table";
 
-const FINDING_LIST_PREFERENCE_KEY = "artex_finding_list_preferences";
+const FINDING_LIST_PREFERENCE_KEY = "artex_insbhrs_finding_list_preferences";
 
 // The list views: flat = one big table across all tasks (the default); grouped =
 // collapsed groups per task; asset = the asset tree on the left plus the findings

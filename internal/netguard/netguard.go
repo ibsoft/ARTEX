@@ -1,9 +1,9 @@
 // Package netguard applies the recording proxy's SSRF policy to connections the
-// ARTEX control plane dials DIRECTLY on an agent's behalf (WebFetch's no-proxy
+// ARTEX-InsBhrs control plane dials DIRECTLY on an agent's behalf (WebFetch's no-proxy
 // path and its direct fallback, custom HTTP tools without a proxy).
 //
 // Those requests originate inside the control-plane container, which sits on
-// artex-internal next to postgres, docker-socket-proxy and its own :8787 API;
+// artex-insbhrs-internal next to postgres, docker-socket-proxy and its own :8787 API;
 // without this guard an agent could reach them by URL even though the sandbox
 // and the recording proxy are locked down.
 package netguard
@@ -40,7 +40,7 @@ func active() CheckFunc {
 }
 
 // ErrBlocked wraps every policy denial.
-var ErrBlocked = errors.New("destination blocked by ARTEX egress policy")
+var ErrBlocked = errors.New("destination blocked by ARTEX-InsBhrs egress policy")
 
 // lookupIPAddr is swappable for tests.
 var lookupIPAddr = net.DefaultResolver.LookupIPAddr

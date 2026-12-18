@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 )
 func TestChatMentionScheduleParsing(t *testing.T) {
 	refs, err := parseChatMentions("please update @[\u8ba1\u5212\u4efb\u52a1#3 night scan] and @[schedule#3 duplicate] as well as @[schedule#9 emergency retest] and @[\u8ba1\u5212#12 weekend inspection]")
@@ -29,9 +29,9 @@ func TestChatMentionScheduleParsing(t *testing.T) {
 
 
 func TestChatScheduleToolsAndServerClock(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("ARTEX_PG_DSN"))
+	dsn := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_PG_DSN"))
 	if dsn == "" {
-		t.Skip("requires ARTEX_PG_DSN")
+		t.Skip("requires ARTEX_INSBHRS_PG_DSN")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

@@ -15,15 +15,15 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex-insbhrs/db"
 	"sync/atomic"
 	"testing"
 
-	"github.com/Autumn-27/artex/traffic"
+	"github.com/Autumn-27/artex-insbhrs/traffic"
 )
 
 func TestContainerProxyPoolModeAndRotation(t *testing.T) {
-	t.Setenv("ARTEX_GATEWAY_TOKEN", "gw-tok-pool-test")
+	t.Setenv("ARTEX_INSBHRS_GATEWAY_TOKEN", "gw-tok-pool-test")
 
 	m := &Manager{
 		tasks: map[string]*Task{},
@@ -77,7 +77,7 @@ func TestContainerProxyPoolModeAndRotation(t *testing.T) {
 
 	fetchSnap := func() traffic.GatewayPolicySnapshot {
 		polReq := httptest.NewRequest(http.MethodGet, "/api/internal/gateway/policy?gateway_id=gw-1", nil)
-		polReq.Header.Set("X-Artex-Gateway-Token", "gw-tok-pool-test")
+		polReq.Header.Set("X-Artex-InsBhrs-Gateway-Token", "gw-tok-pool-test")
 		polRec := httptest.NewRecorder()
 		s.getGatewayPolicy(polRec, polReq)
 		if polRec.Code != http.StatusOK {
@@ -343,9 +343,9 @@ func TestRealHTTPProxyRoutingPerContainer(t *testing.T) {
 }
 
 func TestProxyScheduleAndTaskMentionWithPostgres(t *testing.T) {
-	dsn := strings.TrimSpace(os.Getenv("ARTEX_PG_DSN"))
+	dsn := strings.TrimSpace(os.Getenv("ARTEX_INSBHRS_PG_DSN"))
 	if dsn == "" {
-		t.Skip("requires ARTEX_PG_DSN")
+		t.Skip("requires ARTEX_INSBHRS_PG_DSN")
 	}
 	pg, err := db.Open(dsn)
 	if err != nil {

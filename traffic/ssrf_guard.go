@@ -10,7 +10,7 @@ import (
 )
 
 // SSRFGuardConfig controls which destinations the recording proxy refuses to dial.
-// Loopback, link-local / cloud metadata, and ARTEX's own internal services are
+// Loopback, link-local / cloud metadata, and ARTEX-InsBhrs's own internal services are
 // always blocked when the guard is enabled. Private RFC1918 networks are allowed
 // by default so authorized internal pentests keep working, and can be blocked by
 // setting BlockPrivate=true.
@@ -20,12 +20,12 @@ type SSRFGuardConfig struct {
 	BlockedHosts []string
 	BlockedCIDRs []*net.IPNet
 	// InfraIPs are machines that also host ordinary scan targets (for example the
-	// ARTEX host LAN address, where :18080 may be in scope). Every port on those
+	// ARTEX-InsBhrs host LAN address, where :18080 may be in scope). Every port on those
 	// addresses stays reachable except AdminPorts, which would reach this process.
 	InfraIPs   []net.IP
 	AdminPorts []int
 	// HostNetworkMode should be set when the guard runs in the Docker host's
-	// network namespace (artex-gateway): local host interface IPs are protected
+	// network namespace (artex-insbhrs-gateway): local host interface IPs are protected
 	// on AdminPorts (via InfraIPs) rather than blocked on every port, and the
 	// host's LAN router is not treated as a Docker bridge hairpin address.
 	HostNetworkMode bool
@@ -116,10 +116,10 @@ func newSSRFGuard(cfg SSRFGuardConfig) *ssrfGuard {
 	for _, ip := range g.infraIPs {
 		infraSet[ip.String()] = struct{}{}
 	}
-	// Protect local interface IPs. Inside the ARTEX container, block all ports on
+	// Protect local interface IPs. Inside the ARTEX-InsBhrs container, block all ports on
 	// container IPs (unless explicitly listed in InfraIPs). In host network mode
-	// (artex-gateway), protect all host interface IPs on AdminPorts via infraIPs
-	// so ARTEX :8787/:8788 stay unreachable while other host LAN ports remain scannable.
+	// (artex-insbhrs-gateway), protect all host interface IPs on AdminPorts via infraIPs
+	// so ARTEX-InsBhrs :8787/:8788 stay unreachable while other host LAN ports remain scannable.
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, a := range addrs {
 			ipnet, ok := a.(*net.IPNet)
@@ -251,7 +251,7 @@ func (g *ssrfGuard) checkInfraPort(ip net.IP, port string) string {
 	ip = normalizeIP(ip)
 	for _, infra := range g.infraIPs {
 		if infra.Equal(ip) {
-			return fmt.Sprintf("ARTEX admin port %s on %s is blocked", port, ip.String())
+			return fmt.Sprintf("ARTEX-InsBhrs admin port %s on %s is blocked", port, ip.String())
 		}
 	}
 	return ""
