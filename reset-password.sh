@@ -20,7 +20,7 @@
 #                                               # and prompts for the new password
 #   ./reset-password.sh -p 'NewPass!'            # local, with the new password given directly
 #   ./reset-password.sh --dsn postgres://u:p@h:5432/artex-insbhrs
-#   ./reset-password.sh -H 127.0.0.1 -P 5433 -U autopentest -W pass -d artex-insbhrs
+#   ./reset-password.sh -H 127.0.0.1 -P 5433 -U artex-insbhrs -W pass -d artex-insbhrs
 #   ./reset-password.sh -m docker                # docker deployment (reads POSTGRES_* from .env)
 #   ./reset-password.sh -m docker -c pg-container-name --exec docker
 #

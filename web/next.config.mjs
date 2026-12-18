@@ -71,9 +71,9 @@ const nextConfig = {
           images: { unoptimized: true },
         }
       : {
-          // Development: reverse proxy /api/* to the Go backend (:8787 by default, it can be overridden with AUTOPENTEST_API).
+          // Development: reverse proxy /api/* to the Go backend (:8787 by default, it can be overridden with ARTEX_INSBHRS_API).
           async rewrites() {
-            const backend = process.env.AUTOPENTEST_API ?? "http://localhost:8787";
+            const backend = process.env.ARTEX_INSBHRS_API ?? "http://localhost:8787";
             return [{ source: "/api/:path*", destination: `${backend}/api/:path*` }];
           },
         }),
