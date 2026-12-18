@@ -62,14 +62,19 @@ function writeDismissed(dismissed: boolean) {
       window.sessionStorage.removeItem(DISMISS_KEY);
     }
   } catch {
-    // 忽略受限环境下的 sessionStorage 异常。
+    // Ignore the sessionStorage exceptions of a restricted environment.
   }
 }
 
 /**
- * 仅当处于 Docker 沙箱模式且仍在使用旧版无认证 docker-socket-proxy（未配置 ARTEX_DOCKER_PROXY_TOKEN）时弹出。
- * 例如老用户通过页面内「一键更新」热升级主程序后，引导其在宿主机执行一次升级命令以切换至认证代理并安装防火墙规则；
- * 宿主机升级完成后 ARTEX_DOCKER_PROXY_TOKEN 自动就位，后端返回 docker_proxy_needs_upgrade=false，本弹窗不再出现。
+ * It is only shown when the Docker sandbox mode is active and the old
+ * unauthenticated docker-socket-proxy is still in use (ARTEX_DOCKER_PROXY_TOKEN is
+ * not configured).
+ * For example, after an old user hot-upgrades the main program with the "one-click
+ * update" of the page, they are guided to run an upgrade command once on the host to
+ * switch to the authenticated proxy and to install the firewall rules;
+ * after the host upgrade ARTEX_DOCKER_PROXY_TOKEN is in place, the backend returns
+ * docker_proxy_needs_upgrade=false and this dialog no longer appears.
  */
 export function DockerProxyUpgradeDialog() {
       const [open, setOpen] = React.useState(false);
@@ -94,7 +99,7 @@ export function DockerProxyUpgradeDialog() {
         }
       })
       .catch(() => {
-        // 静默忽略检查失败，避免打扰正常使用。
+        // The failed check is silently ignored to avoid disturbing the normal use.
       });
     return () => {
       alive = false;

@@ -2889,7 +2889,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
     const detail = mockInterceptDetails[id];
     if (detail) {
       detail.effective_action = b.decision === "allowed" ? "allow" : "deny";
-      detail.decision_reason = b.decision === "allowed" ? "Manually allowed" : "Manually denied";
+      detail.decision_reason = b.decision === "allowed" ? "manually allowed execution" : "manually denied execution";
       detail.execution_status = b.decision === "allowed" ? "unknown" : "not_executed";
       detail.output = b.decision === "allowed" ? "Demo mode did not run the tool." : "";
     }

@@ -165,21 +165,21 @@ let basicAuthProbe: Promise<void> | null = null;
 // Basic credentials without replacing an API request's Bearer authorization.
 // Keep the admin token and collapse concurrent failures into one reload.
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  if (basicAuthReloading) throw new Error("访问验证已过期，正在重新验证");
+  if (basicAuthReloading) throw new Error("The access check has expired, re-verifying");
   const response = await fetch(input, init);
-  if (basicAuthReloading) throw new Error("访问验证已过期，正在重新验证");
+  if (basicAuthReloading) throw new Error("The access check has expired, re-verifying");
   if (response.status === 401 && response.headers.get("X-Artex-Auth") === "basic") {
     basicAuthReloading = true;
     window.location.reload();
-    throw new Error("访问验证已过期，正在重新验证");
+    throw new Error("The access check has expired, re-verifying");
   }
   return response;
 }
 
 export interface BackupStatus {
-  // 已上传、等待重启时恢复的备份。
+  // A backup that was uploaded and waits for the restore that happens on the next restart.
   pending: boolean;
-  // 本次启动时执行的恢复结果；未执行恢复时为 null。
+  // The restore result of the current startup; null when no restore ran.
   last_restore: {
     id?: string;
     applied: boolean;
@@ -198,7 +198,7 @@ export interface McpServerSettings {
   basic_auth_enabled: boolean;
   allowed_ips: string[];
   trusted_proxies: string[];
-  // 服务端按 /mcp 的同一套规则解析出的、当前管理员请求的来源地址。
+  // The source address of the current admin request, resolved with the same rules the server uses for /mcp.
   client_ip?: string;
 }
 
@@ -261,7 +261,7 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!r.ok) {
-    const fallback = r.status === 401 ? "未授权" : `${init?.method ?? "GET"} ${path}: ${r.status}`;
+    const fallback = r.status === 401 ? "Unauthorized" : `${init?.method ?? "GET"} ${path}: ${r.status}`;
     let message = fallback;
     let code: string | undefined = r.status === 401 ? "unauthorized" : undefined;
     let params: Record<string, unknown> | undefined;
@@ -306,25 +306,25 @@ export async function http<T>(path: string, init?: RequestInit): Promise<T> {
 // Token is appended as ?token= because SSE can't carry cookies cross-origin.
 // mockReport returns a canned Markdown report for the demo.
 function mockReport(_task?: string): string {
-  return `# ARTEX 渗透测试报告 — Acme Corp
+  return `# ARTEX Penetration Test Report — Acme Corp
 
-## 概览
-- 范围：acme.com（含 www / admin / api / shop / vpn 子域）
-- 已确认发现：6 项（高危 3 · 中危 3 · 低危 2）
-- 引擎模式：exploring
+## Overview
+- Scope: acme.com (including the www / admin / api / shop / vpn subdomains)
+- Confirmed findings: 6 (high 3 · medium 3 · low 2)
+- Engine mode: exploring
 
-## 关键发现
-1. **[高] 后台默认口令** admin.acme.com admin/admin123 → 可完全接管后台。
-2. **[高] SQL 注入** www.acme.com/search?q= → 可读取 acme_prod 库。
-3. **[高] IDOR** api.acme.com/v1/orders?id= → 可越权读取他人订单（含手机号/地址）。
-4. **[中] 反射型 XSS**、**暴露 .git 源码**、**登录无速率限制**。
+## Key findings
+1. **[High] Default admin credentials** admin.acme.com admin/admin123 → allows a full takeover of the admin panel.
+2. **[High] SQL injection** www.acme.com/search?q= → allows reading the acme_prod database.
+3. **[High] IDOR** api.acme.com/v1/orders?id= → allows reading other users' orders (including phone numbers and addresses).
+4. **[Medium] Reflected XSS**, **exposed .git source**, **no rate limiting on sign-in**.
 
-## 建议
-- 后台强制改密 + 启用 MFA、封禁默认口令。
-- search 接口参数化查询、输出编码。
-- API 增加对象级授权校验（IDOR）、更换强 JWT 密钥。
+## Recommendations
+- Force a password change in the admin panel + enable MFA, and block the default credentials.
+- Use parameterized queries and output encoding on the search endpoint.
+- Add object-level authorization checks to the API (IDOR) and rotate the JWT secret.
 
-> （demo）本报告由 mock 数据生成，仅用于界面演示。`;
+> (demo) This report is generated from mock data and is only used for the interface demo.`;
 }
 
 export function sseUrl(path: string): string {
@@ -380,8 +380,9 @@ function normalizeProxyPool<T extends { entries: ProxyPoolEntry[]; switch_log: P
 
 const tq = (task?: string, sep: "?" | "&" = "?") => (task ? `${sep}task=${encodeURIComponent(task)}` : "");
 
-// findingFilterParams 把发现页的筛选条件序列化成 query string。列表 / 分组 /
-// 资产树 / 导出共用同一份,新增筛选项只改这里(后端也只解析这一份)。
+// findingFilterParams serializes the findings page filters into a query string. The
+// list, the groups, the asset tree and the export all share this one set, so a new
+// filter only has to be added here (the backend parses this one set as well).
 function findingFilterParams(q: Omit<FindingQuery, "page" | "pageSize">): URLSearchParams {
   const p = new URLSearchParams();
   if (q.severity && q.severity !== "all") p.set("severity", q.severity);
@@ -444,16 +445,19 @@ function schedulePayload(input: ScheduleInput) {
 }
 
 export const api = {
-  // 健康检查受可选 Basic Auth 保护且不返回应用名称或版本；版本号仅向已登录管理员提供。
+  // The health check is protected by the optional Basic Auth and returns neither the
+  // application name nor the version; the version is only served to signed-in admins.
   health: () => get<{ ok: boolean }>("/health"),
   version: () => http<{ version: string }>("/version", { cache: "no-store" }),
   systemMetrics: () => get<SystemMetrics>("/system/metrics"),
 
-  // ---- 一键备份 / 恢复 ----
+  // ---- one-click backup / restore ----
   backupStatus: () => get<BackupStatus>("/system/backup/status"),
-  // 备份包可能有数 GB：与任务文件下载一样先 HEAD 校验登录，再交给浏览器直接落盘（cookie 鉴权），不读进内存。
+  // The backup archive can be several GB: like the task file download, HEAD the URL
+  // to validate the sign-in first and then let the browser write it to disk directly
+  // (cookie auth), without buffering it in memory.
   downloadBackup: async () => {
-    if (MOCK) throw new ApiError("演示模式不支持备份与恢复", "demo_backup_disabled");
+    if (MOCK) throw new ApiError("The demo mode does not support backup and restore", "demo_backup_disabled");
     const token = getToken();
     const response = await apiFetch("/api/system/backup/export", {
       method: "HEAD",
@@ -582,11 +586,11 @@ export const api = {
       no_result_min_findings: input.noResultMinFindings ?? 1,
       no_result_min_severity: input.noResultMinSeverity ?? "",
       seed_first_intent: input.seedFirstIntent ?? false,
-      plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = 后端归一到默认 600(10min)
+      plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = the backend normalizes it to the default 600 (10 min)
       share_global_assets: input.shareGlobalAssets ?? false,
-      coverage_enabled: input.coverageEnabled ?? true, // 默认开;false=关闭资产覆盖度功能
-      worker_count: input.workerCount ?? 0, // 0 = 用全局默认 workers
-      intercept_rules: input.interceptRules ?? [], // 任务级资产拦截规则
+      coverage_enabled: input.coverageEnabled ?? true, // on by default; false disables the asset coverage feature
+      worker_count: input.workerCount ?? 0, // 0 = use the global default worker count
+      intercept_rules: input.interceptRules ?? [], // task-level asset interception rules
       schedule: input.schedule ? schedulePayload(input.schedule) : undefined,
       proxy_route: input.proxyRoute && input.proxyRoute.mode !== "inherit" ? input.proxyRoute : undefined,
     }),
@@ -642,7 +646,7 @@ export const api = {
   deleteTaskCategory: (id: number) => del<{ deleted: number }>(`/task-categories/${id}`),
   updateTaskCategory: (taskId: string, categoryId?: number) =>
     patch<Task>(`/tasks/${taskId}/category`, { category_id: categoryId ?? null }),
-  // categoryId 省略/undefined = 移出分类（后端收到 null）
+  // An omitted/undefined categoryId removes the task from its category (the backend receives null)
   updateTasksCategory: (taskIds: string[], categoryId?: number) =>
     post<{ items: BatchCategoryItem[]; category: TaskCategory | null }>("/tasks/category/batch", {
       task_ids: taskIds,
@@ -708,7 +712,8 @@ export const api = {
     intentId: string,
     action: "pause" | "resume" | "cancel",
     reason?: string,
-    // cancel 专用:soft(默认,假删除,意图置 deleted + 记删除原因)| hard(真删除,级联移除独占子孙)。
+    // cancel only: soft (default, soft delete, the intents are set to deleted and the
+    // reason recorded) | hard (real delete, cascading to the exclusive descendants).
     mode?: "soft" | "hard",
   ) =>
     post<{
@@ -724,62 +729,68 @@ export const api = {
       request_id: string;
     }>(`/tasks/${taskId}/intents/${intentId}/messages`, { message, request_id: requestId }),
   taskLLMResolution: (id: string) => get<TaskLLMResolutions>(`/tasks/${id}/llm/resolution`),
-  // 重跑一条没跑成功的意图(blocked/exhausted/stopped)：置回 open，worker 会重新认领、从头再跑。
+  // Rerun one intent that did not finish (blocked/exhausted/stopped): it is set back to
+  // open so a worker can claim it again and run it from the start.
   rerunIntent: (taskId: string, intentId: string) =>
     post<{ id: string; reopened: number }>(`/tasks/${taskId}/intents/${intentId}/rerun`),
-  // 批量重跑本任务全部 blocked 意图（一次网络/LLM 断连导致多条 blocked 时一键全部重试）。
+  // Rerun every blocked intent of this task in one go (a single network or LLM
+  // disconnect often blocks several intents at once).
   rerunBlocked: (taskId: string) => post<{ id: string; reopened: number }>(`/tasks/${taskId}/intents/rerun-blocked`),
   setActive: (id: string) => post<{ active: string }>("/active", { id }),
   // ---- stats ----
   stats: (task?: string) => get<Stats>(`/stats${tq(task)}`),
-  // 资产测试覆盖度(粗估，供参考)：范围内资产被 fact 碰过的占比 + 按类型的 总数/已测。
+  // Asset test coverage (a rough estimate for reference): the share of in-scope assets
+  // touched by a fact, plus the total/measured counts per type.
   taskCoverage: (id: string) =>
     get<{
-      enabled: boolean; // 资产覆盖度功能是否开启；false 时其余字段为零值
+      enabled: boolean; // whether the asset coverage feature is on; the other fields are zero when it is false
       scope_rows: number;
       denominator: number;
       tested: number;
       pct: number | null;
       by_type: { type: string; total: number; tested: number }[];
     }>(`/tasks/${id}/coverage`),
-  // 资产覆盖图：范围内全部资产 + 连接用的根域名/公司节点，含 tested/in_scope。
+  // The asset coverage graph: every in-scope asset plus the root domain/company nodes
+  // used for the links, with tested/in_scope flags.
   taskCoverageGraph: (id: string) => get<CoverageGraphData>(`/tasks/${id}/coverage-graph`),
   startTopologyMapping: (id: string) =>
     post<{ status: string; agent_key: string; conversation_id: number }>(`/tasks/${id}/topology-mapping`, {}),
   topologyMappingStatus: (id: string) =>
     get<{ running: boolean; conversation_id?: number }>(`/tasks/${id}/topology-mapping/status`),
-  // 全局 llm_usage 聚合（仪表盘新版 token 视图）：按 profile 总量 + 按天分桶。
+  // Global llm_usage aggregation (the new token view on the dashboard): the total per
+  // profile plus per-day buckets.
   usageStats: (days = 365) => get<UsageStats>(`/tokens/usage?days=${days}`),
-  // ---- 目标管理（总览）----
-  // 本任务全部目标（text/vulnclass/state）。
+  // ---- goal management (overview) ----
+  // All the goals of this task (text/vulnclass/state).
   taskGoals: (id: string) =>
     get<{ goals: TaskGoal[] | null }>(`/tasks/${id}/goals`).then((response) => ({ goals: arr(response.goals) })),
-  // 人工新增目标：写入图谱并通知 planner、复活任务。
+  // Add a goal by hand: it is written to the graph, the planner is notified and the task is revived.
   addGoal: (id: string, text: string, vulnclass?: string) =>
     post<TaskGoal>(`/tasks/${id}/goals`, { text, vulnclass: vulnclass ?? "" }),
-  // 人工修改目标文本（及 vulnclass）：通知 planner「由 old 变为 new」、复活任务。
+  // Change the goal text (and vulnclass) by hand: the planner is notified that it
+  // changed from old to new and the task is revived.
   updateGoal: (id: string, goalId: string, text: string, vulnclass?: string) =>
     patch<TaskGoal>(`/tasks/${id}/goals/${goalId}`, { text, vulnclass: vulnclass ?? "" }),
-  // 人工删除目标（硬删除）：通知 planner，删除不复活任务。
+  // Delete a goal by hand (hard delete): the planner is notified and the task is not revived.
   deleteGoal: (id: string, goalId: string) => del<{ ok: boolean }>(`/tasks/${id}/goals/${goalId}`),
 
-  // ---- 操作约束管理（总览）----
-  // 本任务全部操作约束（allow/deny）。
+  // ---- operation constraint management (overview) ----
+  // All the operation constraints of this task (allow/deny).
   taskConstraints: (id: string) =>
     get<{ constraints: TaskConstraint[] | null }>(`/tasks/${id}/constraints`).then((response) => ({
       constraints: arr(response.constraints),
     })),
-  // 新增约束（不通知 planner，下一轮规划自然读到）。
+  // Add a constraint (the planner is not notified and picks it up in the next planning round).
   addConstraint: (id: string, text: string, kind: TaskConstraint["kind"]) =>
     post<TaskConstraint>(`/tasks/${id}/constraints`, { text, kind }),
-  // 修改约束（文本 + allow/deny）。
+  // Change a constraint (text plus allow/deny).
   updateConstraint: (id: string, constraintId: string, text: string, kind: TaskConstraint["kind"]) =>
     patch<TaskConstraint>(`/tasks/${id}/constraints/${constraintId}`, { text, kind }),
-  // 删除约束。
+  // Delete a constraint.
   deleteConstraint: (id: string, constraintId: string) =>
     del<{ ok: boolean }>(`/tasks/${id}/constraints/${constraintId}`),
 
-  // ---- 任务级资产拦截/允许规则（总览）----
+  // ---- task-level asset intercept/allow rules (overview) ----
   taskInterceptRules: (id: string) =>
     get<{ rules: AssetInterceptRule[] | null }>(`/tasks/${id}/intercept-rules`).then((r) => arr(r.rules)),
   createTaskInterceptRule: (id: string, rule: AssetInterceptRuleInput) =>
@@ -791,14 +802,15 @@ export const api = {
   toggleTaskInterceptRule: (id: string, ruleId: number, enabled: boolean) =>
     post<{ ok: boolean; enabled: boolean }>(`/tasks/${id}/intercept-rules/${ruleId}/toggle`, { enabled }),
 
-  // 本任务测试范围列表（含继承自来源任务的范围）。
+  // The test scope of this task (including the scope inherited from the source task).
   taskScope: (id: string) => get<{ scope: TaskScopeRow[] }>(`/tasks/${id}/scope`),
-  // 手动新增一条测试范围（kind=company/root_domain/subdomain/ip/cidr）。
+  // Add one test scope entry by hand (kind=company/root_domain/subdomain/ip/cidr).
   addTaskScope: (id: string, kind: string, value: string, reason?: string) =>
     post<TaskScopeRow>(`/tasks/${id}/scope`, { kind, value, reason }),
-  // 删除本任务的一条测试范围。
+  // Delete one test scope entry of this task.
   deleteTaskScope: (id: string, scopeId: number) => del<{ ok: boolean }>(`/tasks/${id}/scope/${scopeId}`),
-  // 某资产在本任务里关联的意图 / 事实 / 发现（覆盖图节点抽屉用）。
+  // The intents / facts / findings linked to an asset in this task (used by the coverage
+  // graph node drawer).
   taskAssetRefs: (id: string, assetId: number) => get<CoverageAssetRefs>(`/tasks/${id}/asset-refs?asset_id=${assetId}`),
 
   taskFiles: (id: string, path = "") => get<TaskFileListing>(`/tasks/${id}/files?path=${encodeURIComponent(path)}`),
@@ -845,20 +857,20 @@ export const api = {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: fd,
     });
-    if (!r.ok) throw new Error(`上传失败: ${r.status}`);
+    if (!r.ok) throw new Error(`Upload failed: ${r.status}`);
     return r.json() as Promise<{ uploaded: number }>;
   },
   workspaceDownload: async (path: string) => {
     let blob: Blob;
     let contentDisposition = "";
     if (MOCK) {
-      blob = new Blob([`（demo）${path} 的下载内容示例。`], { type: "text/plain" });
+      blob = new Blob([`(demo) sample download content for ${path}.`], { type: "text/plain" });
     } else {
       const token = getToken();
       const r = await apiFetch(`/api/workspace/download?path=${encodeURIComponent(path)}`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       });
-      if (!r.ok) throw new Error(`下载失败: ${r.status}`);
+      if (!r.ok) throw new Error(`Download failed: ${r.status}`);
       contentDisposition = r.headers.get("Content-Disposition") ?? "";
       blob = await r.blob();
     }
@@ -908,7 +920,7 @@ export const api = {
   taskIntentAssets: (taskId: string) =>
     get<{ assets: IntentAsset[] }>(`/tasks/${taskId}/intent-assets`).then((r) => arr(r.assets)),
 
-  // ---- companies (企业 + 资产范围；归属唯一来源) ----
+  // ---- companies (companies plus their asset scope; the single source of ownership) ----
   companies: () => get<Company[]>("/companies").then(arr),
   companiesPage: (opts?: { page?: number; limit?: number; q?: string }) => {
     const p = new URLSearchParams();
@@ -974,8 +986,9 @@ export const api = {
     p.set("limit", String(q.pageSize));
     return get<FindingGroupsPage>(`/exploration/findings/groups?${p.toString()}`);
   },
-  // findingAssetTree 取「按资产」视图的左侧树:只含有发现的资产及其祖先,
-  // 节点带子树聚合计数。不分页——树是导航结构,一次取完。
+  // findingAssetTree fetches the left tree of the "by asset" view: only the assets that
+  // have findings plus their ancestors, with aggregated subtree counts. It is not
+  // paginated — the tree is a navigation structure and is fetched in one go.
   findingAssetTree: (q: Omit<FindingQuery, "page" | "pageSize">) =>
     get<FindingAssetTree>(`/exploration/findings/asset-tree?${findingFilterParams(q).toString()}`),
 
@@ -1025,8 +1038,9 @@ export const api = {
   findingCaseReviewRuns: () => get<FindingCaseReviewRun[]>("/exploration/finding-case-review"),
   findingStats: (q: Omit<FindingQuery, "page" | "pageSize"> = {}) =>
     get<FindingStats>(`/exploration/findings/stats?${findingFilterParams(q).toString()}`),
-  // exportFindings 触发发现页导出并下载文件。scope=selected 时传 ids(finding_id 列表);
-  // scope=filtered 时传当前筛选(沿用 FindingQuery 的筛选字段);scope=all 忽略筛选。
+  // exportFindings triggers the findings export and downloads the file. scope=selected
+  // sends the ids (the finding_id list); scope=filtered sends the current filter (the
+  // filter fields of FindingQuery); scope=all ignores the filter.
   exportFindings: async (opts: {
     format: "md-single" | "md-zip" | "csv" | "json";
     scope: "filtered" | "all" | "selected";
@@ -1049,7 +1063,8 @@ export const api = {
     });
     if (!r.ok) throw new Error(`export: ${r.status}`);
     const blob = await r.blob();
-    // 文件名优先取后端 Content-Disposition,取不到则用默认名。
+    // The file name comes from the backend Content-Disposition first, and falls back
+    // to the default name when it is missing.
     const disp = r.headers.get("Content-Disposition") ?? "";
     const filename = downloadFilename(disp, `findings-export`);
     const url = URL.createObjectURL(blob);
@@ -1127,8 +1142,8 @@ export const api = {
       { headers: token ? { Authorization: `Bearer ${token}` } : {} },
     );
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: "下载失败" }));
-      throw new Error(error.error ?? "下载失败");
+      const error = await response.json().catch(() => ({ error: "Download failed" }));
+      throw new Error(error.error ?? "Download failed");
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -1138,11 +1153,13 @@ export const api = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
-  // 漏洞链路:该漏洞节点回溯到任务初始节点的子图(节点 + 关系)。
+  // The finding lineage: the subgraph walked back from the finding node to the initial
+  // task node (nodes plus edges).
   findingLineage: (id: string) => get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/findings/${id}/lineage`),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),
   setFindingSeverity: (id: string, severity: Severity) => patch<Finding>(`/exploration/findings/${id}`, { severity }),
-  // 保存漏洞的可编辑字段(列表行内编辑与详情页编辑/备注共用),只传出现的字段。
+  // Save the editable fields of a finding (shared by the inline list editor and the
+  // detail page editor/notes); only the fields present are sent.
   updateFinding: (
     id: string,
     fields: {
@@ -1156,9 +1173,11 @@ export const api = {
       remark?: string;
     },
   ) => patch<Finding>(`/exploration/findings/${id}`, fields),
-  // 删除漏洞:移除 findings 记录 + 来源探索节点(从发现列表/任务发现 Tab/探索图一并消失)。
+  // Delete a finding: it removes the findings row and the source exploration node (it
+  // disappears from the findings list, the task findings tab and the exploration graph).
   deleteFinding: (id: string) => del<{ deleted: boolean; id: number }>(`/exploration/findings/${id}`),
-  // 批量一键清理漏洞:按范围(当前筛选/全部/已勾选)移除 findings 记录及来源探索节点。
+  // Clean up findings in bulk: by scope (the current filter / all / the selected
+  // ones) it removes the findings rows and their source exploration nodes.
   cleanupFindings: (opts: {
     scope: "filtered" | "all" | "selected";
     filters?: Omit<FindingQuery, "page" | "pageSize">;
@@ -1209,7 +1228,8 @@ export const api = {
       .then(arr)
       .catch(() => [] as ConvTokenSummary[]),
   explorationGraph: (task?: string) => get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/graph${tq(task)}`),
-  // 播报板:服务端按创建顺序分页的探索节点(默认最新在前)。
+  // The broadcast board: the exploration nodes paginated by the server in creation
+  // order (the newest first by default).
   explorationNodes: (task: string, query: ExplorationNodeQuery = {}) => {
     const q = new URLSearchParams();
     if (task) q.set("task", task);
@@ -1347,7 +1367,7 @@ export const api = {
         page.total < 0 ||
         typeof page.enabled !== "boolean"
       ) {
-        throw new ApiError("情报数据响应不完整，请刷新后重试", "intelligence_response_invalid");
+        throw new ApiError("The intelligence response is incomplete, please refresh and try again", "intelligence_response_invalid");
       }
       return page;
     }),
@@ -1367,13 +1387,13 @@ export const api = {
     put<{ enabled: boolean; username: string; password_set: boolean }>("/settings/basic-auth", settings),
   setSettings: (patch: Partial<Settings>) => put<Settings>(`/settings`, patch),
 
-  // ---- MCP 服务端（ARTEX 对外暴露的 /mcp）：开关、访问令牌、调用审计 ----
+  // ---- MCP server (the /mcp endpoint ARTEX exposes): switch, access tokens, call audit ----
   mcpServerSettings: () => get<McpServerSettings>("/mcp-server/settings"),
   setMcpServerEnabled: (enabled: boolean) => put<McpServerSettings>("/mcp-server/settings", { enabled }),
   setMcpServerAccess: (access: { allowed_ips: string[]; trusted_proxies: string[] }) =>
     put<McpServerSettings>("/mcp-server/settings", access),
   mcpServerTokens: () => get<{ tokens: McpServerToken[] }>("/mcp-server/tokens").then((r) => arr(r.tokens)),
-  // 明文令牌只在创建响应里返回这一次。
+  // The plain token is returned once, in the creation response.
   createMcpServerToken: (input: McpServerTokenInput) =>
     post<{ token: string; item: McpServerToken }>("/mcp-server/tokens", input),
   revokeMcpServerToken: (id: number) => post<{ ok: boolean }>(`/mcp-server/tokens/${id}/revoke`),
@@ -1389,7 +1409,9 @@ export const api = {
     deepseek_search_api_key?: string;
   }) => post<{ ok: boolean; error?: string; count?: number; backend?: string }>(`/settings/web-search/test`, patch),
 
-  // global_proxy 传空=测直连；probe_url 省略=已保存地址，空串=默认，非空=临时覆盖。
+  // An empty global_proxy tests a direct connection; an omitted probe_url uses the
+  // saved address, an empty string uses the default and a non-empty one overrides it
+  // temporarily.
   testEgressProxy: (patch: { global_proxy?: string; probe_url?: string; resume?: boolean }) =>
     post<EgressReport>(`/settings/proxy/test`, patch),
   proxyPool: () =>
@@ -1423,15 +1445,16 @@ export const api = {
     ),
   testTaskProxy: (taskID: string) => post<{ ok: boolean; error?: string }>(`/tasks/${taskID}/proxy/test`, {}),
 
-  // ---- 漏洞 IM 推送 ----
-  // 渠道是多实例资源（同一类型可配多个机器人、各有过滤规则），因此独立成组，
-  // 不塞进扁平的 settings 键值里。
+  // ---- finding IM push ----
+  // Channels are multi-instance resources (several bots of the same kind can be
+  // configured, each with its own filters), so they form their own group instead of
+  // being flattened into the settings key/value pairs.
   notifyMeta: () =>
     get<NotificationMeta>(`/notify/meta`).then((meta) => {
       // An empty demo/proxy response must enter the page's load-error path,
       // rather than crash the render when it reads kinds.find or stats.
       if (!meta || !Array.isArray(meta.kinds) || !meta.stats || !meta.defaults) {
-        throw new Error("通知配置响应不完整，请刷新后重试");
+        throw new Error("The notification configuration response is incomplete, please refresh and try again");
       }
       return meta;
     }),
@@ -1445,7 +1468,8 @@ export const api = {
     filter?: NotificationFilter;
     rate_per_min?: number;
   }) => post<{ id: number }>(`/notify/channels`, payload),
-  // PATCH 语义：只提交要改的字段。config 里的掩码值原样回传即表示「保持原值」。
+  // PATCH semantics: only the changed fields are submitted. Sending a masked value
+  // back unchanged means "keep the current value".
   notifyUpdateChannel: (
     id: number,
     payload: {
@@ -1459,7 +1483,8 @@ export const api = {
     },
   ) => patch<{ id: number }>(`/notify/channels/${id}`, payload),
   notifyDeleteChannel: (id: number) => del<{ ok: boolean }>(`/notify/channels/${id}`),
-  // 同步发一条测试消息；失败时后端会把渠道的原始错误回传，供排查配置。
+  // Send a test message; on failure the backend passes the raw channel error back so
+  // the configuration can be troubleshot.
   notifyTestChannel: (id: number) => post<{ ok: boolean; latency_ms: number }>(`/notify/channels/${id}/test`),
   notifyDeliveries: (q: { channelId?: number; state?: string; page?: number; pageSize?: number } = {}) => {
     const p = new URLSearchParams();
@@ -1489,7 +1514,8 @@ export const api = {
   chat: (message: string, task?: string, attachments?: ChatAttachment[], seg?: number) =>
     post<{ reply: string; mode: string }>(`/chat${tq(task)}`, { message, attachments, seg }),
   chatStatus: (taskId: string) => get<{ running: boolean }>(`/tasks/${taskId}/chat/status`),
-  // 方式1 文件上传:落到会话/任务工作目录 uploads/，返回可供 agent Read 的相对路径。
+  // File upload: it lands in the uploads/ folder of the session/task working directory
+  // and returns a relative path the agent can read.
   chatUpload: async (scope: "task" | "session" | "staging", id: string, files: File[]) => {
     if (MOCK)
       return {
@@ -1508,7 +1534,7 @@ export const api = {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: fd,
     });
-    if (!r.ok) throw new Error(`上传失败: ${r.status} ${await r.text()}`);
+    if (!r.ok) throw new Error(`Upload failed: ${r.status} ${await r.text()}`);
     return r.json() as Promise<{ attachments: ChatAttachment[] }>;
   },
   stopChat: (taskId: string) => post<{ status: string }>(`/tasks/${taskId}/chat/stop`, {}),
@@ -1548,10 +1574,13 @@ export const api = {
     thinking_type = "",
     reasoning_effort = "",
     profile_id?: number,
-    streaming = true, // 用该配置真实的收发模式来测，别让"流式能通、非流式不通"漏到会话里
-    session_header_key = "", // 非空=测试请求也带该自定义会话头（值为一次性 session id）
+    streaming = true, // test with the real request mode of this profile, so a "streaming
+    // works but non-streaming does not" gap never leaks into a session
+    session_header_key = "", // non-empty = the test request also carries this custom session
+    // header (the value is a one-off session id)
   ) =>
-    // reply = 模型实际回复(已截断);一个字都不回的配置后端直接判失败
+    // reply = the actual model reply (truncated); a backend that answers nothing at all
+    // is a failure
     post<{ ok: boolean; error?: string; latency_ms?: number; model?: string; reply?: string }>("/llm/test", {
       provider,
       model,
@@ -1576,23 +1605,29 @@ export const api = {
     rate_per_second?: number;
     rate_per_minute?: number;
     context_window_k?: number;
-    thinking_type?: string; // ""(不发送)|"disabled"|"enabled"
-    reasoning_effort?: string; // ""(不发送)|"low"|"medium"|"high"|"xhigh"|"max"
-    priority?: number; // 轮询顺位，越大越先用
-    pool_exclude?: boolean; // true=不作为故障转移目标
-    streaming?: boolean; // true(默认)=流式 | false=非流式
-    max_tokens?: number; // 单次回复输出上限；0=不发送，由服务端默认值决定
-    max_tokens_field?: string; // ""=max_tokens(默认) | "max_completion_tokens"（仅 openai 格式）
-    session_header_key?: string; // 非空=每次请求带该 HTTP 头，头值=当前会话 session id；""=不发送
-    retry?: LLMRetryOverride; // 本配置的重试覆盖；各项留 0 = 跟随全局重试策略
+    thinking_type?: string; // "" (not sent) | "disabled" | "enabled"
+    reasoning_effort?: string; // "" (not sent) | "low" | "medium" | "high" | "xhigh" | "max"
+    priority?: number; // the polling order, the bigger the sooner it is used
+    pool_exclude?: boolean; // true = not a failover target
+    streaming?: boolean; // true (default) = streaming | false = non-streaming
+    max_tokens?: number; // the output cap of a single reply; 0 = not sent, the server
+    // default applies
+    max_tokens_field?: string; // "" = max_tokens (default) | "max_completion_tokens"
+    // (the openai format only)
+    session_header_key?: string; // non-empty = every request carries this HTTP header with
+    // the current session id as its value; "" = not sent
+    retry?: LLMRetryOverride; // the retry override of this profile; a zero value follows
+    // the global retry policy
   }) => post<{ id: number }>("/llm/profiles", p),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
   activateLLMProfile: (id: string) => post<{ ok: boolean }>("/llm/profiles/active", { id: Number(id) }),
-  // 轮询链的实际顺序 + 各配置的熔断状态。
+  // The real order of the polling chain plus the breaker state of each profile.
   llmPool: () => get<LLMPoolStatus>("/llm/pool"),
-  // 清除熔断，让下一次调用立刻重试该配置；不传 id = 全部清除。
+  // Clear the breaker so the next call retries that profile right away; without an id
+  // every breaker is cleared.
   resetLLMPool: (id?: string) => post<LLMPoolStatus>("/llm/pool/reset", { id: id ? Number(id) : 0 }),
-  // 全局重试策略（五层各自的次数+间隔）。全 0 = 全部走内置默认。
+  // The global retry policy (the attempt count and the interval of each of the five
+  // layers). All zeros = every layer uses the built-in default.
   llmRetryPolicy: () => get<LLMRetryPolicy>("/llm/retry-policy"),
   saveLLMRetryPolicy: (p: LLMRetryPolicy) => post<LLMRetryPolicy>("/llm/retry-policy", p),
   fetchLLMModels: (provider: string, base_url: string, api_key: string, proxy = "", profile_id?: number) =>
@@ -1676,13 +1711,15 @@ export const api = {
   saveAgentPrompt: (key: string, template: string, note = "") =>
     put<{ version: number }>(`/agents/${key}/prompt`, { template, note }),
   resetAgentPrompt: (key: string) => post<{ version: number }>(`/agents/${key}/prompt/reset`, {}),
-  // 收尾提示词(超时/步数耗尽的 settlement 提示);prompt 空串=清除覆盖、用内置默认;
-  // max_turns 省略则不动、传 0=用内置默认轮数
+  // The wrap-up prompt (the settlement prompt for a timeout or an exhausted step
+  // budget); an empty prompt clears the override and uses the built-in default; an
+  // omitted max_turns keeps the current value and 0 uses the built-in default.
   saveAgentWrapup: (key: string, prompt: string, maxTurns?: number) =>
     put<{ ok: boolean }>(`/agents/${key}/wrapup`, { prompt, max_turns: maxTurns }),
   resetAgentWrapup: (key: string) =>
     post<{ ok: boolean; wrapup_default: string; wrapup_max_turns_default: number }>(`/agents/${key}/wrapup/reset`, {}),
-  // 任务级超时收尾词(仅 worker/planner);prompt 空=清除、用内置默认
+  // The task-level timeout wrap-up prompt (worker/planner only); an empty prompt
+  // clears it and uses the built-in default.
   saveAgentTaskTimeoutWrapup: (key: string, prompt: string, maxTurns?: number) =>
     put<{ ok: boolean }>(`/agents/${key}/wrapup/task-timeout`, { prompt, max_turns: maxTurns }),
   resetAgentTaskTimeoutWrapup: (key: string) =>
@@ -1690,7 +1727,7 @@ export const api = {
       `/agents/${key}/wrapup/task-timeout/reset`,
       {},
     ),
-  // P3 triggers (仅自定义 agent)
+  // P3 triggers (custom agents only)
   agentTriggers: (key: string) =>
     get<{ triggers: AgentTrigger[] }>(`/agents/${key}/triggers`).then((r) => arr(r.triggers)),
   createTrigger: (key: string, t: Omit<AgentTrigger, "id" | "agent_key" | "last_fire">) =>
@@ -1701,7 +1738,8 @@ export const api = {
   saveAgentConfig: (
     key: string,
     patch: {
-      llm_profile_id?: number | null; // number=绑定；null=解绑(跟随任务/全局)；缺省=不动
+      llm_profile_id?: number | null; // a number binds the profile, null unbinds it (it
+      // follows the task/global setting) and an omitted value leaves it alone
       max_turns?: number;
       run_seconds?: number;
       web_search?: boolean;
@@ -1721,12 +1759,12 @@ export const api = {
   setAgentVisibility: (key: string, mcp: number[], skill: string[]) =>
     put<{ ok: boolean }>(`/agents/${key}/visibility`, { mcp, skill }),
 
-  // ---- tools (内置工具目录) ----
+  // ---- tools (the built-in tool catalog) ----
   tools: () => get<{ tools: Tool[] }>("/tools").then((r) => arr(r.tools)),
   saveTool: (key: string, patch: Pick<Tool, "description" | "schema" | "agents" | "enabled">) =>
     put<{ ok: boolean }>(`/tools/${key}`, patch),
   resetTool: (key: string) => post<{ ok: boolean }>(`/tools/${key}/reset`, {}),
-  // custom tools (自定义工具)
+  // custom tools
   createCustomTool: (
     t: Pick<Tool, "key" | "description" | "schema" | "agents" | "enabled" | "kind" | "exec" | "deferred">,
   ) => post<{ key: string }>("/tools/custom", t),
@@ -1746,7 +1784,7 @@ export const api = {
   mcpTools: (id: number) => get<{ tools: MCPTool[] }>(`/mcp/${id}/tools`).then((r) => arr(r.tools)),
   refreshMcpServer: (id: number) => post<{ tools: MCPTool[] }>(`/mcp/${id}/refresh`, {}).then((r) => arr(r.tools)),
 
-  // ---- 资产同步 (ScopeSentry 数据源) ----
+  // ---- asset sync (the ScopeSentry data source) ----
   ssStatus: () =>
     get<{ exists: boolean; configured: boolean; enabled: boolean; reachable: boolean; url?: string; tools: string[] }>(
       "/sync/scopesentry/status",
@@ -1775,7 +1813,7 @@ export const api = {
       errors: string[] | null;
     }>("/sync/scopesentry/sync", body),
 
-  // ---- skills (文件系统) ----
+  // ---- skills (the file system) ----
   skills: () => get<{ skills: SkillItem[] }>("/skills").then((r) => arr(r.skills)),
   createSkill: (s: {
     name: string;
@@ -1786,7 +1824,7 @@ export const api = {
     instructions?: string;
   }) => post<{ name: string }>("/skills", s),
   // uploadSkill installs a skill from a .zip (multipart). Surfaces the backend
-  // error text (e.g. 已存在 / 缺少 SKILL.md) so the UI can show a precise message.
+  // error text (e.g. already exists / SKILL.md is missing) so the UI can show a precise message.
   uploadSkill: async (file: File, overwrite = false): Promise<{ name: string; files: number }> => {
     if (MOCK) return { name: file.name.replace(/\.zip$/i, ""), files: 1 };
     const fd = new FormData();
@@ -1798,7 +1836,7 @@ export const api = {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(body?.error || `上传失败(${r.status})`);
+    if (!r.ok) throw new Error(body?.error || `Upload failed (${r.status})`);
     return body;
   },
   deleteSkill: (name: string) => del<{ deleted: string }>(`/skills/${name}`),
@@ -1824,7 +1862,7 @@ export const api = {
   toggleVisibility: (agentId: string, kind: string, resourceId: number, visible: boolean) =>
     post<{ ok: boolean }>("/visibility/toggle", { agent_id: agentId, kind, resource_id: resourceId, visible }),
 
-  // ---- visibility (Skill，按名称) ----
+  // ---- visibility (Skill, by name) ----
   skillVisibility: (name: string) => get<{ agents: string[] }>(`/visibility/skill/${name}`).then((r) => arr(r.agents)),
   toggleSkillVisibility: (agentId: string, skillName: string, visible: boolean) =>
     post<{ ok: boolean }>("/visibility/skill/toggle", { agent_id: agentId, skill_name: skillName, visible }),
@@ -1839,7 +1877,7 @@ export const api = {
   toggleInterceptRule: (id: number, enabled: boolean) =>
     post<{ ok: boolean; enabled: boolean }>(`/intercept/rules/${id}/toggle`, { enabled }),
 
-  // ---- asset intercept rules（资产拦截：全局黑名单） ----
+  // ---- asset intercept rules (the global asset blacklist) ----
   assetInterceptRules: () => get<{ rules: AssetInterceptRule[] }>("/asset-intercept/rules").then((r) => arr(r.rules)),
   createAssetInterceptRule: (rule: Pick<AssetInterceptRule, "enabled" | "kind" | "pattern" | "note">) =>
     post<AssetInterceptRule>("/asset-intercept/rules", rule),
@@ -1904,7 +1942,7 @@ export const api = {
       has_more: Boolean(r.has_more),
     })),
 
-  // ---- intercept tool-config (全局工具拦截范围) ----
+  // ---- intercept tool-config (the global tool interception scope) ----
   interceptGetToolConfig: async (): Promise<{ enabled_tools: string[] }> => {
     if (MOCK) return { enabled_tools: ["bash"] };
     const token = getToken();
@@ -1928,7 +1966,7 @@ export const api = {
     if (!r.ok) throw new Error(await r.text());
   },
 
-  // ---- intercept LLM judge (模型兜底审批,全局配置) ----
+  // ---- intercept LLM judge (the model fallback approval, global setting) ----
   interceptGetJudgeConfig: () => get<JudgeConfig>("/intercept/judge"),
   interceptSetJudgeConfig: (cfg: JudgeConfig) => put<{ ok: boolean }>("/intercept/judge", cfg),
   interceptJudgeUsage: (days = 30) => get<JudgeUsage>(`/intercept/judge/usage?days=${days}`),
@@ -1942,7 +1980,8 @@ export const api = {
     sp.set("size", String(params?.size ?? 50));
     return get<{ commands: CommandRecord[]; total: number }>(`/commands?${sp}`);
   },
-  // 各工具调用次数；沿用列表的 task/q 筛选，统计的是整个结果集而非当前页。
+  // The call count per tool; it reuses the task/q filters of the list and counts the
+  // whole result set instead of the current page.
   commandStats: (params?: { task?: string; q?: string }) => {
     const sp = new URLSearchParams();
     if (params?.task) sp.set("task", params.task);
@@ -1963,21 +2002,26 @@ export const api = {
   llmRecordDetail: (id: number) => get<LLMRecordDetail>(`/llm/records/${id}`),
   llmTasks: () => get<{ tasks: LLMTask[] }>(`/llm/records/tasks`),
   llmRecordsDeleteTask: (task: string) => del<{ deleted: number }>(`/llm/records?task=${encodeURIComponent(task)}`),
-  // 按模型聚合本任务的 token 用量（来自常开的 llm_usage 计量账本，逐次调用精确，
-  // per-agent 绑定 / 轮询 / 中断消耗都覆盖）。
+  // The token usage of this task aggregated per model (it comes from the always-on
+  // llm_usage ledger and is exact per call, covering the per-agent binding, the polling
+  // and the interruptions).
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
 
-  // ---- 一键更新 ----
-  // 检查以后端为准：下载是后端做的，浏览器能连 GitHub 而服务器连不上的情况很常见
-  // （服务器在内网、代理只配在浏览器上），那时点更新必然失败。
-  // 后端对 GitHub 的查询结果有 30 分钟缓存（未认证的 GitHub API 是 60 次/小时/IP，
-  // 顶栏每次整页加载都会查一次，不缓存会很快耗光配额）。force=true 强制回源，
-  // 留给用户显式点「检查更新」时用。
+  // ---- one-click update ----
+  // The check trusts the backend: the download is done by the backend, and it is common
+  // for the browser to reach GitHub while the server cannot (the server sits on an
+  // intranet and the proxy is only configured in the browser), so clicking update
+  // would fail. The backend caches its GitHub queries for 30 minutes (the
+  // unauthenticated GitHub API allows 60 requests per hour and IP, and the top bar
+  // queries on every full page load, so no cache would burn through the quota
+  // quickly). force=true bypasses the cache and is reserved for an explicit
+  // "check for updates" click.
   getUpdateSettings: () => get<UpdateSettings>("/update/settings"),
   saveUpdateSettings: (settings: UpdateSettings) => put<UpdateSettings>("/update/settings", settings),
   checkUpdate: (force = false) => get<UpdateCheck>(`/update/check${force ? "?force=1" : ""}`),
-  // 202 即返回，实际下载在后台跑，进度走 /api/update/stream。
+  // It returns 202 right away, the download runs in the background and the progress
+  // is streamed through /api/update/stream.
   applyUpdate: () => post<{ ok: boolean; target: string }>(`/update/apply`),
   rollbackUpdate: () => post<{ ok: boolean }>(`/update/rollback`),
 

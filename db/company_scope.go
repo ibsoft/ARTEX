@@ -12,9 +12,10 @@ import (
 )
 
 // icpFilingKeyword is the Chinese word for "filing" that appears inside Chinese
-// ICP licence numbers (e.g. "沪网备案9988"). It is a data token rather than UI
-// text, so it stays in its original script: dropping it would stop the automatic
-// scope classifier from recognising such licence numbers.
+// ICP licence numbers (a region prefix, this keyword, a serial number and a
+// suffix). It is a data token rather than UI text, so it stays in its original
+// script: dropping it would stop the automatic scope classifier from recognising
+// such licence numbers.
 const icpFilingKeyword = "备案"
 
 // ParsedScope is one parsed asset-scope entry. Its kind selects Domain, Net, or Value.
@@ -158,7 +159,8 @@ func ParseAutoScopeLine(line string) (ParsedScope, error) {
 	if looksLikeDomain {
 		return ParseScopeLine(raw)
 	}
-	// An ICP filing number contains no dot (e.g. "京ICP备12345678号-1"). Text with a
+	// An ICP filing number contains no dot (a Chinese licence number is made of a
+	// region prefix, the filing keyword, a serial number and a suffix). Text with a
 	// dot has probably mixed in a domain name or a version number; storing it as ICP
 	// would only produce a dead rule that never matches any asset — ICP attribution
 	// uses exact equality (see the kind='icp' attribution query in companies.go), so

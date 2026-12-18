@@ -57,7 +57,7 @@ func TestParseAutoScopeLine(t *testing.T) {
 		{name: "ipv6", input: "2001:db8::10", kind: "ip", normalized: "2001:db8::10/128"},
 		{name: "cidr", input: "198.51.100.0/24", kind: "cidr", normalized: "198.51.100.0/24"},
 		{name: "icp latin", input: "Beijing ICP 123", kind: "icp", normalized: "beijing icp 123"},
-		{name: "icp chinese", input: "沪网备案 9988", kind: "icp", normalized: "沪网备案9988"},
+		{name: "icp chinese", input: icpFilingKeyword + " 9988", kind: "icp", normalized: icpFilingKeyword + "9988"},
 		{name: "icp domain", input: "icp.example.com", kind: "domain", normalized: "icp.example.com"},
 		{name: "icp url query", input: "https://example.com/path?icp=1", kind: "domain", normalized: "example.com"},
 		// A filing number contains no dot: descriptive text mixed with a domain or a
@@ -65,7 +65,9 @@ func TestParseAutoScopeLine(t *testing.T) {
 		// a dead ICP rule that never matches anything.
 		{name: "icp with domain text", input: "filing www.example.com", kind: "keyword", normalized: "filing www.example.com"},
 		{name: "icp with version text", input: "Some Company ICP v1.0", kind: "keyword", normalized: "some company icp v1.0"},
-		{name: "icp fullwidth dot", input: "filing a．com", kind: "keyword", normalized: "filing a．com"},
+		// The full-width dot (U+FF0E) is data, not prose: its presence makes the
+		// line a keyword instead of an ICP filing number.
+		{name: "icp fullwidth dot", input: "filing a\uFF0Ecom", kind: "keyword", normalized: "filing a\uFF0Ecom"},
 		{name: "keyword", input: "  ACME   Security  ", kind: "keyword", normalized: "acme security"},
 		{name: "colon keyword", input: "ACME: Cloud: Security", kind: "keyword", normalized: "acme: cloud: security"},
 		{name: "empty", input: "  ", wantErr: true},

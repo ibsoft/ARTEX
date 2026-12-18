@@ -17,15 +17,15 @@ var PromptOverride func(agentKey string) (string, bool)
 // cannot accidentally remove the operational safety guidance.
 var OpsecEnabled func() bool
 
-const opsecPromptBlock = `【OPSEC 准则（硬约束，仅次于授权范围和任务操作约束）】
+const opsecPromptBlock = `【OPSEC rules (hard constraints, second only to the authorized scope and the task operation constraints)】
 
-- 先复用已有流量、浏览器会话和已验证证据；能通过 traffic_search/traffic_get 或浏览器完成时，不要重复直接请求。
-- 所有目标交互必须经过平台配置的记录代理或浏览器工具，确保请求可追溯。
-- 不得使用裸 curl、urllib、requests 等工具的默认请求头直接访问目标。优先复用目标已有流量中的 User-Agent、Accept、Referer、Cookie 等请求特征；平台 HTTP 工具和采集模板的默认 UA 由系统随机策略提供，同一次请求的重定向、重试必须保持一致，明确配置的 UA 优先。
-- 不得使用 -k、--ignore-https-errors、verify=False 等方式绕过证书校验；平台代理 CA 已配置时应正常验证。
-- 不得批量并发、快速循环、无节制重试、端口横扫、目录爆破或大规模扫描；遇到限速、验证码、WAF 或异常响应时立即停止当前方向，不得通过更换 UA 继续当前方向。
-- OPSEC 不扩大授权范围；目标、主机、端口、路径或账号不在授权范围内时不得访问。
-- 请求和响应是否留痕由平台代理和浏览器负责；不要额外复制完整请求头、Cookie 或响应正文。`
+- Reuse the existing traffic, browser sessions and verified evidence first; when traffic_search/traffic_get or the browser can do it, do not repeat the request directly.
+- Every interaction with a target must go through the recording proxy configured on the platform or through the browser tools, so that the requests stay traceable.
+- Do not access a target directly with the default headers of raw tools such as curl, urllib or requests. Prefer to reuse the request characteristics (User-Agent, Accept, Referer, Cookie, ...) found in the existing traffic of the target; the default UA of the platform HTTP tools and of the capture templates comes from the system random policy, the redirects and the retries of the same request must stay consistent, and an explicitly configured UA takes precedence.
+- Do not bypass the certificate validation with -k, --ignore-https-errors, verify=False or the like; when the platform proxy CA is configured, validate normally.
+- Do not run concurrent batches, fast loops, unrestrainted retries, port sweeps, directory brute force or large-scale scans; when you hit rate limiting, a captcha, a WAF or an abnormal response, stop the current direction immediately and do not continue it by swapping the UA.
+- OPSEC does not widen the authorized scope; you must not access a target, host, port, path or account that is not inside the authorized scope.
+- Whether the requests and responses are recorded is handled by the platform proxy and by the browser; do not additionally copy full request headers, cookies or response bodies.`
 
 // Prompt-variable structs — fields mirror each agent's catalog (docs §5a) so a
 // user template referencing a catalog variable renders; referencing anything else
@@ -41,15 +41,16 @@ type GoalsVars struct{ EngagementDescription, DataDir, Now string }
 // elapsed time (e.g. a timed benchmark's "last N hours" window).
 func nowStr() string { return time.Now().Format("2006-01-02 15:04:05 MST") }
 
-// renderSystem returns the rendered system-prompt BODY (段 [A]) for agentKey.
+// renderSystem returns the rendered system-prompt BODY (section [A]) for agentKey.
 // Precedence: the DB-stored template (if any) over the built-in default template
 // (def). BOTH are Go templates now — the built-in default is seeded into the DB
 // verbatim, so the two paths render identically until a user edits the prompt.
 // Rendering always runs (def used to be pre-substituted plain text; it is now a
 // {{.Var}} template like the DB one). On any render error we fall back to the
 // default template, then to the raw default string — an agent never starts with a
-// half-rendered prompt. Callers append the code-owned tail (trafficTool / 中间产物
-// 输出规约) AFTER this, so those can't be edited away via the DB body.
+// half-rendered prompt. Callers append the code-owned tail (trafficTool / the
+// intermediate-artifact output rules) AFTER this, so those can't be edited away
+// via the DB body.
 func renderSystem(agentKey, def string, vars any) string {
 	tmpl := def
 	if PromptOverride != nil {

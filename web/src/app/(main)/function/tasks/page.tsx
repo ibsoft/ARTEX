@@ -162,22 +162,22 @@ function fmtBytes(n: number): string {
 
 // UPLOAD_MARKER labels the auto-appended block of uploaded-file paths inside the task
 // description, so re-uploads append under the same block instead of adding a new header.
-const UPLOAD_MARKER = "【上传文件（绝对路径）】";
+const UPLOAD_MARKER = "[Uploaded files (absolute paths)]";
 
 // appendUploads folds newly-uploaded files' ABSOLUTE paths into the description as a
 // Read/Bash-friendly manifest — the worker opens them by path. Keeps one marked block:
 // first upload adds the header, later uploads append bullets under it.
 function appendUploads(desc: string, atts: ChatAttachment[]): string {
-  const bullets = atts.map((a) => `- ${a.abs ?? a.path}（${fmtBytes(a.size)}）`).join("\n");
+  const bullets = atts.map((a) => `- ${a.abs ?? a.path} (${fmtBytes(a.size)})`).join("\n");
   if (desc.includes(UPLOAD_MARKER)) {
     return `${desc.replace(/\s*$/, "")}\n${bullets}\n`;
   }
   const head = desc.trim() ? `${desc.replace(/\s*$/, "")}\n\n` : "";
-  return `${head}${UPLOAD_MARKER} worker 可用 Read/Bash 按路径打开：\n${bullets}\n`;
+  return `${head}${UPLOAD_MARKER} the worker can open them with Read/Bash by path:\n${bullets}\n`;
 }
 
 // POLL_MS is the task-list refresh interval. Task state moves on the server (planner /
-// worker), so the list has to be pulled; 10s is plenty for status / 进度 / token 变化.
+// worker), so the list has to be pulled; 10s is plenty for the status / progress / token changes.
 const POLL_MS = 10_000;
 const MAX_SOURCE_TASKS = 8;
 
@@ -260,13 +260,15 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: "timeout", label: "taskUI.timeout" },
 ];
 
-// Select 不接受空字符串 value,所以「无分类」在筛选器、新建表单和批量移动里
-// 统一用这个哨兵值,提交时再翻译成后端的 null。
+// Select does not accept an empty string value, so "uncategorized" uses this single
+// sentinel value in the filter, in the creation form and in the bulk move; it is
+// translated back into the backend null when it is submitted.
 const UNCATEGORIZED_VALUE = "uncategorized";
 
-// 可暂停 = 非终态且未暂停,与后端 applyTaskControlWithCause 的门控一致
-// (done/failed/timeout 为终态);paused 才可继续。行内按钮与批量控制共用此判断,
-// 两边不会出现一个可点、另一个不可点的分歧。
+// Pausable = not in a terminal state and not paused, which matches the gate of
+// applyTaskControlWithCause on the backend (done/failed/timeout are the terminal
+// states); only a paused task can be resumed. The inline button and the bulk control
+// share this check, so the two never disagree about what is clickable.
 const PAUSABLE_STATUSES = new Set<TaskStatus>(["created", "queued", "running"]);
 const ARCHIVABLE_STATUSES = new Set<TaskStatus>(["paused", "done", "failed", "timeout"]);
 
@@ -420,7 +422,8 @@ export default function TasksPage() {
   }, [debouncedQuery, statusFilter, categoryFilter, sortField, sortDirection]);
 
   const paginated = tasks;
-  // 多选删除:选择跨翻页/筛选保留,只在任务真的消失(被删或后端不再返回)时收敛。
+  // Multi-select delete: the selection survives paging and filtering and only shrinks
+  // when a task really disappears (it was deleted or the backend no longer returns it).
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
 
   React.useEffect(() => {
@@ -566,11 +569,12 @@ export default function TasksPage() {
     if (!categories.some((category) => String(category.id) === categoryFilter)) setCategoryFilter("all");
   }, [categories, categoriesLoaded, categoryFilter]);
 
-  // 只在确有 running 任务时才每秒 tick——其余情况「运行时长」是静态值,空转的 tick 会白白
-  // 重渲染整张表。
+  // Tick every second only when there really are running tasks — otherwise the
+  // "runtime" column is static and the idle tick would re-render the whole table for
+  // nothing.
   const hasRunning = React.useMemo(() => tasks.some((t) => t.status === "running"), [tasks]);
 
-  // tick every second so running tasks' 运行时长 counts up live.
+  // tick every second so the runtime of the running tasks counts up live.
   React.useEffect(() => {
     if (!hasRunning) return;
     setNowSec(Math.floor(Date.now() / 1000));
@@ -598,9 +602,11 @@ export default function TasksPage() {
     [load, liveT],
   );
 
-  // controlTask 是行内暂停/继续:批量走 controlTasksBatch,单行走单任务接口,省去
-  // 「先勾选再点批量」。清空 lastRef 让下一次轮询即使负载相同也照单接收,否则状态
-  // 回写会被去重挡掉、按钮看起来没反应。
+  // controlTask is the inline pause/resume: the bulk path uses controlTasksBatch and a
+  // single row uses the single task endpoint, which saves a "select first, then click
+  // the bulk button" round trip. Clearing lastRef makes the next poll accept the
+  // payload even when it did not change, otherwise the state write-back is dropped as
+  // a duplicate and the buttons look unresponsive.
   const controlTask = React.useCallback(
     async (id: string, action: "pause" | "resume") => {
       try {
@@ -618,7 +624,8 @@ export default function TasksPage() {
           }),
         );
       } finally {
-        // 无论成败都刷新:失败多半是状态已变化,重新拉取才能让按钮回到正确形态。
+        // Refresh whether it succeeded or not: a failure usually means the state has
+        // already changed, and only a fresh fetch brings the buttons back into shape.
         lastRef.current = "";
         load();
       }
@@ -714,8 +721,10 @@ export default function TasksPage() {
     [load, liveT],
   );
 
-  // deleteTasks 逐个删除所选任务:后端没有批量接口,且单次删除会连带清理资产/流量/文件,
-  // 串行执行以免一次性打爆后端;成功的从选中集移除,失败的保留以便重试。
+  // deleteTasks deletes the selected tasks one by one: the backend has no bulk endpoint
+  // and a single delete also cleans up the assets/traffic/files, so they run serially to
+  // avoid flooding the backend; the successful ones leave the selection and the failed
+  // ones stay in it so they can be retried.
   const deleteTasks = React.useCallback(
     async (ids: string[], options: DeleteTaskOptions, onProgress: (done: number) => void) => {
       const total: DeleteCounts = {
@@ -739,7 +748,7 @@ export default function TasksPage() {
           total.files_deleted = total.files_deleted || r.files_deleted;
           total.findings_deleted += r.findings_deleted;
           total.llm_records_deleted += r.llm_records_deleted;
-          if (r.cleanup_warning) warnings.push(`#${id}：${r.cleanup_warning}`);
+          if (r.cleanup_warning) warnings.push(`#${id}: ${r.cleanup_warning}`);
           deleted.push(id);
         } catch (e) {
           failed.push({ id, message: taskError(e, liveT) });
@@ -756,7 +765,7 @@ export default function TasksPage() {
         const details = deleteDetails(total, liveT);
         const summary =
           liveT("taskUI.deletedTasks", { count: deleted.length }) +
-          (details.length > 0 ? `（${details.join(", ")}）` : "");
+          (details.length > 0 ? ` (${details.join(", ")})` : "");
         if (warnings.length > 0) {
           toast.warning(liveT("taskUI.cleanupWarning", { summary: summary, message: warnings.join("; ") }));
         } else {
@@ -876,7 +885,8 @@ export default function TasksPage() {
     [batchControlling, load, liveT],
   );
 
-  // 后端把整批分类写入放在一个事务里，所以失败项只可能是勾选后又被删掉的任务。
+  // The backend writes the whole batch of categories in one transaction, so a failing
+  // item can only be a task that was deleted after it had been selected.
   const moveSelectedTasksCategory = React.useCallback(
     async (categoryID?: number) => {
       const ids = [...selectedIds];
@@ -1147,8 +1157,10 @@ export default function TasksPage() {
                     <TaskRow
                       key={task.id}
                       task={task}
-                      // running 任务才吃 nowSec;其余行传 0 —— props 不变,memo 就能拦下每秒 tick
-                      // 带来的整表重渲染,只让在跑的那几行走时长。
+                      // Only the running tasks consume nowSec; the other rows get 0 — the
+                      // props stay the same, so the memo blocks the re-render of the whole
+                      // table caused by the per-second tick and only the running rows show
+                      // a growing runtime.
                       nowSec={task.status === "running" ? nowSec : 0}
                       onDelete={deleteTask}
                       onControl={controlTask}
@@ -1388,7 +1400,7 @@ function ConcurrencySettingsDialog() {
   );
 }
 
-// TaskRow renders one row of the task table. Memoized so the per-second 运行时长 tick and
+// TaskRow renders one row of the task table. Memoized so the per-second runtime tick and
 // the POLL_MS list refresh only re-render the rows whose data actually moved — a table page
 // is 20 rows × (StatusBadge + Link + a Radix AlertDialog tree), far too heavy to rebuild
 // wholesale on every parent render.
@@ -1790,15 +1802,17 @@ function TaskGlobalAssetsAction({ task, onToggle }: { task: Task; onToggle: (tas
   );
 }
 
-// 三态图标分开写而非嵌套三元:仓库 Biome 基线禁 noNestedTernary。
+// The three-state icon is written as separate branches instead of a nested ternary:
+// the Biome baseline of the repository forbids noNestedTernary.
 function taskControlIcon(pending: boolean, action: "pause" | "resume" | null) {
   if (pending) return <Loader2Icon className="animate-spin" />;
   if (action === "resume") return <PlayIcon />;
   return <PauseIcon />;
 }
 
-// TaskControlButton 是行内的暂停/继续开关。终态任务渲染为 disabled 而不是隐藏,
-// 这样各行操作列宽度一致,按钮位置不会随状态跳动。
+// TaskControlButton is the inline pause/resume switch. A task in a terminal state is
+// rendered as disabled instead of hidden, so that the action column keeps the same
+// width in every row and the button does not jump around with the state.
 function TaskControlButton({
   task,
   onControl,
@@ -2459,7 +2473,7 @@ const deleteOptionKeys: (keyof DeleteTaskOptions)[] = [
   "delete_llm_records",
 ];
 
-// DeleteOptionFields renders the「同时清理关联数据」checkbox block shared by the
+// DeleteOptionFields renders the "also clean up the related data" checkbox block shared by the
 // single-task and bulk delete dialogs. idPrefix keeps the label/input ids unique when
 // several dialogs live in the same table.
 function DeleteOptionFields({
@@ -2797,8 +2811,9 @@ function BulkDeleteTasksDialog({
   );
 }
 
-// CreateTaskSheet is the 新建任务 drawer. Its form state lives HERE, not in TasksPage: with
-// 描述/目标 held by the page component every keystroke re-rendered the whole task table
+// CreateTaskSheet is the "create task" drawer. Its form state lives HERE, not in TasksPage:
+// with the description/goals held by the page component every keystroke re-rendered the
+// whole task table
 // behind the drawer (plus its sticky column and 20 AlertDialog trees), which showed up as
 // input lag. Now typing only re-renders the drawer.
 function SourceTaskPicker({
@@ -2871,9 +2886,12 @@ function SourceTaskPicker({
   );
 }
 
-// CategoryPicker 是新建任务里的单选分类选择器：可搜索已有分类；输入库里没有的名称后
-// 回车（或点下拉里的「创建」）即时新建分类并选中，选中项以可移除的 tag 展示。分类是
-// 全局资源，这里即时创建与「分类管理」里手动新建等价。只允许一个分类。
+// CategoryPicker is the single-select category picker of the create task sheet: the
+// existing categories can be searched; typing a name that is not in the library and
+// pressing Enter (or clicking "Create" in the dropdown) creates the category right away
+// and selects it, and the selected category is shown as a removable tag. Categories are
+// global resources, so creating one here is equivalent to creating one by hand in
+// "category management". Only one category is allowed.
 function CategoryPicker({
   categories,
   value,
@@ -2890,8 +2908,9 @@ function CategoryPicker({
   const { t: translate } = useLiveTranslation();
   const [inputValue, setInputValue] = React.useState("");
   const [creating, setCreating] = React.useState(false);
-  // 新建的分类要等父层重新拉取才回流到 categories，先本地留一份，避免选中的 chip 和
-  // 下拉在这段窗口里显示成「未知分类」。
+  // A newly created category only flows back into categories once the parent refetches
+  // it, so a local copy is kept first to avoid showing the selected chip and the
+  // dropdown as an "unknown category" during that window.
   const [localExtra, setLocalExtra] = React.useState<TaskCategory[]>([]);
 
   const allCategories = React.useMemo(() => {
@@ -2907,14 +2926,16 @@ function CategoryPicker({
 
   const trimmed = inputValue.trim();
   const lower = trimmed.toLowerCase();
-  // 与 base-ui 默认子串过滤保持一致，用来判断「有没有相关分类」。
+  // It stays consistent with the default substring filter of base-ui and is used to
+  // decide whether a related category exists.
   const matchCount = trimmed
     ? allCategories.filter((c) => c.name.toLowerCase().includes(lower)).length
     : allCategories.length;
 
   const createAndSelect = async () => {
     if (!trimmed || creating) return;
-    // 精确同名已存在则直接选中，不重复创建。
+    // When a category with exactly that name already exists it is selected directly
+    // instead of being created again.
     const existing = allCategories.find((c) => c.name.toLowerCase() === lower);
     if (existing) {
       onValueChange(existing.id);
@@ -2943,7 +2964,8 @@ function CategoryPicker({
       multiple
       value={selectedIDs}
       onValueChange={(next: string[]) => {
-        // 单选：取最新选中的一个；移除 chip（清空）则回到未分类。
+        // Single selection: the most recently selected one wins; removing the chip
+        // (clearing it) falls back to uncategorized.
         const last = next[next.length - 1];
         onValueChange(last ? Number(last) : undefined);
         setInputValue("");
@@ -2961,7 +2983,8 @@ function CategoryPicker({
           id="task-category"
           placeholder={selectedIDs.length ? "" : translate("taskUI.categorySearch")}
           onKeyDown={(e) => {
-            // 完全无匹配时回车 = 创建；有匹配项时保留 base-ui 的「回车选中高亮项」。
+            // When nothing matches at all Enter creates the category; when there are
+            // matches the base-ui "Enter selects the highlighted item" behavior is kept.
             if (e.key === "Enter" && matchCount === 0 && trimmed) {
               e.preventDefault();
               void createAndSelect();
@@ -3573,16 +3596,16 @@ function CreateTaskSheet({
   const [companyIDs, setCompanyIDs] = React.useState<number[]>([]);
   const [llmProfileIDs, setLLMProfileIDs] = React.useState<string[]>([]);
   const [creating, setCreating] = React.useState(false);
-  const [timeoutMin, setTimeoutMin] = React.useState(""); // 任务级超时(分钟);空/0 = 不限时
+  const [timeoutMin, setTimeoutMin] = React.useState(""); // The task-level timeout in minutes; an empty value or 0 means no limit
   const [noResultMin, setNoResultMin] = React.useState("");
   const [noResultCount, setNoResultCount] = React.useState("1");
   const [noResultSeverity, setNoResultSeverity] = React.useState<NonNullable<Task["no_result_min_severity"]>>("");
-  const [heartbeatMin, setHeartbeatMin] = React.useState("10"); // planner 心跳(分钟);默认10,下限10(与后端一致)
-  const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // 创建时下发种子意图,worker 免等首轮 planner 直接开跑;默认关闭,走标准先规划再执行
+  const [heartbeatMin, setHeartbeatMin] = React.useState("10"); // The planner heartbeat in minutes; the default is 10 and the lower bound is 10 (as on the backend)
+  const [seedFirstIntent, setSeedFirstIntent] = React.useState(false); // The seed intents are sent on creation so the worker starts without waiting for the first planner round; off by default, the standard plan-then-execute flow is used
   const [shareGlobalAssets, setShareGlobalAssets] = React.useState(false);
-  const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 资产覆盖度功能;默认开。关闭=不计算/展示覆盖度、不累积范围、隐藏范围类工具(company 关联不受影响)
-  const [workerCount, setWorkerCount] = React.useState(""); // 本任务 Worker 数;空/0=用全局默认
-  const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 任务级资产拦截规则(仅本任务生效,不进全局表)
+  const [coverageEnabled, setCoverageEnabled] = React.useState(true); // The asset coverage feature; on by default. When it is off the coverage is neither computed nor displayed, the scope is not accumulated and the scope tools are hidden (the company links are not affected)
+  const [workerCount, setWorkerCount] = React.useState(""); // The worker count of this task; an empty value or 0 uses the global default
+  const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // The task-level asset interception rules (only effective for this task, they do not go into the global table)
   const [scheduleEnabled, setScheduleEnabled] = React.useState(false);
   const [schedule, setSchedule] = React.useState<ScheduleInput>({
     name: "",
@@ -3595,7 +3618,8 @@ function CreateTaskSheet({
     timezone_mode: "beijing",
     start_immediately: false,
   });
-  // 方式1 文件上传:建任务前把文件暂存到 drafts/<draftId>/uploads/,拿回绝对路径追加进描述。
+  // Mode 1, file upload: before the task is created the files are staged in
+  // drafts/<draftId>/uploads/ and the absolute paths are appended to the description.
   const [uploading, setUploading] = React.useState(false);
   const [uploadCount, setUploadCount] = React.useState(0);
   const draftIdRef = React.useRef<string>("");
@@ -3622,7 +3646,8 @@ function CreateTaskSheet({
   // absolute paths to the description; the task's agents open them by path via Read/Bash.
   async function pickFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
-    // crypto.randomUUID 仅在安全上下文可用(https/localhost);经 IP+http 访问时降级。
+    // crypto.randomUUID is only available in a secure context (https/localhost); it
+    // falls back when the console is reached over IP + http.
     if (!draftIdRef.current) {
       draftIdRef.current =
         globalThis.crypto?.randomUUID?.() ?? `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
@@ -3661,7 +3686,7 @@ function CreateTaskSheet({
     setCreating(true);
     try {
       const timeoutSec = Math.max(0, Math.floor(Number(timeoutMin) || 0)) * 60;
-      const heartbeatSec = Math.max(10, Math.floor(Number(heartbeatMin) || 10)) * 60; // 下限 10min，与后端归一一致
+      const heartbeatSec = Math.max(10, Math.floor(Number(heartbeatMin) || 10)) * 60; // The lower bound is 10 min, matching the backend normalization
       await api.createTask({
         name: name.trim(),
         remark: remark.trim(),
@@ -3746,8 +3771,11 @@ function CreateTaskSheet({
           <PlusIcon /> {translate("taskUI.newTask")}
         </Button>
       </SheetTrigger>
-      {/* 45vw 宽的右侧抽屉:整屏高度可滚动,长表单不再受弹窗高度限制。窄屏退化为全宽。
-            内容为 flex 列:头/脚固定,中间字段区 flex-1 独立滚动。 */}
+      {/* A drawer on the right that is 45vw wide: it scrolls over the full screen
+            height, so a long form is no longer limited by the dialog height. On narrow
+            screens it falls back to the full width. The content is a flex column: the
+            header and the footer stay fixed and the field area in between scrolls on
+            its own with flex-1. */}
       <SheetContent
         ref={sheetContentRef}
         side="right"
@@ -3951,7 +3979,9 @@ function CreateTaskSheet({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
-              {/* 上传文件(可多选):暂存到 drafts/,把绝对路径追加进上方描述,worker 据此 Read/Bash 打开。 */}
+              {/* Upload files (several allowed): they are staged in drafts/ and the
+                  absolute paths are appended to the description above, so the worker can
+                  open them with Read/Bash. */}
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   ref={fileInputRef}
@@ -4045,7 +4075,9 @@ function CreateTaskSheet({
               <FieldDescription>{translate("taskUI.proxyHelp")}</FieldDescription>
             </Field>
 
-            {/* 高级参数默认折叠:超时/心跳/首个意图,展开才占空间,常用路径保持清爽。 */}
+            {/* The advanced parameters are collapsed by default: the timeout, the
+                heartbeat and the first intent only take up space once they are expanded,
+                which keeps the common path clean. */}
             <Collapsible>
               <CollapsibleTrigger className="group flex w-full items-center gap-2 border-t pt-4 text-sm font-medium">
                 <ChevronRightIcon className="text-muted-foreground size-4 transition-transform group-data-[state=open]:rotate-90" />

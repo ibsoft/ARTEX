@@ -17,12 +17,33 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
+// The CJK names and paths below are spelled with \u escapes so that this source
+// file contains no CJK characters, while the test cases keep exercising the
+// rules for non-ASCII skill names, archive entries and GBK-named archives.
+const (
+	cjkSkillName     = "\u4e2d\u6587\u6280\u80fd"             // a CJK skill name
+	cjkSkillSpaced   = "\u4e2d\u6587 \u6280\u80fd"            // the same, with a space
+	cjkSkillSlash    = "\u4e2d\u6587/\u6280\u80fd"            // the same, with a path separator
+	cjkSkillRLO      = "\u4e2d\u202e\u6587"                   // the same, with a bidi override
+	cjkSkillBang     = "\u4e2d\u6587\u6280\u80fd!"            // the same, with a trailing bang
+	cjkPortScanName  = "\u7aef\u53e3\u626b\u63cf-x"           // a CJK name with a hyphen
+	jpSkillName      = "\u65e5\u672c\u8a9e\u30b9\u30ad\u30eb" // a Japanese skill name
+	cjkRefDir        = "\u53c2\u8003"                         // a CJK directory name
+	cjkDocFile       = "\u4e2d\u6587\u8bf4\u660e.md"          // a CJK document name
+	cjkDocFileSpaced = "\u8bf4\u660e \u6587\u6863.md"         // a CJK document name with a space
+	cjkNamedFile     = "\u4e2d\u6587\u00a0\u540d.md"          // a CJK file name with a non-breaking space
+	cjkRLOFile       = "\u4e2d\u202e\u6587.md"                // a CJK file name with a bidi override
+	cjkImageName     = "\u56fe\u7247-1_v2.png"                // a CJK image name
+	cjkRefFile       = "\u53c2\u8003\u8d44\u6599.md"          // a CJK reference file name
+	cjkBody          = "\u5185\u5bb9"                         // CJK body text
+)
+
 func TestValidSkillName(t *testing.T) {
-	ok := []string{"web-recon", "a", "nuclei2", "中文技能", "端口扫描-x", "日本語スキル"}
+	ok := []string{"web-recon", "a", "nuclei2", cjkSkillName, cjkPortScanName, jpSkillName}
 	bad := []string{
-		"", "Web-Recon", "-lead", "trail-", "dou--ble", "has space", "中文 技能",
-		"dot.name", "a/b", `a\b`, "..", ".", "中文/技能", "sk\x00ill", "中‮文",
-		strings.Repeat("a", 65), "1abc", "中文技能!",
+		"", "Web-Recon", "-lead", "trail-", "dou--ble", "has space", cjkSkillSpaced,
+		"dot.name", "a/b", `a\b`, "..", ".", cjkSkillSlash, "sk\x00ill", cjkSkillRLO,
+		strings.Repeat("a", 65), "1abc", cjkSkillBang,
 	}
 	for _, n := range ok {
 		if !validSkillName(n) {
@@ -38,12 +59,12 @@ func TestValidSkillName(t *testing.T) {
 
 func TestSkillRelPath(t *testing.T) {
 	ok := map[string]string{
-		"SKILL.md":           "SKILL.md",
-		"scripts/run.py":     "scripts/run.py",
-		"参考/中文说明.md":         "参考/中文说明.md",
-		"references/a b.txt": "references/a b.txt",
-		"./SKILL.md":         "SKILL.md",
-		"assets/图片-1_v2.png": "assets/图片-1_v2.png",
+		"SKILL.md":                   "SKILL.md",
+		"scripts/run.py":             "scripts/run.py",
+		cjkRefDir + "/" + cjkDocFile: cjkRefDir + "/" + cjkDocFile,
+		"references/a b.txt":         "references/a b.txt",
+		"./SKILL.md":                 "SKILL.md",
+		"assets/" + cjkImageName:     "assets/" + cjkImageName,
 	}
 	for in, want := range ok {
 		got, msg := skillRelPath(in)
@@ -53,8 +74,8 @@ func TestSkillRelPath(t *testing.T) {
 	}
 	bad := []string{
 		"", "../etc/passwd", "a/../../b", "/abs/path", "a//b", `..\..\x`,
-		"%2e%2e/x", "a\x00b", "中文 名.md", "中‮文.md", "a#b.md", "a?b.md",
-		"a:b.md", string([]byte{0xd6, 0xd0}) + ".md", // 裸 GBK 字节：非法 UTF-8
+		"%2e%2e/x", "a\x00b", cjkNamedFile, cjkRLOFile, "a#b.md", "a?b.md",
+		"a:b.md", string([]byte{0xd6, 0xd0}) + ".md", // raw GBK bytes: invalid UTF-8
 		strings.Repeat("a", maxSkillPathLen+1),
 	}
 	for _, in := range bad {
@@ -100,7 +121,7 @@ type zipFile struct {
 	name    string
 	body    string
 	method  uint16
-	nonUTF8 bool // write the name bytes as-is (GBK 包)
+	nonUTF8 bool // write the name bytes as-is (GBK package)
 }
 
 func buildZip(t *testing.T, files ...zipFile) []byte {
@@ -108,8 +129,9 @@ func buildZip(t *testing.T, files ...zipFile) []byte {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	zw.RegisterCompressor(zipMethodZstd, zstd.ZipCompressor())
-	// Deflate64 没有纯 Go 编码器；这里原样写入，只是为了给条目打上 method 9 的标记 ——
-	// 断言的是「方法不支持时给什么提示」，不会真去解压它。
+	// Deflate64 has no pure Go encoder; the bytes are written as they are, only
+	// to tag the entry with method 9 — what is asserted is the message shown for
+	// an unsupported method, it is never really decompressed.
 	zw.RegisterCompressor(zipMethodDeflate64, func(w io.Writer) (io.WriteCloser, error) {
 		return nopWriteCloser{w}, nil
 	})
@@ -153,33 +175,34 @@ func uploadZip(t *testing.T, skillDir string, filename string, data []byte) (*ht
 	return rr, out
 }
 
-const zhSkillMD = "---\nname: 中文技能\ndescription: 测试\n---\n正文\n"
+const zhSkillMD = "---\nname: \u4e2d\u6587\u6280\u80fd\ndescription: \u6d4b\u8bd5\n---\n\u6b63\u6587\n"
 
-// A zstd-compressed archive (WinZip 的可选压缩方式) used to blow up with
-// "zip: unsupported compression"; it now installs like any Deflate archive.
+// A zstd-compressed archive (an optional compression method of WinZip) used to
+// blow up with "zip: unsupported compression"; it now installs like any Deflate
+// archive.
 func TestUploadSkillZstdAndChineseNames(t *testing.T) {
 	dir := t.TempDir()
 	data := buildZip(t,
-		zipFile{name: "中文技能/SKILL.md", body: zhSkillMD, method: zipMethodZstd},
-		zipFile{name: "中文技能/参考/说明 文档.md", body: "参考", method: zipMethodZstd},
-		zipFile{name: "中文技能/scripts/run.py", body: "print(1)", method: zip.Deflate},
+		zipFile{name: cjkSkillName + "/SKILL.md", body: zhSkillMD, method: zipMethodZstd},
+		zipFile{name: cjkSkillName + "/" + cjkRefDir + "/" + cjkDocFileSpaced, body: cjkRefDir, method: zipMethodZstd},
+		zipFile{name: cjkSkillName + "/scripts/run.py", body: "print(1)", method: zip.Deflate},
 	)
-	rr, out := uploadZip(t, dir, "中文技能.zip", data)
+	rr, out := uploadZip(t, dir, cjkSkillName+".zip", data)
 	if rr.Code != 201 {
 		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body)
 	}
-	if out["name"] != "中文技能" {
-		t.Fatalf("name = %v, want 中文技能", out["name"])
+	if out["name"] != cjkSkillName {
+		t.Fatalf("name = %v, want %s", out["name"], cjkSkillName)
 	}
-	for _, rel := range []string{"SKILL.md", "参考/说明 文档.md", "scripts/run.py"} {
-		if _, err := os.Stat(filepath.Join(dir, "中文技能", rel)); err != nil {
+	for _, rel := range []string{"SKILL.md", cjkRefDir + "/" + cjkDocFileSpaced, "scripts/run.py"} {
+		if _, err := os.Stat(filepath.Join(dir, cjkSkillName, rel)); err != nil {
 			t.Errorf("missing extracted file %q: %v", rel, err)
 		}
 	}
 }
 
-// GBK-named entries (7-Zip / 资源管理器 on Chinese Windows) must be decoded rather
-// than rejected as invalid UTF-8 paths.
+// GBK-named entries (7-Zip / Explorer on Chinese Windows) must be decoded
+// rather than rejected as invalid UTF-8 paths.
 func TestUploadSkillGBKNames(t *testing.T) {
 	gbk := func(s string) string {
 		b, err := simplifiedchinese.GBK.NewEncoder().String(s)
@@ -190,22 +213,22 @@ func TestUploadSkillGBKNames(t *testing.T) {
 	}
 	dir := t.TempDir()
 	data := buildZip(t,
-		zipFile{name: gbk("中文技能/SKILL.md"), body: zhSkillMD, method: zip.Deflate, nonUTF8: true},
-		zipFile{name: gbk("中文技能/参考资料.md"), body: "内容", method: zip.Deflate, nonUTF8: true},
+		zipFile{name: gbk(cjkSkillName + "/SKILL.md"), body: zhSkillMD, method: zip.Deflate, nonUTF8: true},
+		zipFile{name: gbk(cjkSkillName + "/" + cjkRefFile), body: cjkBody, method: zip.Deflate, nonUTF8: true},
 	)
 	rr, out := uploadZip(t, dir, "skill.zip", data)
 	if rr.Code != 201 {
 		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body)
 	}
-	if out["name"] != "中文技能" {
-		t.Fatalf("name = %v, want 中文技能", out["name"])
+	if out["name"] != cjkSkillName {
+		t.Fatalf("name = %v, want %s", out["name"], cjkSkillName)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "中文技能", "参考资料.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, cjkSkillName, cjkRefFile)); err != nil {
 		t.Errorf("GBK-named entry not extracted: %v", err)
 	}
 }
 
-// An archive we genuinely cannot decode should name the method in Chinese instead of
+// An archive we genuinely cannot decode should name the method instead of
 // surfacing "zip: unsupported compression algorithm".
 func TestUploadSkillUnsupportedMethod(t *testing.T) {
 	data := buildZip(t,
@@ -216,8 +239,8 @@ func TestUploadSkillUnsupportedMethod(t *testing.T) {
 		t.Fatalf("status = %d, want 400 (body %s)", rr.Code, rr.Body)
 	}
 	msg, _ := out["error"].(string)
-	if !strings.Contains(msg, "Deflate64") || !strings.Contains(msg, "不支持的压缩方式") {
-		t.Fatalf("error = %q, want a Chinese message naming Deflate64", msg)
+	if !strings.Contains(msg, "Deflate64") || !strings.Contains(msg, "unsupported compression method") {
+		t.Fatalf("error = %q, want a message naming Deflate64", msg)
 	}
 }
 
@@ -237,8 +260,8 @@ func TestUploadSkillEncrypted(t *testing.T) {
 	if rr.Code != 400 {
 		t.Fatalf("status = %d, want 400 (body %s)", rr.Code, rr.Body)
 	}
-	if msg, _ := out["error"].(string); !strings.Contains(msg, "已加密") {
-		t.Fatalf("error = %q, want 加密 hint", msg)
+	if msg, _ := out["error"].(string); !strings.Contains(msg, "is encrypted") {
+		t.Fatalf("error = %q, want an encryption hint", msg)
 	}
 }
 
@@ -253,8 +276,8 @@ func TestUploadSkillRejectsTraversal(t *testing.T) {
 	if rr.Code != 400 {
 		t.Fatalf("status = %d, want 400 (body %s)", rr.Code, rr.Body)
 	}
-	if msg, _ := out["error"].(string); !strings.Contains(msg, "非法路径") {
-		t.Fatalf("error = %q, want 非法路径", msg)
+	if msg, _ := out["error"].(string); !strings.Contains(msg, "invalid path") {
+		t.Fatalf("error = %q, want an invalid path hint", msg)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 		t.Fatalf("upload left files behind: %v", entries)
@@ -262,8 +285,8 @@ func TestUploadSkillRejectsTraversal(t *testing.T) {
 }
 
 func TestSkillNameFromFrontmatterQuoted(t *testing.T) {
-	got := skillNameFromFrontmatter([]byte("---\nname: \"中文技能\"\ndescription: x\n---\n"))
-	if got != "中文技能" {
-		t.Fatalf("name = %q, want 中文技能", got)
+	got := skillNameFromFrontmatter([]byte("---\nname: \"" + cjkSkillName + "\"\ndescription: x\n---\n"))
+	if got != cjkSkillName {
+		t.Fatalf("name = %q, want %s", got, cjkSkillName)
 	}
 }

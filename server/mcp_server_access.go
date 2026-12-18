@@ -11,12 +11,16 @@ import (
 	"github.com/Autumn-27/artex/db"
 )
 
-// 来源白名单：限制「谁」能连 /mcp。它在令牌校验之前生效，是令牌之外的第二道条件——
-// 来源地址不在白名单内的请求，即使带着有效令牌也会被拒绝。
+// Source allow-list: restricts *who* may call /mcp. It takes effect before the
+// token check and is a second condition next to the token — a request whose
+// source address is not on the list is rejected even when it carries a valid
+// token.
 //
-// 来源地址默认取 TCP 对端地址。部署在反向代理之后时对端永远是代理，这时需要把代理
-// 地址登记为「可信代理」，才会改用 X-Forwarded-For 里的地址；不登记就读这个头等于
-// 让任何人自报来源，白名单形同虚设。
+// The source address defaults to the TCP peer address. Behind a reverse proxy
+// the peer is always the proxy, so the proxy address has to be registered as a
+// "trusted proxy" for X-Forwarded-For to be used instead; without that
+// registration, trusting the header would let anyone claim their own source
+// and the allow-list would be meaningless.
 
 // maxMCPAccessEntries bounds each list so one request cannot scan an unbounded set.
 const maxMCPAccessEntries = 200
@@ -50,26 +54,26 @@ func parseMCPAccessList(entries []string) ([]string, []netip.Prefix, error) {
 		if strings.Contains(entry, "/") {
 			parsed, err := netip.ParsePrefix(entry)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%q 不是有效的 IP 或 CIDR", entry)
+				return nil, nil, fmt.Errorf("%q is not a valid IP or CIDR", entry)
 			}
 			prefix = netip.PrefixFrom(parsed.Addr().Unmap(), parsed.Bits()).Masked()
 			if parsed.Addr().Is4In6() {
 				// ::ffff:a.b.c.d/N carries the IPv4 length offset by 96 bits.
 				if parsed.Bits() < 96 {
-					return nil, nil, fmt.Errorf("%q 不是有效的 IP 或 CIDR", entry)
+					return nil, nil, fmt.Errorf("%q is not a valid IP or CIDR", entry)
 				}
 				prefix = netip.PrefixFrom(parsed.Addr().Unmap(), parsed.Bits()-96).Masked()
 			}
 		} else {
 			addr, err := netip.ParseAddr(entry)
 			if err != nil {
-				return nil, nil, fmt.Errorf("%q 不是有效的 IP 或 CIDR", entry)
+				return nil, nil, fmt.Errorf("%q is not a valid IP or CIDR", entry)
 			}
 			addr = addr.Unmap().WithZone("")
 			prefix = netip.PrefixFrom(addr, addr.BitLen())
 		}
 		if !prefix.IsValid() {
-			return nil, nil, fmt.Errorf("%q 不是有效的 IP 或 CIDR", entry)
+			return nil, nil, fmt.Errorf("%q is not a valid IP or CIDR", entry)
 		}
 		if seen[prefix] {
 			continue
@@ -83,7 +87,7 @@ func parseMCPAccessList(entries []string) ([]string, []netip.Prefix, error) {
 		}
 	}
 	if len(out) > maxMCPAccessEntries {
-		return nil, nil, fmt.Errorf("最多 %d 条", maxMCPAccessEntries)
+		return nil, nil, fmt.Errorf("at most %d entries", maxMCPAccessEntries)
 	}
 	return out, prefixes, nil
 }
@@ -92,11 +96,11 @@ func parseMCPAccessList(entries []string) ([]string, []netip.Prefix, error) {
 func normalizeMCPAccessConfig(cfg mcpAccessConfig) (mcpAccessConfig, mcpAccess, error) {
 	allowed, allowedPrefixes, err := parseMCPAccessList(cfg.AllowedIPs)
 	if err != nil {
-		return cfg, mcpAccess{}, fmt.Errorf("来源白名单：%w", err)
+		return cfg, mcpAccess{}, fmt.Errorf("allowed sources: %w", err)
 	}
 	proxies, proxyPrefixes, err := parseMCPAccessList(cfg.TrustedProxies)
 	if err != nil {
-		return cfg, mcpAccess{}, fmt.Errorf("可信代理：%w", err)
+		return cfg, mcpAccess{}, fmt.Errorf("trusted proxies: %w", err)
 	}
 	return mcpAccessConfig{AllowedIPs: allowed, TrustedProxies: proxies},
 		mcpAccess{allowed: allowedPrefixes, proxies: proxyPrefixes}, nil

@@ -5,16 +5,20 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// 抽屉/对话框(Sheet/Dialog)的 onInteractOutside 关闭判定辅助。
+// Helper for the onInteractOutside close decision of drawers/dialogs (Sheet/Dialog).
 //
-// 背景:抽屉内的 Radix 弹层(Select 下拉、DropdownMenu、Popover 等)会 portal 到抽屉
-// 之外。开着弹层时点遮罩/抽屉外想收起它,这一次 pointerdown 会被 Select 和 Sheet 两个
-// DismissableLayer 同时处理;Select 先关闭且是 discrete 事件、React 会同步 flush,于是
-// 轮到 Sheet 的处理器时弹层的 data-state 早已翻成 closed —— 在"当下"检测弹层是否打开
-// 天然不可靠(实测已验证)。
+// Background: the Radix popovers inside a drawer (the Select dropdown, DropdownMenu,
+// Popover, ...) are portalled outside the drawer. Clicking the overlay or the area
+// outside the drawer while a popover is open makes that pointerdown handled by both
+// the Select and the Sheet DismissableLayer; the Select closes first and it is a
+// discrete event, so React flushes synchronously and by the time the Sheet handler
+// runs the popover data-state has already flipped to closed — detecting "is a popover
+// open right now" at that moment is inherently unreliable (verified in practice).
 //
-// 正确做法:Radix 的 pointerdown 监听在冒泡阶段;我们在 capture 阶段(早于它)先把
-// "此刻有没有弹层开着"记录下来,onInteractOutside 再读这个记录值来决定是否放行关闭。
+// The right approach: Radix listens for pointerdown in the bubble phase, so we record
+// "is a popover open at this moment" in the capture phase (earlier than Radix) and
+// onInteractOutside then reads that recorded value to decide whether the close is
+// allowed.
 function isRadixOverlayOpenNow(): boolean {
   if (typeof document === "undefined") return false;
   return !!document.querySelector(
@@ -35,26 +39,28 @@ if (typeof document !== "undefined") {
     () => {
       overlayOpenAtLastPointerDown = isRadixOverlayOpenNow();
     },
-    true, // capture:抢在 Radix 冒泡阶段的 pointerdown 处理器之前记录
+    true, // capture: record it before the Radix bubble-phase pointerdown handler
   );
 }
 
-// radixOverlayWasOpenAtPointerDown 返回"最近一次 pointerdown 发生时是否有 Radix 弹层
-// 开着"。抽屉/对话框据此:开着弹层时点遮罩 → 只收弹层、不关自身。
+// radixOverlayWasOpenAtPointerDown reports whether a Radix popover was open when the
+// most recent pointerdown happened. Drawers/dialogs use it to only dismiss the
+// popover when the overlay is clicked while a popover is open.
 export function radixOverlayWasOpenAtPointerDown(): boolean {
   return overlayOpenAtLastPointerDown;
 }
 
-// copyText 把文本写入剪贴板,返回是否成功。
-// 背景:navigator.clipboard 仅在安全上下文(HTTPS / localhost)可用;通过 IP + HTTP
-// 访问时它为 undefined,此时降级到 execCommand("copy")。
+// copyText writes the text to the clipboard and reports whether it worked.
+// Background: navigator.clipboard is only available in a secure context (HTTPS /
+// localhost); it is undefined when the console is reached over IP + HTTP, and then
+// the call falls back to execCommand("copy").
 export async function copyText(text: string): Promise<boolean> {
   if (navigator.clipboard && window.isSecureContext) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // 继续走降级方案
+      // Fall through to the fallback below.
     }
   }
   const active = document.activeElement;
@@ -63,7 +69,7 @@ export async function copyText(text: string): Promise<boolean> {
   const textarea = document.createElement("textarea");
   try {
     textarea.value = text;
-    textarea.setAttribute("aria-label", "复制内容");
+    textarea.setAttribute("aria-label", "Copy content");
     textarea.style.position = "fixed";
     textarea.style.opacity = "0";
     textarea.style.pointerEvents = "none";

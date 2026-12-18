@@ -30,7 +30,7 @@ export function ContainerRoutesTab({
   const { liveT } = useLiveTranslation();
   const locale = "en";
     const formatProxyValue = (raw?: string) => {
-    const clean = (raw ?? "").replace(/\s*\((全局|Global)\)\s*$/i, "").trim();
+    const clean = (raw ?? "").replace(/\s*\((\u5168\u5c40|Global)\)\s*$/i, "").trim();
     if (!clean || clean === "direct") return "Direct";
     return clean;
   };

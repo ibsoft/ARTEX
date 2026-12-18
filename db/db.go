@@ -226,7 +226,7 @@ var builtinAgents = []builtinAgent{
 		{"AssetSummary", "Opening situation summary (optional)", "domain:3 ip:5", "distilled"},
 		{"FindingsSummary", "Confirmed vulnerability summary (optional)", "high:1 medium:2", "distilled"},
 	}, false, nil},
-	{"worker", "Executor", "worker", "Takes one intent, executes it, writes the facts/vulnerabilities it found back into the knowledge graph, and then stops.", []promptVar{
+	{"worker", "Execution", "worker", "Takes one intent, executes it, writes the facts/vulnerabilities it found back into the knowledge graph, and then stops.", []promptVar{
 		{"ProxyAddr", "Recorded proxy address (drives the if dual wording)", "127.0.0.1:8080", "runtime"},
 		{"WorkerName", "Worker's self-identification (optional)", "worker-1", "runtime"},
 	}, false, nil},
@@ -240,7 +240,7 @@ var builtinAgents = []builtinAgent{
 	// page and walks the whole penetration chain from reconnaissance to wrap-up on
 	// its own, planning, executing and verifying by itself. The interactive shell
 	// is enabled by default.
-	{"pentest", "Penetration Testing", "assistant", "Solo penetration agent: one operator walks the entire chain from reconnaissance to finding the attack surface to deep exploitation to verification to wrap-up, planning, executing and adversarially verifying everything by itself.", nil, true, intp(0)},
+	{"pentest", "Pentest", "assistant", "Solo penetration agent: one operator walks the entire chain from reconnaissance to finding the attack surface to deep exploitation to verification to wrap-up, planning, executing and adversarially verifying everything by itself.", nil, true, intp(0)},
 }
 
 // seedBuiltins inserts the fixed built-in agents and their variable catalog (idempotent).

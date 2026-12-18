@@ -52,9 +52,10 @@ function sidePath(parent: string) {
 }
 
 export const sideAPI = {
-  // 历史必须归一化后再交给调用方:items 一旦不是数组,消费端的 setState updater 会抛,
-  // 而 React 会把 updater 的异常推迟到 render 阶段重抛 —— 那时调用方的 catch 已经够不着,
-  // 整页直接被错误边界接管。
+  // The history has to be normalized before it is handed to the caller: once items is
+  // not an array the setState updater on the consumer side throws, and React defers
+  // the exception of an updater to the render phase — by then the catch of the caller
+  // can no longer see it and the error boundary takes over the whole page.
   history: async (parent: string, before = 0) => {
     const data = await request<Partial<SideHistory>>(withQuery(sidePath(parent), `before=${before}`));
     return {

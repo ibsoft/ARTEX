@@ -27,7 +27,9 @@ export default function LoginPage() {
   const [readToEnd, setReadToEnd] = useState(false);
   const termsBodyRef = useRef<HTMLDivElement>(null);
 
-  // 滚动到条款底部（含无需滚动即可完整展示的情况）方可点击「同意」。
+  // The "agree" button can only be clicked after the terms have been scrolled to the
+  // bottom (this also covers the case where they are fully visible without
+  // scrolling).
   function handleTermsScroll() {
     const el = termsBodyRef.current;
     if (!el) return;
@@ -36,18 +38,22 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!termsOpen) return;
-    // 打开时重置，并处理内容本就不足一屏、无法触发滚动的场景。
+    // It is reset when the dialog opens and it also handles the case where the
+    // content is shorter than one screen and therefore never triggers a scroll.
     setReadToEnd(false);
     const el = termsBodyRef.current;
     if (el && el.scrollHeight <= el.clientHeight + 8) setReadToEnd(true);
   }, [termsOpen]);
 
   useEffect(() => {
-    // 已登录直接进主界面（静态导出下无 middleware 代劳这层跳转）。
+    // A signed-in user goes straight to the main UI (under a static export there is
+    // no middleware that could do this redirect).
     const token = auth.getToken();
     if (token) {
-      // localStorage 可能仍有凭据但 cookie 已丢失。先同步，再发起全新请求，
-      // 避免服务端守卫或路由缓存把跳转送回仍处于 checking 状态的登录页。
+      // The localStorage may still hold the credentials while the cookie is gone. The
+      // state is synchronized first and only then a completely new request is sent,
+      // so that the server-side guard or the router cache cannot send the redirect
+      // back to the login page that is still in the checking state.
       auth.setToken(token);
       window.location.replace("/function/tasks");
       return;

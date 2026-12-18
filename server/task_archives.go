@@ -529,7 +529,7 @@ func (s *Server) queueTaskArchivesBatch(w http.ResponseWriter, r *http.Request) 
 	items := make([]archiveBatchItem, 0, len(parsed))
 	for _, item := range parsed {
 		if !item.valid {
-			items = append(items, archiveBatchItem{ID: item.id, Error: "任务 id 无效"})
+			items = append(items, archiveBatchItem{ID: item.id, Error: "Invalid task id"})
 			continue
 		}
 		ids = append(ids, item.id)

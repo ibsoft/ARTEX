@@ -1,9 +1,14 @@
-// 渠道字段表与配置值的解析工具。
+// The field table of the channels and the parser for the configuration values.
 //
-// 与页面拆开是因为这一份是**数据**而不是视图：它描述每种渠道有哪些字段、
-// 各自该用什么控件，以及表单文本到配置值（JSON）的双向转换。
-// 单独放一个文件后，新增渠道只需要动这里，页面本身不必改。
-// 渠道类型的展示名与简介。放在前端是因为它只影响文案，后端不需要知道。
+// It is split from the page because this part is **data** and not a view: it
+// describes which fields every channel has,
+// which control each of them needs and the bidirectional conversion between the text
+// of the form and the configuration value (JSON).
+// With a separate file a new channel only has to touch this place, the page itself
+// does not have to change.
+// The display names and the descriptions of the channel kinds. They live on the front
+// end because they only affect the wording and the backend does not need to know
+// them.
 export const KIND_LABEL: Record<string, string> = {
   dingtalk: "notify.kinds.dingtalk",
   feishu: "notify.kinds.feishu",
@@ -13,14 +18,19 @@ export const KIND_LABEL: Record<string, string> = {
   email: "notify.kinds.email",
 };
 
-// 各渠道的配置字段定义。
+// The definition of the configuration fields of every channel.
 //
-// 这里刻意保留一份前端字段表，而不是让后端下发 schema：后端只负责
-// Validate（必填/格式），UI 需要的是布局与控件类型，两者关注的不是同一件事。
-// 唯一的耦合点是 secret_keys —— 哪些字段该渲染成密码框由后端给出，
-// 因为只有渠道实现自己清楚哪些值算凭据（企业微信的整个 Webhook 就是凭据，
-// 而钉钉的只是其中一个 secret）。新增渠道时这里少一个条目只会让表单变空白，
-// 不会静默出错（下面的 hasFields 会提示）。
+// A field table is deliberately kept on the front end instead of letting the backend
+// deliver a schema: the backend is only responsible for
+// Validate (required/format), while the UI needs the layout and the type of the
+// control, and the two are not concerned with the same thing.
+// The only coupling point is secret_keys — which fields have to be rendered as a
+// password box is given by the backend,
+// because only the channel implementation itself knows which values count as
+// credentials (for WeCom the whole webhook is a credential,
+// while for DingTalk it is only one of the secrets). A missing entry for a new
+// channel only leaves the form empty,
+// it does not fail silently (the hasFields below points it out).
 export type FieldKind = "text" | "password" | "number" | "select" | "textarea" | "switch" | "kv" | "list";
 export interface FieldDef {
   key: string;
@@ -159,7 +169,7 @@ export const emptyForm = (kind: string): ChannelForm => ({
   onStatusChange: false,
 });
 
-// parseKV 解析「每行 KEY=VALUE」的文本域。
+// parseKV parses a textarea with "one KEY=VALUE per line".
 export function parseKV(text: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const line of text.split("\n")) {
@@ -170,19 +180,20 @@ export function parseKV(text: string): Record<string, string> {
   }
   return out;
 }
-// parseIDs 解析逗号/空白分隔的 id 列表。
+// parseIDs parses a list of ids separated by commas or whitespace.
 export function parseIDs(text: string): number[] {
   return text
-    .split(/[\s,，]+/)
+    .split(/[\s,\uff0c]+/)
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => Number(s))
     .filter((n) => Number.isFinite(n) && n > 0);
 }
-// parseKeywords 解析行/逗号分隔的关键词列表（漏洞类型名可能含空格，所以按行或逗号切）。
+// parseKeywords parses a list of keywords separated by lines or commas (a
+// vulnerability class name can contain spaces, so it is split by lines or commas).
 export function parseKeywords(text: string): string[] {
   return text
-    .split(/[\n,，]+/)
+    .split(/[\n,\uff0c]+/)
     .map((s) => s.trim())
     .filter(Boolean);
 }

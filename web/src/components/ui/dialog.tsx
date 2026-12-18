@@ -64,12 +64,19 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        // 关闭对话框的唯一条件:点击的是遮罩(灰色背景)本身,且此刻没有任何 Radix 弹层
-        // (Select 下拉等)开着。其余"外部交互"一律挡掉(Esc、右上角 ✕ 仍可关):
-        //  · 点弹层里的选项 → target 不是遮罩 → 挡;
-        //  · 弹层开着时点对话框外/遮罩想收起它 → 有弹层开着 → 挡(只收弹层,不关对话框);
-        //  · 弹层收起时焦点移动被 Radix 误判为焦点移出 → target 不是遮罩 → 挡。
-        // (onInteractOutside 在指针/焦点两条路径都会触发。)调用方仍可追加逻辑。
+        // The only condition that closes the dialog: the click landed on the overlay
+        // (the gray background) itself and no Radix popover
+        // (a Select dropdown for example) is open at that moment. Every other
+        // "outside interaction" is blocked (Esc and the ✕ in the top right still
+        // close it):
+        //  · clicking an option of a popover → the target is not the overlay → blocked;
+        //  · clicking outside the dialog/on the overlay while a popover is open to
+        //    dismiss it → a popover is open → blocked (only the popover is
+        //    dismissed, the dialog stays open);
+        //  · when a popover is dismissed Radix mistakenly treats the focus move as
+        //    a focus loss → the target is not the overlay → blocked.
+        // (onInteractOutside is triggered on both the pointer and the focus path.)
+        // The caller can still add its own logic.
         onInteractOutside={(e) => {
           const target = e.detail.originalEvent.target as Element | null
           const onOverlay = !!target?.closest?.("[data-slot='dialog-overlay']")

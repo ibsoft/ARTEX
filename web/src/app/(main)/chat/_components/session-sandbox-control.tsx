@@ -78,7 +78,6 @@ export function SessionSandboxControl({
   const scope = sandboxScope === "task" ? "task" : "session";
   const ownerID = sandboxOwnerId ?? `conv-${conversationId}`;
   const taskBound = scope === "task";
-  const boxZh = taskBound ? "任务沙箱" : "会话沙箱";
   const boxEn = taskBound ? "Task sandbox" : "Session sandbox";
   const [open, setOpen] = React.useState(false);
   const [info, setInfo] = React.useState<SandboxContainerInfo | null>(null);

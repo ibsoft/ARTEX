@@ -86,7 +86,9 @@ function hasSubItems(item: NavMainItem): item is NavMainParentItem {
 
 export function NavMain({ items }: NavMainProps) {
   const rawPath = usePathname();
-  // 路由段含中文，pathname 可能是百分号编码，解码后再与导航 url 比较，保证高亮命中。
+  // The route segment can contain non-ASCII characters, so the pathname may be
+  // percent-encoded; it is decoded before it is compared with the navigation url to
+  // make sure the highlight matches.
   const path = (() => {
     try {
       return decodeURIComponent(rawPath);

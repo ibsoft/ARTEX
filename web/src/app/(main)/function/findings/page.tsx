@@ -74,14 +74,16 @@ import {
 
 const FINDING_LIST_PREFERENCE_KEY = "artex_finding_list_preferences";
 
-// 列表视图:flat = 跨任务平铺大表(默认);grouped = 按任务分组折叠;
-// asset = 左侧资产树 + 右侧该子树下的发现。
+// The list views: flat = one big table across all tasks (the default); grouped =
+// collapsed groups per task; asset = the asset tree on the left plus the findings
+// of the selected subtree on the right.
 type FindingView = "cases" | "flat" | "grouped" | "asset";
 
 const FINDING_VIEWS: FindingView[] = ["cases", "flat", "grouped", "asset"];
 
-// 资产树的一次性快照。与另外两个视图不同,资产视图不轮询:进入视图、改筛选、
-// 或本页改动了发现之后才重新查询。
+// A one-off snapshot of the asset tree. Unlike the other two views the asset view
+// does not poll: it only queries again when the view is entered, when the filters
+// change or after this page changed a finding.
 interface AssetTreeState {
   nodes: FindingAssetNode[];
   findingTotal: number;
@@ -100,7 +102,8 @@ const EMPTY_ASSET_TREE: AssetTreeState = {
   loading: false,
 };
 
-// 分组视图里每个已展开任务组自带一份分页状态,彼此独立。
+// Every expanded task group of the grouped view carries its own pagination state
+// and they are independent of each other.
 interface GroupFindingsState {
   caseRows: FindingCaseListRow[];
   items: Finding[];
@@ -111,7 +114,8 @@ interface GroupFindingsState {
   loading: boolean;
 }
 
-// 平铺视图的页码单独放 state(而非塞进快照),筛选一变就能连带重置并触发重新加载。
+// The page number of the flat view lives in its own state (instead of inside the
+// snapshot), so a filter change resets it and triggers a reload in one go.
 interface FlatFindingsState {
   caseRows: FindingCaseListRow[];
   items: Finding[];
@@ -188,7 +192,8 @@ export default function FindingsPage() {
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
 
-  // 一个轻量请求覆盖所有行/视图，避免逐行拉取完整复测历史；等待上一轮完成再轮询。
+  // One lightweight request covers every row and view, which avoids pulling the
+  // full retest history row by row; it waits for the previous round before polling.
   React.useEffect(() => {
     let disposed = false;
     let failed = false;
@@ -256,7 +261,8 @@ export default function FindingsPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // setFindings 同时改写两个视图缓存里的同一条发现,切换视图不会看到过期状态。
+  // setFindings rewrites the same finding in the caches of both views, so switching
+  // the view never shows a stale state.
   const setFindings = React.useCallback((update: (current: Finding[]) => Finding[]) => {
     function applyUpdate<T extends { items: Finding[]; caseRows: FindingCaseListRow[] }>(current: T): T {
       const items = update(current.items);
@@ -278,9 +284,11 @@ export default function FindingsPage() {
     });
   }, []);
 
-  // 勾选导出:按 finding_id(独立表 id)记选中项,跨页保留。
+  // The export selection: the selected items are recorded by finding_id (the id of
+  // the standalone table) and they survive paging.
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
-  // 导出弹窗状态:范围(当前筛选/全部/选中) × 格式(md 单文件/md 分文件 zip/csv/json)。
+  // The state of the export dialog: the scope (the current filter / all / the
+  // selected ones) × the format (a single md / an md zip per file / csv / json).
   const [exportOpen, setExportOpen] = React.useState(false);
   const [exportScope, setExportScope] = React.useState<"filtered" | "all" | "selected">("filtered");
   const [exportFormat, setExportFormat] = React.useState<"md-single" | "md-zip" | "csv" | "json">("md-single");
@@ -313,7 +321,8 @@ export default function FindingsPage() {
     });
   }, []);
 
-  // 打开导出弹窗时,若有勾选项则默认范围切到「选中」,否则「当前筛选」。
+  // When the export dialog opens the default scope is "selected" if something is
+  // selected and "the current filter" otherwise.
   function openExport() {
     setExportScope(selectedIds.size > 0 ? "selected" : "filtered");
     setExportOpen(true);
@@ -377,10 +386,12 @@ export default function FindingsPage() {
   groupFindingsRef.current = groupFindings;
   visibleGroupKeysRef.current = new Set(groups.map(findingGroupKey));
 
-  // 资产视图右侧列表 = 平铺列表 + 选中子树的筛选,所以两个视图共用一份列表状态。
+  // The list on the right of the asset view is the flat list plus the filter of the
+  // selected subtree, so both views share one list state.
   const activeAssetScope = view === "asset" ? assetScope : null;
 
-  // loadFlat 拉取平铺视图的当前页;task 筛选交给后端,与分组视图共用同一批筛选条件。
+  // loadFlat pulls the current page of the flat view; the task filter is left to the
+  // backend and it shares the same filter conditions as the grouped view.
   const loadFlat = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
     if (activeFilterFingerprint.current !== requestFilter) return;
@@ -429,8 +440,9 @@ export default function FindingsPage() {
     sort,
   ]);
 
-  // loadAssetTree 取整棵资产树。树不随选中节点变化(否则选一下就塌成一条链),
-  // 所以这里不带 assetScope。
+  // loadAssetTree fetches the whole asset tree. The tree does not change with the
+  // selected node (otherwise a single click would collapse it into one chain), so
+  // no assetScope is sent here.
   const loadAssetTree = React.useCallback(async () => {
     const requestFilter = filterFingerprint;
     if (activeFilterFingerprint.current !== requestFilter) return;
@@ -569,17 +581,21 @@ export default function FindingsPage() {
     [expandedGroups, groupFindings, loadGroup],
   );
 
-  // 行内改动后刷新当前视图:平铺视图重拉当前页,分组视图刷组头 + 该发现所在的组。
+  // Refresh the current view after an inline change: the flat view reloads its
+  // current page and the grouped view refreshes the group header plus the group the
+  // finding belongs to.
   const refreshAfterMutation = React.useCallback(
     (finding: Finding, removed = false) => {
       if (view === "asset") {
-        // 资产视图不轮询,所以改完要顺带把树的计数也重新算一次。
+        // The asset view does not poll, so the counts of the tree have to be
+        // recalculated after a change as well.
         void loadFlat();
         void loadAssetTree();
         return;
       }
       if (view === "flat") {
-        // 删空最后一页时,页码由越界修正 effect 回退并连带重新加载。
+        // When the last page is deleted the page number is rolled back by the
+        // out-of-range effect, which reloads in turn.
         void loadFlat();
         return;
       }
@@ -604,31 +620,40 @@ export default function FindingsPage() {
     setGroupFindings({});
     setFlatPage(1);
     setFlat(EMPTY_FLAT_STATE);
-    // 筛选变了树也会变,原先选中的节点可能已经不在树里,退回「全部资产」。
+    // The tree changes with the filters, so the node that was selected may not be
+    // in it anymore; it falls back to "all assets".
     setAssetScope(null);
     setAssetTree(EMPTY_ASSET_TREE);
   }, [filterFingerprint]);
 
-  // 换资产节点等于换了一份结果集,回到第一页。
+  // Changing the asset node means a different result set, so it goes back to the
+  // first page.
   React.useEffect(() => {
     void assetScope;
     setFlatPage(1);
   }, [assetScope]);
 
-  // 资产树只在进入视图 / 筛选变化时查一次(以及本页改动发现后由
-  // refreshAfterMutation 主动重拉),不做轮询。
+  // The asset tree is only queried once when the view is entered or when the
+  // filters change (and once more by refreshAfterMutation after this page changed
+  // a finding); it is not polled.
   React.useEffect(() => {
     if (!preferencesHydrated || view !== "asset") return;
-    void activeRetestFingerprint; // 复测结束可能改变状态筛选下的资产计数。
+    void activeRetestFingerprint; // A finished retest can change the asset counts
+    // under the status filter.
     void loadAssetTree();
   }, [activeRetestFingerprint, loadAssetTree, preferencesHydrated, view]);
 
-  // 只轮询当前视图:平铺视图刷当前页,分组视图刷组头与每个已展开的组(其分页彼此独立)。
-  // 资产视图只查一次(见下面的 return),它的左树是导航结构,没必要每 5 秒重算。
-  // 等偏好水合后再发首个请求,否则会先按默认视图/筛选白拉一次。
+  // Only the current view is polled: the flat view refreshes its current page and
+  // the grouped view refreshes the group headers and every expanded group (their
+  // pagination is independent).
+  // The asset view is only queried once (see the return below), its left tree is a
+  // navigation structure and there is no point in recomputing it every 5 seconds.
+  // The first request is only sent after the preferences have been hydrated, otherwise
+  // the default view/filter would trigger a pointless request first.
   React.useEffect(() => {
     if (!preferencesHydrated) return;
-    void activeRetestFingerprint; // 包括不定时轮询的资产视图，也在复测结束后刷新处置状态。
+    void activeRetestFingerprint; // The asset view, which does not poll on a fixed
+    // interval, also refreshes the disposition state after a retest has finished.
     const refresh = () => {
       if (view === "flat" || view === "asset") {
         if (!flatStateRef.current.loading) void loadFlat();
@@ -728,16 +753,21 @@ export default function FindingsPage() {
     [refreshAfterMutation, refreshStats, setFindings, status, t, liveUI],
   );
 
-  // 行内展开的详细报告缓存按全局稳定行键存。report 是大段 Markdown,列表查询不带它,
-  // 故展开时才按 finding_id 单独拉取一次;done 且文本为空 = 该漏洞暂无报告。
+  // The detailed report of an expanded row is cached under a globally stable row key.
+  // The report is a large Markdown document and the list query does not carry it, so
+  // it is pulled once by finding_id when the row is expanded; done with an empty
+  // text means that the finding has no report yet.
   const [reports, setReports] = React.useState<Record<string, FindingReport>>({});
 
-  // 行内可编辑缓冲:当前展开行的名称/类别/严重等级,展开时用该行数据初始化,收起清空。
-  // 单行展开,故一份缓冲即可。
+  // The inline edit buffer: the name/category/severity of the currently expanded row,
+  // initialized with the data of that row when it is expanded and cleared when it is
+  // collapsed. Only one row is expanded at a time, so one buffer is enough.
   const [edit, setEdit] = React.useState<FindingEdit | null>(null);
   const [saving, setSaving] = React.useState(false);
 
-  // toggle 展开/收起一行;新展开时初始化编辑缓冲,并(尚未取过时)按 finding_id 拉一次报告缓存。
+  // toggle expands/collapses a row; when a row is expanded the edit buffer is
+  // initialized and the report cache is pulled by finding_id (if it was not fetched
+  // yet).
   const toggleRow = React.useCallback(
     (f: Finding) => {
       const key = findingRowKey(f);
@@ -759,7 +789,9 @@ export default function FindingsPage() {
     [expanded, reports],
   );
 
-  // saveEdit 保存当前展开行的名称/类别/严重等级,回写本地列表并刷新统计(类别下拉/严重计数可能变)。
+  // saveEdit stores the name/category/severity of the currently expanded row, writes
+  // it back into the local list and refreshes the statistics (the category dropdown
+  // and the severity counts can change).
   const saveEdit = React.useCallback(
     async (f: Finding) => {
       if (!f.finding_id || !edit) return;
@@ -796,7 +828,9 @@ export default function FindingsPage() {
     [edit, refreshAfterMutation, refreshStats, setFindings, liveUI],
   );
 
-  // deleteFinding 删除一个漏洞(需二次确认):删成功后从列表移除、收起行、刷新统计。
+  // deleteFinding deletes a finding (a second confirmation is required): after a
+  // successful delete it leaves the list, the row collapses and the statistics are
+  // refreshed.
   const deleteFinding = React.useCallback(
     async (f: Finding) => {
       if (!f.finding_id) return;
@@ -953,8 +987,10 @@ export default function FindingsPage() {
     { label: ui("screen.27a7f42a0afb52"), value: stats.low, tone: "text-slate-500", icon: InfoIcon },
   ];
 
-  // 导出弹窗里「当前筛选」的条数:两个视图的筛选一致,只是统计口径来源不同。
-  // 平铺与资产视图共用 flat 列表状态,分组视图的口径来自组接口的 finding_total。
+  // The number of the "current filter" in the export dialog: the filters of the two
+  // views are the same, only the source of the count differs.
+  // The flat and the asset view share the flat list state, while the count of the
+  // grouped view comes from the finding_total of the group endpoint.
   const [caseTotal, setCaseTotal] = React.useState(0);
   const filteredTotal = view === "cases" ? caseTotal : view === "grouped" ? total : flat.total;
   const assetPath = React.useMemo(
@@ -980,7 +1016,8 @@ export default function FindingsPage() {
     onDelete: deleteFinding,
   };
 
-  // 平铺视图与资产视图右侧是同一张表 + 同一份分页,只是筛选条件不同。
+  // The flat view and the right side of the asset view are the same table with the
+  // same pagination, only the filter conditions differ.
   const flatListCard = (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">

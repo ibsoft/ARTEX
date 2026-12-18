@@ -35,9 +35,9 @@ var (
 		"The orchestrating Agent called the pause_task tool to pause this task. This Planner/Worker run was cancelled on purpose; in-flight intents go back to frontier(open) and are executed again after the resume")
 	AbortTaskDeleted = cause("task_deleted", "the task was deleted",
 		"The task is being deleted (DELETE /api/tasks/{id}); the deletion barrier has cancelled the task's running Planner, Worker and main Agent; the result of this run will not be used")
-	AbortPausedOnReload = cause("paused_on_reload", "the backend restored the task's paused state",
+	AbortPausedOnReload = cause("paused_on_reload", "the backend restored the paused state",
 		"On startup the backend restored the task's paused state from the persisted database state. This run was cancelled; normally no Agent is running during the restore phase")
-	AbortGoalMet = cause("goal_met", "the planner determined that the task goal was met",
+	AbortGoalMet = cause("goal_met", "the planner found the task goal met",
 		"The planner determined that the task goal was met and set the task to done, then cancelled the Workers that were still running; those intents are marked stopped rather than failed")
 	AbortNoResultStop = cause("no_result_stop", "the no-result wrap-up wait time ran out",
 		"The task reached the no-result checkpoint without meeting the vulnerability count and severity requirements, so after the 90-second wrap-up grace period it is hard-cancelled; intents are marked exhausted and the facts and assets already written are kept")
@@ -51,23 +51,23 @@ var (
 		"The user paused the running Worker. This call was cancelled and the intent becomes paused; the registered intents, facts, findings and activity records are all kept, and it is executed from the start again after the resume")
 	AbortWorkCancelledByUser = cause("work_cancelled_by_user", "the user deleted this Worker intent",
 		"The user deleted the running Worker. This call was cancelled; after the Worker exits the write zone, the server applies the deletion mode the user chose — a soft delete only marks the intent deleted and keeps all output, while a hard delete cascades and removes the intent and the downstream nodes supported only by it")
-	AbortWorkFinished = cause("work_finished", "the Worker finished normally and released its context",
+	AbortWorkFinished = cause("work_finished", "the Worker finished normally",
 		"The Worker finished normally and the engine released its context resources in detachWork. This is not a mid-run interruption; if it shows up in an interruption message, a cancellation raced with the wrap-up event")
-	AbortPausedRaceGuard = cause("paused_race_guard", "refused to start a new run while the task is paused",
+	AbortPausedRaceGuard = cause("paused_race_guard", "refused to start a run while paused",
 		"While the task is paused, the engine refuses to issue a new execution context, preventing a race between the claim and the pause from letting Workers keep starting; claimed intents go back to frontier")
 
 	// Main Agent and standalone conversation contexts.
 	AbortChatStoppedByUser = cause("chat_stopped_by_user", "the user stopped this conversation turn",
 		"The user clicked stop, which actively aborts this main Agent or conversation Agent run. The activity records already produced are kept and the next message can be sent")
-	AbortChatPausedWithTask = cause("chat_paused_with_task", "the task pause also cancelled the main Agent conversation",
+	AbortChatPausedWithTask = cause("chat_paused_with_task", "the task pause cancelled the chat",
 		"When the user paused the task, the running main Agent conversation was cancelled as well. The activity records already produced are kept; the turn is not replayed automatically after the task resumes")
-	AbortChatTurnFinished = cause("chat_turn_finished", "the conversation turn finished normally and released its context",
+	AbortChatTurnFinished = cause("chat_turn_finished", "the conversation turn finished normally",
 		"The conversation turn finished normally and the server is releasing that turn's context resources. This is not a mid-run interruption; if it shows up in an interruption message, a cancellation raced with the wrap-up event")
 
 	// Process-level and per-run hard backstop.
 	AbortShutdown = cause("shutdown", "the backend process is shutting down",
 		"The backend process received SIGINT or SIGTERM and is restarting, updating or shutting down. All running Agents are cancelled; leftover running intents are reset to open and executed again after the restart")
-	AbortRunHardTimeout = cause("run_hard_timeout", "the per-run hard timeout backstop was triggered",
+	AbortRunHardTimeout = cause("run_hard_timeout", "the per-run hard timeout was triggered",
 		"The single run exceeded the soft wall-clock budget plus the extra grace period, which means a model request or a tool did not return for a long time and the normal turn-boundary wrap-up could not run. Please check the last tool call that had not returned before the interruption")
 )
 

@@ -168,7 +168,7 @@ export function ProxyRouteFields({
               value={value.proxy_url}
               disabled={disabled}
               onChange={(e) => onChange({ mode: "proxy", proxy_pool_id: "", proxy_url: e.target.value })}
-              placeholder="socks5://127.0.0.1:1080 或 http://user:pass@host:8080"
+              placeholder="socks5://127.0.0.1:1080 or http://user:pass@host:8080"
               className={compact ? "h-8 font-mono text-xs" : "h-9 font-mono text-xs"}
             />
           ) : null}

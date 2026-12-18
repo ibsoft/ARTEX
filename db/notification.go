@@ -312,7 +312,7 @@ func (d *DB) FanOutPendingEvents(ctx context.Context, limit int) (eventCount, de
 	if err != nil {
 		return 0, 0, err
 	}
-	defer tx.Rollback() //nolint:errcheck // 提交成功后是 no-op
+	defer tx.Rollback() //nolint:errcheck // no-op once committed
 
 	channels, err := listEnabledNotificationChannelsTx(ctx, tx)
 	if err != nil {

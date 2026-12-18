@@ -423,7 +423,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
     [hosts, hostCountSortDirection],
   );
 
-  // "清空" for the unfiltered purge, "删除" for the host-scoped ones — the dialog's
+  // "Clear" for the unfiltered purge, "Delete" for the host-scoped ones — the dialog's
   // title and its confirm button both follow from which is in play.
   const deleteVerb = deleteMode === "all" ? ui("screen.1ef3de06b32e52") : ui("screen.2f9daa828907b9");
   const deleteTitle = deleteMode
@@ -514,7 +514,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
           );
           imported += 1;
         } catch (error) {
-          toast.error(`${flow.host}：${(error as Error).message}`);
+          toast.error(`${flow.host}: ${(error as Error).message}`);
         }
       }
       if (imported) {
@@ -735,7 +735,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
               </Button>
             )}
             {/* Outline rather than a second destructive button: this one ignores every
-            filter, so it must not look one mis-click away from "删除该目标". */}
+            filter, so it must not look one mis-click away from "delete this target". */}
             {!taskScoped && (
               <Button
                 variant="outline"
@@ -1135,7 +1135,7 @@ export function TrafficHistory({ taskId }: { taskId?: string }) {
                       <span className="font-semibold tabular-nums">{selectedHosts.length}</span>{" "}
                       {ui("screen.796083e945b112")}
                       <span className="font-mono">
-                        {selectedHosts.slice(0, 3).join("、")}
+                        {selectedHosts.slice(0, 3).join(", ")}
                         {selectedHosts.length > 3 ? "…" : ""}
                       </span>
                       {ui("screen.0a73ec12397eb2")}

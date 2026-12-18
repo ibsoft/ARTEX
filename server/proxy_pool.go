@@ -92,7 +92,7 @@ func ParseProxyBatch(raw string) ([]ProxyPoolEntry, []ProxyImportError) {
 		}
 		key := proxyURLKey(u)
 		if seen[key] {
-			errs = append(errs, ProxyImportError{Line: n + 1, Input: maskSecrets(line), Error: "重复代理，已跳过"})
+			errs = append(errs, ProxyImportError{Line: n + 1, Input: maskSecrets(line), Error: "duplicate proxy, skipped"})
 			continue
 		}
 		seen[key] = true
@@ -338,7 +338,7 @@ func (m *Manager) applyActiveProxyLockedWithHealth(id, reason string, allowUnhea
 		next = ""
 	}
 	if id != "" && next == "" {
-		return errors.New("代理未启用或不健康")
+		return errors.New("the proxy is not enabled or is unhealthy")
 	}
 	m.mu.RLock()
 	from := m.globalProxy
@@ -482,13 +482,13 @@ func (m *Manager) proxyHealthConfig() (threshold int, cooldown, interval time.Du
 
 func (m *Manager) SetProxyPoolSettings(timed bool, interval int, onFailure bool, strategy string, threshold, cooldown, healthInterval int) error {
 	if interval < minProxyRotateInterval {
-		return fmt.Errorf("定时轮换间隔不能小于 %d 秒", minProxyRotateInterval)
+		return fmt.Errorf("the timed rotation interval must not be smaller than %d seconds", minProxyRotateInterval)
 	}
 	if strategy != "sequential" && strategy != "random" {
-		return errors.New("proxy_rotate_strategy 必须是 sequential 或 random")
+		return errors.New("proxy_rotate_strategy must be sequential or random")
 	}
 	if threshold < 1 || cooldown < 1 || healthInterval < 1 {
-		return errors.New("健康检查参数必须大于 0")
+		return errors.New("the health check parameters must be greater than 0")
 	}
 	return m.pg.SetSettingsAtomic(context.Background(), map[string]string{settingProxyRotateTimed: fmt.Sprint(timed), settingProxyRotateInterval: fmt.Sprint(interval), settingProxyRotateFailure: fmt.Sprint(onFailure), settingProxyRotateStrategy: strategy, settingProxyHealthThreshold: fmt.Sprint(threshold), settingProxyHealthCooldown: fmt.Sprint(cooldown), settingProxyHealthInterval: fmt.Sprint(healthInterval)})
 }
@@ -698,14 +698,14 @@ func (s *Server) reconcileProxyPoolAfterProbe(activeConfirmed bool) bool {
 		}
 	}
 	if id == "" && enabled > 0 && allCooling && (activeID != "" || strings.TrimSpace(s.m.GlobalProxy()) != "") {
-		s.pauseAllProxyTasks(errors.New("代理池暂无健康成员"))
+		s.pauseAllProxyTasks(errors.New("the proxy pool has no healthy members"))
 	}
 	return false
 }
 
 func (m *Manager) activateProxyID(id, reason string) error {
 	if m.proxyPool == nil {
-		return errors.New("代理池未初始化")
+		return errors.New("the proxy pool is not initialized")
 	}
 	m.proxyPool.mu.Lock()
 	defer m.proxyPool.mu.Unlock()
@@ -807,7 +807,7 @@ func (s *Server) importProxyPool(w http.ResponseWriter, r *http.Request) {
 			if i := strings.LastIndex(p.ID, "-"); i >= 0 {
 				_, _ = fmt.Sscanf(p.ID[i+1:], "%d", &line)
 			}
-			errs = append(errs, ProxyImportError{Line: line, Input: maskSecrets(p.URL), Error: "重复代理，已跳过"})
+			errs = append(errs, ProxyImportError{Line: line, Input: maskSecrets(p.URL), Error: "duplicate proxy, skipped"})
 			continue
 		}
 		u, _ := traffic.ValidateProxyURL(p.URL)
@@ -921,7 +921,7 @@ func (s *Server) updateProxyPool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.m.proxyPool == nil {
-		writeErr(w, 404, "代理池为空")
+		writeErr(w, 404, "the proxy pool is empty")
 		return
 	}
 	needPause := false
@@ -1037,7 +1037,7 @@ func (s *Server) updateProxyPool(w http.ResponseWriter, r *http.Request) {
 		}
 		s.m.proxyPool.mu.Unlock()
 		if needPause {
-			s.pauseAllProxyTasks(errors.New("代理池暂无健康成员"))
+			s.pauseAllProxyTasks(errors.New("the proxy pool has no healthy members"))
 		}
 		if switched {
 			s.proxyReconnectSuccess()
@@ -1049,13 +1049,13 @@ func (s *Server) updateProxyPool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.m.proxyPool.mu.Unlock()
-	writeErr(w, 404, "代理不存在")
+	writeErr(w, 404, "the proxy does not exist")
 }
 
 func (s *Server) deleteProxyPool(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if s.m.proxyPool == nil {
-		writeErr(w, 404, "代理不存在")
+		writeErr(w, 404, "the proxy does not exist")
 		return
 	}
 	needPause := false
@@ -1074,7 +1074,7 @@ func (s *Server) deleteProxyPool(w http.ResponseWriter, r *http.Request) {
 	}
 	if !found {
 		s.m.proxyPool.mu.Unlock()
-		writeErr(w, 404, "代理不存在")
+		writeErr(w, 404, "the proxy does not exist")
 		return
 	}
 	s.m.proxyPool.entries = out
@@ -1132,7 +1132,7 @@ func (s *Server) deleteProxyPool(w http.ResponseWriter, r *http.Request) {
 	}
 	s.m.proxyPool.mu.Unlock()
 	if needPause {
-		s.pauseAllProxyTasks(errors.New("代理池暂无健康成员"))
+		s.pauseAllProxyTasks(errors.New("the proxy pool has no healthy members"))
 	}
 	if switched {
 		s.proxyReconnectSuccess()
@@ -1171,7 +1171,7 @@ func (s *Server) testProxyPoolEntry(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeErr(w, 404, "代理不存在")
+	writeErr(w, 404, "the proxy does not exist")
 }
 
 func (s *Server) testAllProxyPool(w http.ResponseWriter, r *http.Request) {

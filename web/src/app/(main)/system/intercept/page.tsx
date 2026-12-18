@@ -39,14 +39,15 @@ import type {
   Tool,
 } from "@/lib/types";
 
-// fmtTokens 把 token 数压成紧凑写法(1.2k / 3.4M),用于审批用量统计。
+// fmtTokens compresses a token count into a compact form (1.2k / 3.4M), it is used
+// for the approval usage statistics.
 function fmtTokens(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
   if (n >= 1000) return (n / 1000).toFixed(1) + "k";
   return String(n);
 }
 
-// JudgeStat 是一块统计数字(标签 + 数值)。
+// JudgeStat is one statistics figure (a label + a value).
 function JudgeStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border bg-muted/20 px-3 py-2">
@@ -56,7 +57,8 @@ function JudgeStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-// JudgeSparkbars 用纯 div 画近 N 天每日消耗(输入+输出)的迷你柱图,免图表库依赖。
+// JudgeSparkbars draws a mini bar chart of the daily consumption (input+output) of
+// the last N days with plain divs, which avoids a chart library dependency.
 function JudgeSparkbars({ daily }: { daily: JudgeDayUsage[] }) {
   const { ui } = useUITranslation();
 
@@ -190,7 +192,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 // ---- LLM fallback judge card ----
 
-const FOLLOW_ACTIVE = "0"; // profile_id 0 = 跟随激活/默认配置
+const FOLLOW_ACTIVE = "0"; // profile_id 0 = follow the active/default configuration
 
 const defaultJudge = (): JudgeConfig => ({
   enabled: false,
@@ -216,12 +218,14 @@ function JudgeCard() {
   const [usage, setUsage] = React.useState<JudgeUsage | null>(null);
   const [testing, setTesting] = React.useState(false);
 
-  // 审批用量统计:失败不打断配置页,仅在开启时拉取。
+  // The approval usage statistics: a failure does not interrupt the configuration
+  // page, they are only fetched when they are enabled.
   const loadUsage = React.useCallback(async () => {
     try {
       setUsage(await api.interceptJudgeUsage(30));
     } catch {
-      // 忽略:统计不可用不应影响配置编辑
+      // Ignored: the statistics being unavailable must not affect the configuration
+      // editing
     }
   }, []);
 
@@ -242,7 +246,8 @@ function JudgeCard() {
     load();
   }, [load]);
 
-  // 开启后(含初次加载把开关读为 true 时)拉取审批用量统计。
+  // After it has been enabled (including when the initial load reads the switch as
+  // true) the approval usage statistics are fetched.
   React.useEffect(() => {
     if (cfg.enabled) loadUsage();
   }, [cfg.enabled, loadUsage]);
@@ -289,7 +294,8 @@ function JudgeCard() {
     try {
       await api.interceptSetJudgeConfig(cfg);
       toast.success(ui("screen.ddd87e53a9bf1f"));
-      await load(); // 回读:提示词若清空则回填内置模板
+      await load(); // Read back: if the prompt was cleared the built-in template is
+      // filled in again
     } catch (e) {
       toast.error(ui("screen.84bd3b614686b6") + (e as Error).message);
     } finally {
@@ -298,7 +304,8 @@ function JudgeCard() {
   }
 
   async function restorePrompt() {
-    // 清空提示词并保存 → 服务端下次返回内置模板全文,回填到输入框。
+    // Clear the prompt and save it → the server returns the full built-in template
+    // the next time and it is filled into the input box.
     setSaving(true);
     try {
       await api.interceptSetJudgeConfig({ ...cfg, prompt: "" });
@@ -314,7 +321,7 @@ function JudgeCard() {
 
   return (
     <div className="space-y-4">
-      {/* 启用开关 —— 独立高亮条 */}
+      {/* The enable switch — an own highlighted bar */}
       <div
         className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 ${
           cfg.enabled ? "border-violet-400/50 bg-violet-50/40 dark:bg-violet-950/20" : "bg-muted/40"
@@ -341,7 +348,8 @@ function JudgeCard() {
         </div>
       </div>
 
-      {/* 审批 Token 用量统计(全局累计,独立于各模型配置) */}
+      {/* The approval token usage statistics (accumulated globally, independent of
+          the individual model configurations) */}
       {cfg.enabled && usage && (
         <Card>
           <CardContent className="p-4">
@@ -375,7 +383,7 @@ function JudgeCard() {
 
       {cfg.enabled && (
         <div className="grid gap-4 lg:grid-cols-5">
-          {/* 左:提示词编辑器(直接展开,主区域) */}
+          {/* The left: the prompt editor (expanded directly, the main area) */}
           <Card className="lg:col-span-3">
             <CardContent className="flex min-h-0 flex-1 flex-col gap-2 p-4">
               <div className="flex items-center justify-between">
@@ -400,7 +408,7 @@ function JudgeCard() {
             </CardContent>
           </Card>
 
-          {/* 右:判定参数(设置栏) */}
+          {/* The right: the decision parameters (the settings column) */}
           <Card className="lg:col-span-2">
             <CardContent className="space-y-5 p-4">
               <div className="space-y-4">
@@ -593,7 +601,8 @@ export default function InterceptPage() {
   const [form, setForm] = React.useState<RuleForm>(defaultForm());
   const [saving, setSaving] = React.useState(false);
   const [regexErr, setRegexErr] = React.useState("");
-  const [regexWarn, setRegexWarn] = React.useState(false); // true = JS 无法解析但可能是合法 Go 语法
+  const [regexWarn, setRegexWarn] = React.useState(false); // true = JS cannot parse it
+  // but it can be valid Go syntax
 
   // ---- tool scope dialog ----
   const [scopeOpen, setScopeOpen] = React.useState(false);
@@ -601,7 +610,8 @@ export default function InterceptPage() {
   const [enabledTools, setEnabledTools] = React.useState<Set<string>>(new Set());
   const [scopeLoading, setScopeLoading] = React.useState(false);
   const [scopeSaving, setScopeSaving] = React.useState(false);
-  const [scopeTools, setScopeTools] = React.useState<string[]>([]); // 页头信息条:当前进入拦截的工具
+  const [scopeTools, setScopeTools] = React.useState<string[]>([]); // The info bar of
+  // the page header: the tools that currently enter the interception
 
   // ---- data ----
 
@@ -610,7 +620,7 @@ export default function InterceptPage() {
       const cfg = await api.interceptGetToolConfig();
       setScopeTools(cfg.enabled_tools);
     } catch {
-      // 信息条非关键,失败静默
+      // The info bar is not critical, a failure stays silent
     }
   }, []);
 
@@ -641,8 +651,10 @@ export default function InterceptPage() {
       setRegexErr("");
       setRegexWarn(false);
     } catch {
-      // JS RegExp 不支持 Go RE2 扩展语法（如 (?i) 内联 flag）。
-      // 这里只是预览校验失败，不代表 Go 端无效；交给服务端最终验证。
+      // The JS RegExp does not support the extended syntax of Go RE2 (such as the
+      // inline flag (?i)).
+      // This is only a failed preview validation, it does not mean that the Go side is
+      // invalid; the final validation is left to the server.
       setRegexErr("");
       setRegexWarn(true);
     }
@@ -784,7 +796,9 @@ export default function InterceptPage() {
         </div>
       </div>
 
-      {/* ---- 拦截范围信息条（规则匹配与模型兜底共用：不在范围内的工具两者都不介入）---- */}
+      {/* ---- The interception scope info bar (shared by the rule matching and the
+          model fallback: neither of them steps in for a tool that is out of scope)
+          ---- */}
       <div
         className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 ${
           scopeTools.length === 0 ? "border-amber-400/60 bg-amber-50/50 dark:bg-amber-950/20" : "bg-muted/40"
@@ -800,8 +814,8 @@ export default function InterceptPage() {
               <Badge variant="secondary" className="shrink-0">
                 {scopeTools.length} {ui("screen.e43b2a10830f3e")}
               </Badge>
-              <span className="truncate text-muted-foreground" title={scopeTools.join("、")}>
-                {scopeTools.join("、")}
+              <span className="truncate text-muted-foreground" title={scopeTools.join(", ")}>
+                {scopeTools.join(", ")}
               </span>
             </>
           )}
@@ -823,7 +837,7 @@ export default function InterceptPage() {
           <TabsTrigger value="judge">{ui("screen.8cbcf741e727db")}</TabsTrigger>
         </TabsList>
 
-        {/* ---- tab: 拦截规则 ---- */}
+        {/* ---- the tab: the interception rules ---- */}
         <TabsContent value="rules" className="mt-4 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">{ui("screen.5a8998803f2d97")}</p>
@@ -914,7 +928,7 @@ export default function InterceptPage() {
           </Card>
         </TabsContent>
 
-        {/* ---- tab: 模型配置 ---- */}
+        {/* ---- the tab: the model configuration ---- */}
         <TabsContent value="judge" className="mt-4">
           <JudgeCard />
         </TabsContent>
@@ -1009,7 +1023,7 @@ export default function InterceptPage() {
             {form.action !== "allow" && (
               <Field label={form.action === "deny" ? ui("screen.88193186c599c2") : ui("screen.bcbc584d0ac2b1")}>
                 <Textarea
-                  placeholder={form.action === "deny" ? "操作被安全策略阻止" : ""}
+                  placeholder={form.action === "deny" ? "The action was blocked by a security policy" : ""}
                   value={form.message}
                   onChange={(e) => set({ message: e.target.value })}
                   rows={2}

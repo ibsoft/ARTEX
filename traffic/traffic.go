@@ -1971,7 +1971,7 @@ func (t *Traffic) RecoverHostDeleteStages(archiveCommitted func(int64, int64) (b
 			continue
 		}
 		if journal.Version != 1 {
-			errs = append(errs, fmt.Errorf("the version %d of the traffic staging log %s is not supported", stageDir, journal.Version))
+			errs = append(errs, fmt.Errorf("the version %d of the traffic staging log %s is not supported", journal.Version, stageDir))
 			continue
 		}
 		moves := make([]stagedTrafficPath, 0, len(journal.Moves))

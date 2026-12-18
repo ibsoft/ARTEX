@@ -162,25 +162,26 @@ function mergeBySeq(current: Activity[], incoming: Activity[]): Activity[] {
 }
 
 // statusIcon maps a session status to its icon. Worker terminal states are
-// distinct & color-coded: 完成(绿勾圈) / 取消停止(琥珀斜杠圈) / 出错(红叉圈) /
-// 步数耗尽(紫). running=蓝色转圈, pending(待领取)=灰时钟.
+// distinct & color-coded: done (green check circle) / stopped (amber slash circle) /
+// blocked (red cross circle) / step budget exhausted (violet). running = a blue
+// spinner, pending (not claimed yet) = a gray clock.
 function statusIcon(status: SessionStatus) {
   switch (status) {
-    case "running": // 执行中
+    case "running": // Running
       return <Loader2Icon className="size-3.5 animate-spin text-blue-500" />;
     case "paused":
       return <PauseIcon className="size-3.5 text-amber-500" />;
-    case "pending": // 待领取(open intent)
+    case "pending": // Not claimed yet (an open intent)
       return <ClockIcon className="size-3.5 text-muted-foreground" />;
-    case "done": // 完成
+    case "done": // Done
       return <CircleCheckIcon className="size-3.5 text-emerald-500" />;
-    case "stopped": // 取消/停止(被 planner 终止)
+    case "stopped": // Cancelled/stopped (terminated by the planner)
       return <CircleSlashIcon className="size-3.5 text-amber-500" />;
-    case "blocked": // 出错
+    case "blocked": // Failed
       return <CircleXIcon className="size-3.5 text-red-500" />;
-    case "exhausted": // 步数耗尽(撞 max_turns)
+    case "exhausted": // The step budget is exhausted (it hit max_turns)
       return <ZapOffIcon className="size-3.5 text-violet-500" />;
-    case "deleted": // 用户假删除
+    case "deleted": // Soft deleted by the user
       return <CircleSlashIcon className="size-3.5 text-muted-foreground" />;
   }
 }
@@ -249,7 +250,7 @@ const roleMeta = (ui: UITranslate) =>
 // dedicated backend "sessions" endpoint — it is a fixed UI affordance whose
 // transcript is the main-agent activity stream (worker="mainagent") for the task.
 // A main-agent session is one resettable conversation segment. Segment 0 is the
-// original session; "新建会话" creates further segments (seq 1,2,…) so the agent
+// original session; "new session" creates further segments (seq 1,2,…) so the agent
 // starts on a clean transcript while the task's graph/assets/goal stay shared. Each
 // segment is a switchable UI session; only the current (highest) one is writable.
 const mainSessionId = (seg: number) => `s-main-${seg}`;
@@ -315,9 +316,9 @@ function intentStatus(state: string): SessionStatus {
       return "stopped";
     case "paused":
       return "paused";
-    case "open": // 待领取，区别于执行中
+    case "open": // Not claimed yet, which differs from running
       return "pending";
-    case "deleted": // 用户假删除
+    case "deleted": // Soft deleted by the user
       return "deleted";
     default: // running
       return "running";
@@ -377,7 +378,8 @@ function SessionItem({
     s.role === "worker" &&
     !s.inherited &&
     !deleted &&
-    // pending = 待领(open)意图;连同运行中/已暂停都允许删除。
+    // pending = an open intent that has not been claimed; it can be deleted just like
+    // a running or a paused one.
     (s.status === "running" || s.status === "paused" || s.status === "pending");
   return (
     <div
@@ -564,9 +566,13 @@ export function SessionsTab({
   const [currentSeg, setCurrentSeg] = React.useState(0);
   const [creatingMain, setCreatingMain] = React.useState(false);
   const [confirmNewMain, setConfirmNewMain] = React.useState(false);
-  // 手机端（<lg）会话列表默认折叠：屏幕高度本就紧张，列表若固定占掉 10~15rem，
-  // 下方的会话记录会被挤到只剩标题与输入框。折叠后记录区拿到几乎全部高度，
-  // 点标题栏可展开选会话，选完自动收起。桌面端不受影响（lg 起始终展开）。
+  // On mobile (<lg) the session list is collapsed by default: the screen height is
+  // tight anyway and if the list permanently takes up 10~15rem the
+  // conversation records below are squeezed down to the title and the input box.
+  // When it is collapsed the record area gets almost the full height,
+  // clicking the title bar expands it to pick a session and it collapses again
+  // automatically afterwards. The desktop is not affected (from lg it is always
+  // expanded).
   const [listOpen, setListOpen] = React.useState(false);
   // Per-session lazily-loaded caches, keyed by session_key (main | plan | intent:<id>).
   const [store, setStore] = React.useState<SessionStore>({});
@@ -585,12 +591,15 @@ export function SessionsTab({
   const [controllingIntent, setControllingIntent] = React.useState<string | null>(null);
   const [cancelIntent, setCancelIntent] = React.useState<Session | null>(null);
   const [cancelReason, setCancelReason] = React.useState("");
-  // 删除模式:soft=假删除(默认,置 deleted + 记原因,保留数据)| hard=真删除(级联移除独占子孙)。
+  // The delete mode: soft = a soft delete (the default, it is set to deleted + the
+  // reason is recorded and the data is kept) | hard = a real delete (it cascades to
+  // the exclusive descendants).
   const [deleteMode, setDeleteMode] = React.useState<"soft" | "hard">("soft");
   const [workerMessage, setWorkerMessage] = React.useState("");
   const [workerMessageRequestId, setWorkerMessageRequestId] = React.useState("");
   const [workerMessageSending, setWorkerMessageSending] = React.useState(false);
-  // 方式1 文件上传:选好的附件(已落到任务工作目录 uploads/),随下条消息一起发。
+  // Mode 1, file upload: the picked attachments (they already landed in the uploads/
+  // folder of the task working directory) are sent with the next message.
   const [attachments, setAttachments] = React.useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -658,14 +667,16 @@ export function SessionsTab({
           patchIntentState(session.intent_id, "open");
           toast.success(liveUI("screen.a020032fd42e00", { v0: session.intent_id }));
         } else if (mode === "hard") {
-          // 真删除:意图及独占下游已物理移除,从列表剔除该行。
+          // A real delete: the intent and its exclusive downstream have been removed
+  // physically, so the row leaves the list.
           patchIntentState(session.intent_id);
           const d = res.deleted;
           const extra = d ? liveUI("screen.1b86b7da3e8f8e", { v0: d.intents, v1: d.facts, v2: d.findings }) : "";
           toast.success(liveUI("screen.3c65505beff798", { v0: session.intent_id, v1: extra }));
           setCancelReason("");
         } else {
-          // 假删除:意图置 deleted、记录删除原因,保留节点与产出。
+          // A soft delete: the intent is set to deleted, the reason is recorded and
+  // the node and its output are kept.
           patchIntentState(session.intent_id, "deleted");
           toast.success(liveUI("screen.89ed55eed69247", { v0: session.intent_id }));
           setCancelReason("");
@@ -1212,7 +1223,8 @@ export function SessionsTab({
     for (const node of allIntents) {
       let title = `Intent ${node.id}`;
       let parsedPayload: unknown = node.payload;
-      // 假删除:意图 state='deleted',删除原因在独立字段 delete_reason 上。
+      // A soft delete: the state of the intent is 'deleted' and the delete reason
+      // lives in its own delete_reason field.
       const deleted = node.state === "deleted";
       const deleteReason = node.delete_reason ?? "";
       if (node.payload) {
@@ -1366,8 +1378,10 @@ export function SessionsTab({
   const activeSettled =
     !!activeLast && (activeLast.kind === "result" || (activeLast.kind === "text" && activeLast.is_error));
   const mainBusy = isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
-  // 折叠态（手机端）标题栏要替代整张列表：显示当前会话名 + 其它会话的未读合计，
-  // 否则收起后既不知道自己在看哪个会话，也看不到别处有新消息。
+  // In the collapsed state (mobile) the title bar has to replace the whole list: it
+  // shows the name of the current session + the total unread count of the other
+  // sessions, otherwise after collapsing you neither know which session you are
+  // looking at nor see that there are new messages somewhere else.
   const activeDisplayTitle = (active.role === "worker" ? sessionMeta.get(active.id)?.title : "") || active.title;
   const hiddenUnread = React.useMemo(
     () => Object.entries(store).reduce((sum, [key, s]) => (key === activeKey ? sum : sum + s.unread), 0),
@@ -1633,7 +1647,8 @@ export function SessionsTab({
   }
 
   const mainLoaded = !!store[currentMainKey]?.loaded;
-  // 发送键位由系统设置决定（localStorage），默认 Enter 发送。
+  // The send key binding is decided by the system settings (localStorage), Enter
+  // sends by default.
   const sendMode = useChatSendMode();
   // What the transcript pane should show for the active session.
   const showLoader = !activeState || (activeState.loading && !activeState.loaded);
@@ -1649,9 +1664,11 @@ export function SessionsTab({
 
   return (
     <TooltipProvider delayDuration={300}>
-      {/* 高度预留：页面头部（标题行 + 目标 + Tabs ≈ 7.5rem）+ 内容内边距。手机端 p-4、
-        桌面端 lg:p-6，且桌面还要留出滚动余量，所以两档分别预留 10rem / 13rem —— 手机端
-        沿用 13rem 会白白吃掉 3rem 的记录高度。 */}
+      {/* The reserved height: the page header (the title row + the goals + the tabs
+        ≈ 7.5rem) + the padding of the content. Mobile uses p-4,
+        desktop uses lg:p-6 and desktop also needs some room to scroll, so the two
+        variants reserve 10rem / 13rem — using 13rem on mobile
+        would eat 3rem of the record height for nothing. */}
       <div
         className={cn(
           "grid h-[calc(100svh-10rem)] min-h-0 grid-cols-1 gap-4",
@@ -1781,7 +1798,8 @@ export function SessionsTab({
                           onClick={() => {
                             approvalFocus.close();
                             setActiveId(s.id);
-                            setListOpen(false); // 手机端选完即收起，把高度还给会话记录
+                            setListOpen(false); // On mobile it collapses right after the
+                            // pick and gives the height back to the conversation records
                             setWorkerMessage("");
                             setWorkerMessageRequestId("");
                           }}
@@ -1894,7 +1912,9 @@ export function SessionsTab({
               <div className="ml-auto flex min-w-0 max-w-full items-center justify-end gap-x-3 gap-y-1 text-xs text-muted-foreground max-sm:w-full max-sm:flex-wrap">
                 {tokenTotal.any && (
                   <Tooltip>
-                    {/* 手机端用短标签（入/缓/出）：长标签会把这一行撑成两行，进一步压缩记录区。 */}
+                    {/* Mobile uses the short labels (in/slow/out): the long labels
+                        would stretch this row into two lines and compress the record
+                        area even more. */}
                     <TooltipTrigger asChild>
                       <span className="inline-flex min-w-0 items-center">
                         <TokenMetrics

@@ -27,7 +27,9 @@ interface FindingRetestDialogProps {
   onStarted?: (retest: FindingRetest) => void;
 }
 
-// 仅在打开时挂载，关闭后清空说明；列表与详情共用提交锁及错误处理，启动后留在当前页。
+// Mounted only while open, and the note is cleared on close. The list and the
+// detail view share the submit lock and the error handling, and the dialog stays
+// on the current page once the retest has started.
 export function FindingRetestDialog({ findingId, findingName, onClose, onStarted }: FindingRetestDialogProps) {
   const { ui } = useUITranslation();
 
