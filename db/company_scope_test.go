@@ -56,7 +56,7 @@ func TestParseAutoScopeLine(t *testing.T) {
 		{name: "ipv4", input: "203.0.113.10", kind: "ip", normalized: "203.0.113.10/32"},
 		{name: "ipv6", input: "2001:db8::10", kind: "ip", normalized: "2001:db8::10/128"},
 		{name: "cidr", input: "198.51.100.0/24", kind: "cidr", normalized: "198.51.100.0/24"},
-		{name: "icp latin", input: "Beijing ICP 123", kind: "icp", normalized: "beijing icp 123"},
+		{name: "icp latin", input: "Beijing ICP 123", kind: "icp", normalized: "beijingicp123"},
 		{name: "icp chinese", input: icpFilingKeyword + " 9988", kind: "icp", normalized: icpFilingKeyword + "9988"},
 		{name: "icp domain", input: "icp.example.com", kind: "domain", normalized: "icp.example.com"},
 		{name: "icp url query", input: "https://example.com/path?icp=1", kind: "domain", normalized: "example.com"},
@@ -216,7 +216,7 @@ func TestParseStructuredCompanyScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse ICP: %v", err)
 	}
-	if icp.Kind != "icp" || icp.Value != "beijing icp 123-1" {
+	if icp.Kind != "icp" || icp.Value != "beijingicp123-1" {
 		t.Fatalf("unexpected normalized ICP: %+v", icp)
 	}
 	keyword, err := ParseScopeInput(ScopeInput{Kind: "keyword", Value: "  ACME   Security  "})
@@ -272,7 +272,7 @@ func TestCompanyICPAttribution(t *testing.T) {
 
 	// A keyword can guide an Agent, but must never claim an asset by its name.
 	added, _, invalid, errs := cs.AddScopeInputs(companyID, []ScopeInput{
-		{Kind: "icp", Value: "Beijing ICP 998877"},
+		{Kind: "icp", Value: "BeijingICP998877"},
 		{Kind: "keyword", Value: "ICP Scope"},
 	}, "unit test")
 	if added != 2 || invalid != 0 || len(errs) != 0 {
@@ -280,7 +280,7 @@ func TestCompanyICPAttribution(t *testing.T) {
 	}
 
 	rootID, err := as.UpsertRootDomain(UpsertRootDomainReq{
-		Domain: fmt.Sprintf("icp-scope-%d.example", suffix), ICP: "beijing icp 998877", TaskID: suffix,
+		Domain: fmt.Sprintf("icp-scope-%d.example", suffix), ICP: "beijingicp998877", TaskID: suffix,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -292,7 +292,7 @@ func TestCompanyICPAttribution(t *testing.T) {
 		t.Fatal(err)
 	}
 	icpAppID, err := as.UpsertApp(UpsertAppReq{
-		Name: fmt.Sprintf("ICP Matched App %d", suffix), ICP: " Beijing ICP 998877 ", TaskID: suffix,
+		Name: fmt.Sprintf("ICP Matched App %d", suffix), ICP: " BeijingICP998877 ", TaskID: suffix,
 	})
 	if err != nil {
 		t.Fatal(err)
