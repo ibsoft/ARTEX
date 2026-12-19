@@ -3,7 +3,7 @@
 // CAP_NET_ADMIN; sandbox containers remain non-root with CapDrop: ALL.
 //
 // In default TUN mode (ARTEX_INSBHRS_GATEWAY_MODE=tun), all non-sandbox-subnet traffic
-// from artex-insbhrs-sandbox is policy-routed into artex-insbhrs-tun0 and processed by gVisor
+// from artex-insbhrs-sandbox is policy-routed into artx-tun0 and processed by gVisor
 // netstack with deferred TCP handshakes so nmap/nc observe accurate open,
 // closed (RST), and filtered (timeout) port states with zero false positives.
 package main
@@ -290,7 +290,7 @@ func main() {
 			}
 		}
 	}
-	// Start netstack TUN packet pumps AFTER applyTunRouting brings artex-insbhrs-tun0 UP.
+	// Start netstack TUN packet pumps AFTER applyTunRouting brings artx-tun0 UP.
 	if netstackGW != nil {
 		netstackGW.Start()
 	}

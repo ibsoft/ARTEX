@@ -7,7 +7,7 @@ import (
 	"io"
 )
 
-const tunDeviceName = "artex-insbhrs-tun0"
+const tunDeviceName = "artx-tun0"
 
 func openTUN(_ string) (io.ReadWriteCloser, error) {
 	return nil, fmt.Errorf("TUN interface is only supported on Linux")

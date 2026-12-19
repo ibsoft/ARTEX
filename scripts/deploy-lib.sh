@@ -569,8 +569,8 @@ stop_sandbox_runtime(){
       ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup >/dev/null 2>&1 || true
     elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
       sudo ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup >/dev/null 2>&1 || true
-    elif command -v ip >/dev/null 2>&1 && ip link show artex-insbhrs-tun0 >/dev/null 2>&1; then
-      warn_l "Residual artex-insbhrs-tun0 / policy routing detected on host; to clean up run: sudo ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup"
+    elif command -v ip >/dev/null 2>&1 && ip link show artx-tun0 >/dev/null 2>&1; then
+      warn_l "Residual artx-tun0 / policy routing detected on host; to clean up run: sudo ./scripts/artex-insbhrs-sandbox-firewall.sh --cleanup"
     fi
   fi
 }

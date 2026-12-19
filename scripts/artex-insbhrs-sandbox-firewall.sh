@@ -13,7 +13,7 @@
 set -eu
 
 sandbox_net="${ARTEX_INSBHRS_SANDBOX_NETWORK:-artex-insbhrs-sandbox}"
-tun_dev="${ARTEX_INSBHRS_GATEWAY_TUN:-artex-insbhrs-tun0}"
+tun_dev="${ARTEX_INSBHRS_GATEWAY_TUN:-artx-tun0}"
 tun_table="${ARTEX_INSBHRS_GATEWAY_ROUTE_TABLE:-218}"
 tun_prio="${ARTEX_INSBHRS_GATEWAY_RULE_PRIO:-218}"
 sandbox_subnet="${ARTEX_INSBHRS_SANDBOX_SUBNET:-}"
@@ -103,9 +103,9 @@ sandbox_br=$(bridge_for "$sandbox_net")
 ensure_top INPUT -i "$sandbox_br" -p tcp --dport 8787 -j REJECT
 
 # Optional transparent gateway mode (#218 Phase 3): allow traffic routed into
-# artex-insbhrs-tun0 (gVisor netstack) and reject any direct outbound NAT bypass.
+# artx-tun0 (gVisor netstack) and reject any direct outbound NAT bypass.
 # Install these BEFORE the internal-network and metadata REJECT rules below so
-# the REJECT rules stay above -o artex-insbhrs-tun0 -j ACCEPT in DOCKER-USER.
+# the REJECT rules stay above -o artx-tun0 -j ACCEPT in DOCKER-USER.
 if [ "${ARTEX_INSBHRS_SANDBOX_TRANSPARENT:-false}" = "true" ] || [ "${ARTEX_INSBHRS_SANDBOX_TRANSPARENT:-0}" = "1" ]; then
   ensure DOCKER-USER -i "$sandbox_br" ! -o "$sandbox_br" -j REJECT
   if iptables -C DOCKER-USER -i "$sandbox_br" -j ARTEX_INSBHRS_GW_FWD 2>/dev/null; then
