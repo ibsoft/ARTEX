@@ -4,6 +4,7 @@ import * as React from "react";
 
 import Link from "next/link";
 
+import type { TFunction } from "i18next";
 import { ExternalLinkIcon, Loader2Icon, RouteIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -19,6 +20,8 @@ import { api } from "@/lib/api";
 import type { ProxyPoolEntry, TaskProxyRoute } from "@/lib/types";
 
 export type ProxyRouteMode = "inherit" | "direct" | "pool" | "proxy";
+
+export type ProxyTranslate = TFunction<"translation", undefined>;
 
 export interface ProxyRouteDraft {
   mode: ProxyRouteMode;
@@ -47,24 +50,25 @@ export function normalizeProxyMode(mode?: string): ProxyRouteMode {
 
 export function formatProxyRouteSummary(
   route: Pick<TaskProxyRoute, "mode" | "proxy_pool_id" | "proxy_url" | "effective_proxy"> | undefined,
-  proxyPool?: ProxyPoolEntry[],
+  proxyPool: ProxyPoolEntry[] | undefined,
+  t: ProxyTranslate,
 ): string {
-    const mode = normalizeProxyMode(route?.mode);
+  const mode = normalizeProxyMode(route?.mode);
   const eff = (route?.effective_proxy ?? "").trim();
-  const effLabel = !eff || eff === "direct" ? "Direct" : eff;
+  const effLabel = !eff || eff === "direct" ? t("proxy.direct") : eff;
   if (mode === "inherit") {
-    return `${"Global"} (${effLabel})`;
+    return `${t("proxy.global")} (${effLabel})`;
   }
   if (mode === "direct") {
-    return "Direct";
+    return t("proxy.direct");
   }
   if (mode === "pool") {
-    return eff && eff !== "direct" ? `${"Pool"} · ${eff}` : "Proxy Pool";
+    return eff && eff !== "direct" ? `${t("proxy.pool")} · ${eff}` : t("proxy.proxyPool");
   }
   if (route?.proxy_pool_id) {
     const entry = proxyPool?.find((p) => p.id === route.proxy_pool_id);
     if (entry) {
-      return `${"Node"}: ${entry.name || entry.url}`;
+      return `${t("proxy.node")}: ${entry.name || entry.url}`;
     }
   }
   return effLabel;
@@ -88,6 +92,7 @@ export function ProxyRouteFields({
   idPrefix?: string;
 }) {
     
+  const { t } = useLiveTranslation();
   const enabledPoolEntries = React.useMemo(() => proxyPool.filter((p) => p.enabled), [proxyPool]);
   const poolSelection = value.proxy_pool_id ? value.proxy_pool_id : "__custom__";
   const triggerClass = compact ? "h-8 text-xs" : "h-9 text-sm";
@@ -116,19 +121,17 @@ export function ProxyRouteFields({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="inherit">
-            {inheritLabel ?? "Inherit global proxy"}
+            {inheritLabel ?? t("proxy.inherit")}
           </SelectItem>
-          <SelectItem value="direct">{"Force direct (bypass global)"}</SelectItem>
-          <SelectItem value="pool">
-            {`Proxy pool (auto-rotate · ${enabledPoolEntries.length} enabled)`}
-          </SelectItem>
-          <SelectItem value="proxy">{"Specific proxy (pool node / custom URL)"}</SelectItem>
+          <SelectItem value="direct">{t("proxy.forceDirect")}</SelectItem>
+          <SelectItem value="pool">{t("proxy.poolAuto", { enabled: enabledPoolEntries.length })}</SelectItem>
+          <SelectItem value="proxy">{t("proxy.specific")}</SelectItem>
         </SelectContent>
       </Select>
 
       {value.mode === "pool" && enabledPoolEntries.length === 0 ? (
         <p className="text-amber-600 text-[11px] dark:text-amber-400">
-          {"No enabled proxy pool entries yet. Add and enable nodes in Proxy & Egress first."}
+          {t("proxy.poolEmpty")}
         </p>
       ) : null}
 
@@ -149,12 +152,12 @@ export function ProxyRouteFields({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__custom__">{"Custom proxy URL"}</SelectItem>
+              <SelectItem value="__custom__">{t("proxy.customUrl")}</SelectItem>
               {proxyPool.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   <span className="truncate">
                     {p.name ? `${p.name} (${p.url})` : p.url}
-                    {!p.enabled ? " [disabled]" : ""}
+                    {!p.enabled ? ` ${t("proxy.disabled")}` : ""}
                     {p.egress_ip ? ` · ${p.egress_ip}` : ""}
                   </span>
                 </SelectItem>
@@ -250,7 +253,7 @@ export function ContainerProxyControlSection({
         });
       }
       await load();
-      toast.success("Container proxy route updated");
+      toast.success(liveT("proxy.updated"));
       onSaved?.();
     } catch (e) {
       toast.error(localizedError(e, liveT));
@@ -260,30 +263,30 @@ export function ContainerProxyControlSection({
   };
 
   const effDisplay =
-    !effectiveProxy || effectiveProxy === "direct" ? "Direct" : effectiveProxy;
+    !effectiveProxy || effectiveProxy === "direct" ? liveT("proxy.direct") : effectiveProxy;
   const globalDisplay =
-    !globalProxy || globalProxy === "direct" ? "Direct" : globalProxy;
+    !globalProxy || globalProxy === "direct" ? liveT("proxy.direct") : globalProxy;
 
   return (
     <div className="space-y-2 rounded-md border bg-muted/20 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <Label className="flex items-center gap-1.5 text-xs font-medium">
           <RouteIcon className="size-3.5" />
-          {"Egress Proxy / Pool"}
+          {liveT("proxy.egressPool")}
         </Label>
         <Link
           href="/system/proxy"
           className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground"
         >
-          {"Manage"}
+          {liveT("proxy.manage")}
           <ExternalLinkIcon className="size-2.5" />
         </Link>
       </div>
 
       <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span>{"Effective"}</span>
+        <span>{liveT("proxy.effective")}</span>
         <span className="max-w-[200px] truncate font-mono text-foreground" title={effDisplay}>
-          {loading ? "Loading…" : effDisplay}
+          {loading ? liveT("common.loading") : effDisplay}
         </span>
       </div>
 
@@ -293,7 +296,7 @@ export function ContainerProxyControlSection({
         proxyPool={proxyPool}
         compact
         disabled={loading || saving}
-        inheritLabel={`Inherit global (${globalDisplay})`}
+        inheritLabel={liveT("proxy.inheritGlobal", { proxy: globalDisplay })}
         idPrefix={`container-proxy-${scope}-${ownerId}`}
       />
 
@@ -306,7 +309,7 @@ export function ContainerProxyControlSection({
           onClick={() => void handleSave()}
         >
           {saving ? <Loader2Icon className="mr-1 size-3 animate-spin" /> : null}
-          {saving ? "Applying…" : "Apply Proxy"}
+          {saving ? liveT("proxy.applying") : liveT("proxy.apply")}
         </Button>
       </div>
     </div>
@@ -324,18 +327,19 @@ export function TaskProxyPopoverControl({
   iconOnly?: boolean;
   onUpdated?: () => void;
 }) {
-      const [open, setOpen] = React.useState(false);
+  const { t } = useLiveTranslation();
+  const [open, setOpen] = React.useState(false);
 
   const mode = normalizeProxyMode(proxyRoute?.mode);
   const isCustom = mode !== "inherit";
   const badgeText =
     mode === "direct"
-      ? "Direct"
+      ? t("proxy.direct")
       : mode === "pool"
-        ? "Pool"
+        ? t("proxy.pool")
         : mode === "proxy"
-          ? "Proxy"
-          : "Proxy: Global";
+          ? t("proxy.proxy")
+          : t("proxy.proxyGlobal");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -345,8 +349,8 @@ export function TaskProxyPopoverControl({
             size="icon"
             variant="ghost"
             className={isCustom ? "text-primary" : "text-muted-foreground"}
-            title={`${"Egress Proxy"}: ${formatProxyRouteSummary(proxyRoute)}`}
-            aria-label={"Configure task proxy"}
+            title={`${t("proxy.egress")}: ${formatProxyRouteSummary(proxyRoute, undefined, t)}`}
+            aria-label={t("proxy.configureTask")}
           >
             <RouteIcon className="size-4" />
           </Button>
@@ -355,7 +359,7 @@ export function TaskProxyPopoverControl({
             size="sm"
             variant={isCustom ? "secondary" : "outline"}
             className="h-7 gap-1.5 px-2 text-xs"
-            title={formatProxyRouteSummary(proxyRoute)}
+            title={formatProxyRouteSummary(proxyRoute, undefined, t)}
           >
             <RouteIcon className="size-3.5" />
             <span className="hidden sm:inline">{badgeText}</span>
@@ -367,10 +371,10 @@ export function TaskProxyPopoverControl({
         <PopoverHeader>
           <PopoverTitle className="flex items-center gap-1.5 text-sm">
             <RouteIcon className="size-4" />
-            {`Task #${taskId} Egress Proxy`}
+            {t("proxy.taskTitle", { id: taskId })}
           </PopoverTitle>
           <PopoverDescription className="text-xs">
-            {"Override egress proxy or proxy pool for this task container. Applies immediately to gateway and capture proxy."}
+            {t("proxy.taskHelp")}
           </PopoverDescription>
         </PopoverHeader>
         <ContainerProxyControlSection

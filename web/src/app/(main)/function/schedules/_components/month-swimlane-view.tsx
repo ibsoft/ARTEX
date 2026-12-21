@@ -1087,6 +1087,7 @@ export function MonthSwimlaneView({
                                 effective_proxy: schedule.effective_proxy,
                               },
                               proxyPool,
+                              translate,
                             )}
                           </span>
                         </div>

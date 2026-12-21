@@ -7,6 +7,9 @@ whole run inspectable from the web console.
 
 - **Console**: `http://localhost:8787` (the UI, the REST API and the live event
   stream are all served from this single port).
+- **Interface languages**: English by default, Greek as the second locale —
+  switch it with the language selector in the top bar, on the sign-in screen,
+  or under *System → Settings → Search & interface*.
 - **Traffic recording proxy**: `127.0.0.1:8788`.
 - **Storage**: PostgreSQL for the control plane, SQLite + a blob tree for the
   captured traffic, PostgreSQL for the target-side data.

@@ -5,6 +5,9 @@ const vm = require("node:vm");
 const test = require("node:test");
 const ts = require("typescript");
 
+// The sandbox navigator, so the locale detection can be exercised.
+let sandboxNavigator;
+
 function loadSource(file, cache = new Map()) {
   const filename = path.resolve(__dirname, file);
   if (filename.endsWith(".json")) return { default: JSON.parse(fs.readFileSync(filename, "utf8")) };
@@ -19,6 +22,9 @@ function loadSource(file, cache = new Map()) {
     {
       exports,
       Error,
+      get navigator() {
+        return sandboxNavigator;
+      },
       require: (id) =>
         id.startsWith("@/")
           ? loadSource(path.resolve(__dirname, "..", `${id.slice(2)}.ts`), cache)
@@ -38,11 +44,26 @@ const { matchesSettingsQuery } = loadSource("settings-search.ts");
 const { useLiveTranslation } = loadSource("use-live-translation.ts");
 
 test("the translation resources are complete and preserve the interpolation parameters", () => {
-  assert.deepEqual(Object.keys(resources), ["en"]);
+  assert.deepEqual(Object.keys(resources), ["en", "gr"]);
   for (const key of Object.keys(resources.en.translation)) {
     const english = resources.en.translation[key];
     assert.ok(english.trim(), key);
     assert.doesNotMatch(english, /[\u3400-\u9fff]/u, key);
+  }
+});
+
+test("the Greek bundle keeps every key of the English catalog", () => {
+  for (const key of Object.keys(resources.en.translation)) {
+    assert.ok(key in resources.gr.translation, key);
+  }
+});
+
+test("the Greek translations keep the interpolation parameters of the English ones", () => {
+  const params = (text) => [...text.matchAll(/\{\{(.*?)\}\}/g)].map((m) => m[1]).sort();
+  for (const [key, greek] of Object.entries(resources.gr.translation)) {
+    const english = resources.en.translation[key];
+    if (!english || greek === english) continue;
+    assert.deepEqual(params(greek), params(english), key);
   }
 });
 
@@ -58,11 +79,64 @@ test("the instances start in English and remain isolated", async () => {
   assert.equal(first.resolvedLanguage, "en");
 });
 
-test("the console ships the English locale only", () => {
-  assert.deepEqual(Object.keys(resources), ["en"]);
+test("the console is English by default with Greek as the second locale", () => {
   const config = loadSource("config.ts");
   assert.equal(config.DEFAULT_LOCALE, "en");
-  assert.deepEqual([...config.SUPPORTED_LOCALES], ["en"]);
+  assert.deepEqual([...config.SUPPORTED_LOCALES], ["en", "gr"]);
+  assert.equal(config.LOCALE_LABELS.en, "English");
+  assert.equal(config.LOCALE_LABELS.gr, "Ελληνικά");
+});
+
+test("the stored locale value resolves to a supported locale", () => {
+  const config = loadSource("config.ts");
+  for (const value of ["gr", "gr-GR", "GR", "el", "el-GR"]) assert.equal(config.resolveLocale(value), "gr");
+  for (const value of [undefined, null, "", "en", "en-GB", "fr", "corrupted"]) {
+    assert.equal(config.resolveLocale(value), "en");
+  }
+});
+
+test("the document language uses the standard BCP 47 tag of the locale", () => {
+  const config = loadSource("config.ts");
+  assert.equal(config.HTML_LANG.en, "en");
+  // The internal key is "gr" but the document language is the standard "el".
+  assert.equal(config.HTML_LANG.gr, "el");
+});
+
+test("the browser locale is detected only for Greek", () => {
+  const config = loadSource("config.ts");
+  const original = sandboxNavigator;
+  try {
+    const withLanguages = (languages) => {
+      sandboxNavigator = { languages, language: languages[0] };
+    };
+    withLanguages(["el-GR", "en-US"]);
+    assert.equal(config.detectLocale(), "gr");
+    withLanguages(["gr-GR", "en-US"]);
+    assert.equal(config.detectLocale(), "gr");
+    withLanguages(["en-GB", "en-US"]);
+    assert.equal(config.detectLocale(), "en");
+    withLanguages(["fr-FR"]);
+    assert.equal(config.detectLocale(), "en");
+  } finally {
+    sandboxNavigator = original;
+  }
+});
+
+test("switching to Greek resolves the Greek strings and falls back to English", async () => {
+  const i18n = createAppI18n();
+  await i18n.changeLanguage("gr");
+  assert.equal(i18n.resolvedLanguage, "gr");
+  const greek = i18n.t("common.cancel");
+  assert.ok(greek.trim());
+  assert.notEqual(greek, "Cancel");
+  // A key without a Greek translation falls back to the English string.
+  const englishOnly = Object.keys(resources.en.translation).find(
+    (key) => resources.gr.translation[key] === resources.en.translation[key],
+  );
+  assert.ok(englishOnly, "expected at least one key without a Greek translation");
+  assert.equal(i18n.t(englishOnly), resources.en.translation[englishOnly]);
+  await i18n.changeLanguage("en");
+  assert.equal(i18n.t("common.cancel"), "Cancel");
 });
 
 test("the localized error text keeps the raw server details as the fallback", async () => {
@@ -188,7 +262,7 @@ test("overview and conversation counts use English singular and plural forms", a
   assert.equal(i18n.t("overview.deleteConversation", { title: "the user name" }), "Delete conversation “the user name”?");
 });
 
-test("the lifecycle translations keep a stable identity while the render translations resolve the English strings", async () => {
+test("the lifecycle translations keep a stable identity while the render translations follow the active locale", async () => {
   const i18n = createAppI18n();
   let memo;
   let memoDependencies;
@@ -196,6 +270,7 @@ test("the lifecycle translations keep a stable identity while the render transla
   const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, "use-live-translation.ts"), "utf8"), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
+  const config = loadSource("config.ts");
   vm.runInNewContext(source, {
     exports,
     require: (id) => {
@@ -210,17 +285,26 @@ test("the lifecycle translations keep a stable identity while the render transla
           },
         };
       if (id === "react-i18next") return { useTranslation: () => ({ i18n, t: i18n.getFixedT(i18n.language) }) };
+      if (id === "./config") return config;
       throw new Error(`Unexpected dependency: ${id}`);
     },
   });
   const first = exports.useLiveTranslation();
   assert.equal(first.t("settings.category.system"), "System and account");
+  assert.equal(first.locale, "en");
   const second = exports.useLiveTranslation();
-  // The console has a single locale, so the render function always resolves the English text.
   assert.equal(second.t("settings.category.system"), "System and account");
   // Switching languages does not retrigger effects that populate editable fields.
   assert.equal(second.liveT, first.liveT);
   assert.equal(first.liveT("settings.category.system"), "System and account");
+  // The Greek locale resolves the Greek strings through the same hook.
+  await i18n.changeLanguage("gr");
+  const third = exports.useLiveTranslation();
+  assert.equal(third.locale, "gr");
+  assert.equal(third.isEn, false);
+  assert.equal(third.t("settings.category.system"), "Σύστημα και λογαριασμός");
+  assert.equal(third.liveT, first.liveT);
+  await i18n.changeLanguage("en");
 });
 
 test("the execution labels do not translate the cached commands or the tool output", async () => {

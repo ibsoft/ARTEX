@@ -165,13 +165,13 @@ let basicAuthProbe: Promise<void> | null = null;
 // Basic credentials without replacing an API request's Bearer authorization.
 // Keep the admin token and collapse concurrent failures into one reload.
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  if (basicAuthReloading) throw new Error("The access check has expired, re-verifying");
+  if (basicAuthReloading) throw new ApiError("The access check has expired, re-verifying", "access_check_expired");
   const response = await fetch(input, init);
-  if (basicAuthReloading) throw new Error("The access check has expired, re-verifying");
+  if (basicAuthReloading) throw new ApiError("The access check has expired, re-verifying", "access_check_expired");
   if (response.status === 401 && response.headers.get("X-Artex-InsBhrs-Auth") === "basic") {
     basicAuthReloading = true;
     window.location.reload();
-    throw new Error("The access check has expired, re-verifying");
+    throw new ApiError("The access check has expired, re-verifying", "access_check_expired");
   }
   return response;
 }
@@ -1143,7 +1143,7 @@ export const api = {
     );
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: "Download failed" }));
-      throw new Error(error.error ?? "Download failed");
+      throw new ApiError(error.error ?? "Download failed", "download_failed");
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
@@ -1454,7 +1454,10 @@ export const api = {
       // An empty demo/proxy response must enter the page's load-error path,
       // rather than crash the render when it reads kinds.find or stats.
       if (!meta || !Array.isArray(meta.kinds) || !meta.stats || !meta.defaults) {
-        throw new Error("The notification configuration response is incomplete, please refresh and try again");
+        throw new ApiError(
+          "The notification configuration response is incomplete, please refresh and try again",
+          "notification_config_incomplete",
+        );
       }
       return meta;
     }),

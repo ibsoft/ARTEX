@@ -850,6 +850,7 @@ export default function SchedulesPage() {
                                   effective_proxy: item.effective_proxy,
                                 },
                                 proxyPool,
+                                translate,
                               )}
                             >
                               {formatProxyRouteSummary(
@@ -860,6 +861,7 @@ export default function SchedulesPage() {
                                   effective_proxy: item.effective_proxy,
                                 },
                                 proxyPool,
+                                translate,
                               )}
                             </Badge>
                           </div>

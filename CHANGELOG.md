@@ -4,6 +4,27 @@ The important changes of this project are recorded in this file. The format foll
 
 ## [Unreleased]
 
+### Greek console interface
+
+The web console now ships a second interface language. **English stays the
+default**; Greek is the second locale.
+
+- The language selector is back in the top bar and on the sign-in screen, and
+  the *System → Settings → Search & interface* page holds the same choice. The
+  selected locale is stored in the browser (`artex_insbhrs_locale`) and applied
+  after the hydration, so the prerendered HTML stays English.
+- The message catalogs keep the English strings as the source of truth. Every
+  catalog has a Greek overlay next to it (`*.gr.ts`, `screen-catalog.gr.a.ts`,
+  `screen-catalog.gr.b.ts`); a key that has no Greek value falls back to the
+  English string instead of rendering an empty label.
+- The document language, the page title and the meta description follow the
+  active locale, and the dates use the Greek calendar format and month names.
+- The message keys, the API payloads, the file names and the static export are
+  unchanged, so the Go service keeps serving the same bundle and the existing
+  URLs keep working.
+- The AI output, the prompts and the raw tool output stay verbatim; only the
+  fixed interface text is translated.
+
 ## [0.3.42] - 2026-12-18
 
 ### Rebrand

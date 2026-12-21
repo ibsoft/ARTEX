@@ -23,7 +23,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     PREFERENCE_DEFAULTS;
   return (
     <html
-      lang="zh-CN"
+      lang="en"
+      className={fontVars}
       data-theme-mode={theme_mode}
       data-theme-preset={theme_preset}
       data-content-layout={content_layout}
@@ -37,7 +38,9 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         {/* Applies theme and layout preferences on load to avoid flicker and unnecessary server rerenders. */}
         <ThemeBootScript />
       </head>
-      <body className={`${fontVars} min-h-screen antialiased`}>
+      {/* The font variables live on the html element, so the document font stack
+          resolves there too and not only inside the body. */}
+      <body className="min-h-screen antialiased">
         <AppI18nProvider>
           <TooltipProvider>
             <PreferencesStoreProvider
