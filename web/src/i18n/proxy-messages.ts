@@ -1,0 +1,30 @@
+// The egress proxy controls are shared by the task list, the task detail, the
+// schedules and the session sandbox.
+export const proxyMessages = {
+  "proxy.direct": "Direct",
+  "proxy.global": "Global",
+  "proxy.pool": "Pool",
+  "proxy.proxy": "Proxy",
+  "proxy.proxyGlobal": "Proxy: Global",
+  "proxy.proxyPool": "Proxy Pool",
+  "proxy.node": "Node",
+  "proxy.egress": "Egress Proxy",
+  "proxy.egressPool": "Egress Proxy / Pool",
+  "proxy.configureTask": "Configure task proxy",
+  "proxy.manage": "Manage",
+  "proxy.effective": "Effective",
+  "proxy.inherit": "Inherit global proxy",
+  "proxy.inheritGlobal": "Inherit global ({{proxy}})",
+  "proxy.forceDirect": "Force direct (bypass global)",
+  "proxy.poolAuto": "Proxy pool (auto-rotate · {{enabled}} enabled)",
+  "proxy.specific": "Specific proxy (pool node / custom URL)",
+  "proxy.poolEmpty": "No enabled proxy pool entries yet. Add and enable nodes in Proxy & Egress first.",
+  "proxy.customUrl": "Custom proxy URL",
+  "proxy.disabled": "[disabled]",
+  "proxy.apply": "Apply Proxy",
+  "proxy.applying": "Applying…",
+  "proxy.updated": "Container proxy route updated",
+  "proxy.taskTitle": "Task #{{id}} Egress Proxy",
+  "proxy.taskHelp":
+    "Override egress proxy or proxy pool for this task container. Applies immediately to gateway and capture proxy.",
+} satisfies Record<string, string>;

@@ -1,0 +1,30 @@
+// Greek translations for the egress proxy controls.
+export const proxyMessagesGr = {
+  "proxy.direct": "Άμεση",
+  "proxy.global": "Καθολικό",
+  "proxy.pool": "Σύνολο",
+  "proxy.proxy": "Proxy",
+  "proxy.proxyGlobal": "Proxy: Καθολικό",
+  "proxy.proxyPool": "Σύνολο proxy",
+  "proxy.node": "Κόμβος",
+  "proxy.egress": "Egress Proxy",
+  "proxy.egressPool": "Egress Proxy / Σύνολο",
+  "proxy.configureTask": "Ρύθμιση του proxy της εργασίας",
+  "proxy.manage": "Διαχείριση",
+  "proxy.effective": "Αποτελεσματικό",
+  "proxy.inherit": "Κληρονομικά από το καθολικό proxy",
+  "proxy.inheritGlobal": "Κληρονομικά από το καθολικό ({{proxy}})",
+  "proxy.forceDirect": "Άμεση σύνδεση (παράκαμψη του καθολικού)",
+  "proxy.poolAuto": "Σύνολο proxy (αυτόματη εναλλαγή · {{enabled}} ενεργά)",
+  "proxy.specific": "Συγκεκριμένο proxy (κόμβος συνόλου / προσαρμοσμένο URL)",
+  "proxy.poolEmpty":
+    "Δεν υπάρχουν ακόμη ενεργές εγγραφές στο σύνολο proxy. Προσθέστε και ενεργοποιήστε κόμβους στην ενότητα Proxy & Egress.",
+  "proxy.customUrl": "Προσαρμοσμένο URL proxy",
+  "proxy.disabled": "[απενεργοποιημένο]",
+  "proxy.apply": "Εφαρμογή proxy",
+  "proxy.applying": "Εφαρμογή…",
+  "proxy.updated": "Η διαδρομή proxy του δοχείου ενημερώθηκε",
+  "proxy.taskTitle": "Εργασία #{{id}} — Egress Proxy",
+  "proxy.taskHelp":
+    "Παράκαμψη του egress proxy ή του συνόλου proxy για το δοχείο αυτής της εργασίας. Εφαρμόζεται αμέσως στο gateway και στο proxy σύλληψης.",
+} satisfies Record<string, string>;

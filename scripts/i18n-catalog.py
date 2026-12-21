@@ -37,6 +37,7 @@ MODULES = [
     ("inline-editor-messages.ts", "inline-editor-messages.gr.ts"),
     ("notify-messages.ts", "notify-messages.gr.ts"),
     ("overview-messages.ts", "overview-messages.gr.ts"),
+    ("proxy-messages.ts", "proxy-messages.gr.ts"),
     ("schedule-messages.ts", "schedule-messages.gr.ts"),
     ("settings-messages.ts", "settings-messages.gr.ts"),
     ("settings-runtime-messages.ts", "settings-runtime-messages.gr.ts"),

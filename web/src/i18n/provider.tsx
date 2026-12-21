@@ -2,8 +2,6 @@
 
 import { type ReactNode, useEffect, useState } from "react";
 
-import { usePathname } from "next/navigation";
-
 import { I18nextProvider } from "react-i18next";
 
 import { setLocalStorageValue } from "@/lib/local-storage.client";
@@ -16,10 +14,6 @@ export function AppI18nProvider({ children }: { children: ReactNode }) {
   // matches the static HTML, which is English.
   const [instance] = useState(createAppI18n);
   const [language, setLanguage] = useState<string>(DEFAULT_LOCALE);
-  // The route is part of the dependencies because the router re-applies the
-  // metadata of the root layout on every navigation.
-  const pathname = usePathname();
-
   useEffect(() => {
     const onLanguageChanged = (next: string) => {
       setLanguage(next);
@@ -48,16 +42,22 @@ export function AppI18nProvider({ children }: { children: ReactNode }) {
   const t = instance.getFixedT(language);
 
   useEffect(() => {
-    // The metadata of the root layout is applied by the router after the
-    // hydration and after every navigation, so the localized title is written
-    // afterwards.
+    // The router applies the metadata of the root layout after the hydration
+    // and after every navigation, so the localized title is restored whenever
+    // the router replaces it.
     const applyTitle = () => {
-      document.title = t("meta.title");
+      const title = instance.getFixedT(language)("meta.title");
+      if (document.title !== title) document.title = title;
     };
     applyTitle();
-    const timer = window.setTimeout(applyTitle, 0);
-    return () => window.clearTimeout(timer);
-  }, [language, pathname, t]);
+    const observer = new MutationObserver(applyTitle);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    const timer = window.setInterval(applyTitle, 2000);
+    return () => {
+      observer.disconnect();
+      window.clearInterval(timer);
+    };
+  }, [instance, language]);
 
   return (
     <I18nextProvider i18n={instance}>

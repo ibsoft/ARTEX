@@ -1579,6 +1579,7 @@ export function ScheduleCalendarWorkspace({
                     effective_proxy: item.effective_proxy,
                   },
                   proxyPool,
+                  translate,
                 )}
               </Badge>
             ) : null}
@@ -2797,6 +2798,7 @@ export function ScheduleCalendarWorkspace({
                                             effective_proxy: ev.schedule.effective_proxy,
                                           },
                                           proxyPool,
+                                          translate,
                                         )}
                                       </span>
                                     </div>

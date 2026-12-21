@@ -13,10 +13,12 @@ import { notifyMessages } from "./notify-messages";
 import { notifyMessagesGr } from "./notify-messages.gr";
 import { overviewMessages } from "./overview-messages";
 import { overviewMessagesGr } from "./overview-messages.gr";
+import { proxyMessages } from "./proxy-messages";
+import { proxyMessagesGr } from "./proxy-messages.gr";
 import { scheduleMessages } from "./schedule-messages";
 import { scheduleMessagesGr } from "./schedule-messages.gr";
-import screenCatalog from "./screen-catalog.json";
 import { screenCatalogGr } from "./screen-catalog.gr";
+import screenCatalog from "./screen-catalog.json";
 import { settingsMessages } from "./settings-messages";
 import { settingsMessagesGr } from "./settings-messages.gr";
 import { settingsRuntimeMessages } from "./settings-runtime-messages";
@@ -38,6 +40,7 @@ export const messages: Record<string, string> = {
   ...findingMessages,
   ...inlineEditorMessages,
   ...scheduleMessages,
+  ...proxyMessages,
   ...chatUIMessages,
   ...errorMessages,
   ...overviewMessages,
@@ -342,6 +345,7 @@ const greek: Record<string, string> = {
   ...translated(findingMessagesGr),
   ...translated(inlineEditorMessagesGr),
   ...translated(scheduleMessagesGr),
+  ...translated(proxyMessagesGr),
   ...translated(chatUIMessagesGr),
   ...translated(errorMessagesGr),
   ...translated(overviewMessagesGr),
