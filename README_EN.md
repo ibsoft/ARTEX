@@ -1,7 +1,10 @@
 # ARTEX-InsBhrs — English README
 
-ARTEX-InsBhrs is an **English-only** project, so the documentation lives in a
-single place.
+ARTEX-InsBhrs is documented in **English** (with a Greek translation in
+[README_EL.md](README_EL.md)). The **web console itself** is English by default
+and ships with **Greek as the second interface language** — switch it with the
+language selector in the top bar, on the sign-in screen, or under
+*System → Settings → Search & interface*.
 
 **→ [README.md](README.md)** — the complete build, installation, configuration
 and operations guide.

@@ -16,7 +16,7 @@ export const annualReportMessagesGr = {
   "annual.next": "Επόμενο", // Next
   "annual.start": "Αποκάλυψη {{year}}", // Unwrap {{year}}
   "annual.remindLater": "Υπενθύμιση αργότερα", // Remind me later
-  "annual.markSeen": "Έτοιμο και επισήμανση ως αναγνωσμένο", // Done & Mark Read
+  "annual.markSeen": "Τέλος και επισήμανση ως αναγνωσμένο", // Done & Mark Read
   "annual.refresh": "Ανανέωση", // Refresh
   "annual.refreshing": "Ανανέωση…", // Refreshing…
   "annual.close": "Κλείσιμο", // Close
@@ -33,7 +33,7 @@ export const annualReportMessagesGr = {
 
   // Cover
   "annual.cover.hero": "Το {{year}} μου", // My {{year}}
-  "annual.cover.subtitle": "Η σύνοψη επιχειρησιακής δραστηριότητας του {{year}} μου, βασισμένη μόνο σε μετρήσεις, με το ARTEX-InsBhrs (μηδενικά τομείς, IP, ονόματα εταιρειών ή στοιχεία στόχων).", // Your count-only {{year}} operational recap with ARTEX-InsBhrs (zero domains, IPs, company names, or target details).
+  "annual.cover.subtitle": "Η σύνοψη επιχειρησιακής δραστηριότητας του {{year}} μου, βασισμένη μόνο σε μετρήσεις, με το ARTEX-InsBhrs (μηδενικούς τομείς, IP, ονόματα εταιρειών ή στοιχεία στόχων).", // Your count-only {{year}} operational recap with ARTEX-InsBhrs (zero domains, IPs, company names, or target details).
   "annual.cover.activeDays": "{{count}} ενεργές ημέρες", // {{count}} active days
   "annual.cover.firstDay": "Πρώτη δραστηριότητα: {{date}}", // First activity: {{date}}
   "annual.cover.heatmapLabel": "Θερμοκάρτι γραφήματος της ετήσιας δραστηριότητας (μόνο ημερήσιοι αριθμοί)", // Yearly activity heatmap (daily counts only)
@@ -48,7 +48,7 @@ export const annualReportMessagesGr = {
   "annual.findings.confirmed": "Επιβεβαιωμένα", // Confirmed
   "annual.findings.fixed": "Διορθωμένα", // Fixed
   "annual.findings.retests": "Επανεξετάσεις", // Retests
-  "annual.findings.retestFixed": "Επιβεβαιωμένα διορθωμένα", // Verified Fixed
+  "annual.findings.retestFixed": "Επιβεβαιωμένα ως διορθωμένα", // Verified Fixed
   "annual.findings.peakDay": "Ημέρα αιχμής: {{date}} ({{count}})", // Peak day: {{date}} ({{count}})
   "annual.findings.firstDate": "Πρώτο εύρημα: {{date}}", // First finding: {{date}}
   "annual.findings.monthlyBars": "Μηνιαία κατανομή ευρημάτων (Ιαν–Δεκ)", // Monthly findings distribution (Jan–Dec)
@@ -75,9 +75,9 @@ export const annualReportMessagesGr = {
   "annual.explore.hoursUnit": "ώρες ενεργής εξερεύνησης", // active exploration hours
   "annual.explore.tasks": "Εργασίες / Ολοκληρωμένες", // Tasks / Completed
   "annual.explore.nodes": "Κόμβοι εξερεύνησης", // Exploration Nodes
-  "annual.explore.assets": "Καλυμμένοι πόροι", // Covered Assets
+  "annual.explore.assets": "Καλυφθέντα περιουσιακά στοιχεία", // Covered Assets
   "annual.explore.schedules": "Προγραμματισμένες εκτελέσεις", // Scheduled Runs
-  "annual.explore.assetTypes": "Ανάλυση πόρων ανά τύπο (μόνο μετρήσεις)", // Asset breakdown by type (counts only)
+  "annual.explore.assetTypes": "Ανάλυση περιουσιακών στοιχείων ανά τύπο (μόνο μετρήσεις)", // Asset breakdown by type (counts only)
 
   // Arsenal screen
   "annual.arsenal.eyebrow": "ΟΠΛΟΣΤΑΣΙΟ AI & TOKENS", // AI ARSENAL & TOKENS
@@ -86,7 +86,7 @@ export const annualReportMessagesGr = {
   "annual.arsenal.llmCalls": "Κλήσεις LLM", // LLM Calls
   "annual.arsenal.toolCalls": "Κλήσεις εργαλείων", // Tool Calls
   "annual.arsenal.skillCalls": "Εκτελέσεις δεξιοτήτων", // Skill Runs
-  "annual.arsenal.conversations": "Συνομιλίες / Αγγελίες", // Chats / Turns
+  "annual.arsenal.conversations": "Συνομιλίες / Γύροι", // Chats / Turns
   "annual.arsenal.sideQuestions": "{{count}} συμπληρωματικές ερωτήσεις", // {{count}} follow-ups
   "annual.arsenal.traffic": "Καταγεγραμμένη κίνηση", // Captured Traffic
   "annual.arsenal.topTools": "Κορυφαία 5 εργαλεία", // Top 5 Tools
@@ -114,7 +114,7 @@ export const annualReportMessagesGr = {
   "annual.share.savedMd": "Η σύνοψη σε Markdown καταβιβάστηκε", // Markdown summary downloaded
   "annual.share.copiedMd": "Η σύνοψη μόνο μετρήσεων αντιγράφηκε", // Count-only summary copied
   "annual.share.copyFailed": "Η αντιγραφή απέτυχε", // Copy failed
-  "annual.share.privacyNote": "Αποδίδεται τοπικά στο πρόγραμμα περιήγησής σας, χωρίς εξωτερικές μεταφορές και χωρίς τομείς, IP, εταιρείες ή τίτλους.", // Rendered locally in your browser with zero external uploads and zero domains, IPs, companies, or titles.
+  "annual.share.privacyNote": "Αποδίδεται τοπικά στο πρόγραμμα περιήγησής σας, χωρίς καμία εξωτερική μεταφόρτωση και χωρίς τομείς, IP, εταιρείες ή τίτλους.", // Rendered locally in your browser with zero external uploads and zero domains, IPs, companies, or titles.
 
   // Personas
   "annual.persona.critical_slayer": "Εξουδιαστής κρίσιμων", // Critical Slayer
@@ -128,7 +128,7 @@ export const annualReportMessagesGr = {
   // Rank tiers
   "annual.rank.god_mode": "Λειτουργία θεού", // God Mode
   "annual.rank.elite_class": "Ελίτ τάξη", // Elite Class
-  "annual.rank.ninja": "Ninja", // Ninja
+  "annual.rank.ninja": "Νίντζα", // Ninja
   "annual.rank.specialist": "Ειδικός", // Specialist
   "annual.rank.rookie": "Αρχάριος", // Rookie
 

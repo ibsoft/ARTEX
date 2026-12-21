@@ -14,6 +14,9 @@ export const greekMessages: Record<string, string> = {
   "common.previous": "Προηγούμενη σελίδα", // Previous page
   "common.next": "Επόμενη σελίδα", // Next page
   "common.version": "Έκδοση", // Version
+  "notFound.title": "Η σελίδα δεν βρέθηκε.", // Page not found.
+  "notFound.description": "Η σελίδα που αναζητάτε δεν βρέθηκε.", // The page you are looking for could not be found.
+  "notFound.back": "Επιστροφή στην αρχική σελίδα", // Go back home
   "meta.title": "ARTEX-InsBhrs — Αυτόνομη κονσόλα ελέγχου διείσδυσης", // ARTEX-InsBhrs — Autonomous Pentesting Console
   "meta.description": "Αυτόνομη κονσόλα ελέγχου διείσδυσης με βάση LLM", // An LLM-powered autonomous penetration testing console
   "language.label": "Γλώσσα", // Language

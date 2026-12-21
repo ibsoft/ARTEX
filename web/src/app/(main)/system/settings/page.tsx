@@ -27,6 +27,7 @@ import { AutomationExperimentalCard, ConstraintsCard, IntelligenceCard } from ".
 import { BackupCard } from "./_components/backup-card";
 import { BasicAuthCard } from "./_components/basic-auth-card";
 import { ChatPreferencesCard } from "./_components/chat-preferences-card";
+import { LanguageSettingsCard } from "./_components/language-settings-card";
 import { McpServerCard } from "./_components/mcp-server-card";
 import { PythonInterpreterCard, WebSearchCard, WorkersCard } from "./_components/runtime-tools-cards";
 import { SandboxCard } from "./_components/sandbox-card";
@@ -379,6 +380,12 @@ export default function SystemSettingsPage() {
       category: "preferences",
       keywordKeys: ["settings.keywords.chatSend"],
       render: () => <ChatPreferencesCard />,
+    },
+    {
+      id: "language",
+      category: "preferences",
+      keywordKeys: ["settings.keywords.language"],
+      render: () => <LanguageSettingsCard />,
     },
   ];
 

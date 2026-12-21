@@ -28,10 +28,10 @@ export const chatUIMessagesGr = {
   "chatUI.stopSide": "Διακοπή παράπλουρης απάντησης", // Stop side answer
   "chatUI.sendSide": "Αποστολή παράπλουρης ερώτησης", // Send side question
   "chatUI.suggestions": "Προτεινόμενες ερωτήσεις", // Suggested questions
-  "chatUI.approval.scriptPurpose": "Τι κάνει αυτό το script;", // What does this script do?
-  "chatUI.approval.scriptChanges": "Ποια αρχεία ή δεδομένα θα αλλάξει αυτό το script;", // Which files or data will this script change?
-  "chatUI.approval.decisionReason": "Γιατί επιτράπηκε ή αποκλείστηκε αυτή η εκτέλεση;", // Why was this execution allowed or blocked?
-  "chatUI.approval.uncertainBehavior": "Ποιες συμπεριφορές του script είναι αβέβαιες;", // Which script behaviors are uncertain?
+  "chatUI.approval.scriptPurpose": "Τι κάνει αυτό το script;", // What does this script do?
+  "chatUI.approval.scriptChanges": "Ποια αρχεία ή δεδομένα θα αλλάξει αυτό το script;", // Which files or data will this script change?
+  "chatUI.approval.decisionReason": "Γιατί επιτράπηκε ή αποκλείστηκε αυτή η εκτέλεση;", // Why was this execution allowed or blocked?
+  "chatUI.approval.uncertainBehavior": "Ποιες συμπεριφορές του script είναι αβέβαιες;", // Which script behaviors are uncertain?
   "chatUI.contextUpdated": "Το πλαίσιο ενημερώθηκε {{date}}", // Context updated {{date}}
   "chatUI.contextTime": "Πλαίσιο {{time}}", // Context {{time}}
   "chatUI.recentExchanges": "{{count}} πρόσφατες αυτούσιες ανταλλαγές", // {{count}} recent exchanges verbatim
@@ -42,7 +42,7 @@ export const chatUIMessagesGr = {
   "chatUI.loadEarlier": "Φόρτωση προηγούμενων παράπλουρων ερωτήσεων", // Load earlier side questions
   "chatUI.askAnytime": "Κάντε ερώτηση ανά πάσα στιγμή", // Ask a question anytime
   "chatUI.noTools": "Ξεχωριστές ερωτήσεις και απαντήσεις · Δεν εκτελούνται εργαλεία", // Separate Q&A · No tools run
-  "chatUI.clearTitle": "Εκκαθάριση ιστορικού παράπλουρων ερωτήσεων;", // Clear side question history?
+  "chatUI.clearTitle": "Εκκαθάριση ιστορικού παράπλουρων ερωτήσεων;", // Clear side question history?
   "chatUI.clearDescription": "Διαγράφει τις παράπλουρες ερωτήσεις αυτού του Agent και διακόπτει κάθε απάντηση σε εξέλιξη. Η κύρια συνομιλία και το στιγμιότυπο πλαισίου διατηρούνται.", // Deletes this Agent’s side questions and stops any answer in progress. The main conversation and context snapshot are retained.
   "chatUI.clearHistory": "Εκκαθάριση ιστορικού", // Clear history
   "chatUI.cancel": "Ακύρωση", // Cancel

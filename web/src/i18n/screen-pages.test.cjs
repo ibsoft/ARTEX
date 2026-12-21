@@ -100,6 +100,30 @@ test("all main pages render the English fixed labels", async () => {
     assert.equal(visible(render(Page)), english, route);
   }
 });
+test("the main pages render the Greek fixed labels in the Greek locale", async () => {
+  const main = base + "/src/app/(main)";
+  const files = fs.readdirSync(main, { recursive: true }).filter((f) => f.endsWith("page.tsx"));
+  await i18n.changeLanguage("gr");
+  try {
+    for (const f of files) {
+      route = "/" + f.replace("/page.tsx", "");
+      const Page = load(main + "/" + f).default;
+      const greek = visible(render(Page));
+      // No key leaks and no Chinese characters reach the Greek interface.
+      assert.doesNotMatch(greek, /screen\.[a-z\d]{14}/, route);
+      assert.doesNotMatch(greek, /[\p{Script=Han}]/u, `${route}: ${greek}`);
+    }
+    // The task list and the settings page use the Greek labels.
+    route = "/function/tasks";
+    const Tasks = load(main + "/function/tasks/page.tsx").default;
+    assert.ok(visible(render(Tasks)).includes("Τρέχουσες εργασίες"));
+    route = "/system/settings";
+    const Settings = load(main + "/system/settings/page.tsx").default;
+    assert.ok(visible(render(Settings)).includes("Ρυθμίσεις συστήματος"));
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
 test("all task detail tabs render their English fixed UI", async () => {
   await i18n.changeLanguage("en");
   for (const [file, name] of [

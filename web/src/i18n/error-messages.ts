@@ -11,6 +11,10 @@ export const errorMessages = {
   "error.basic_auth_password_required": "Set a Basic Auth password first",
   "error.basic_auth_save_failed": "Could not save Basic Auth settings. Try again.",
   "error.unauthorized": "Unauthorized",
+  "error.access_check_expired": "The access check has expired, re-verifying",
+  "error.download_failed": "Download failed",
+  "error.notification_config_incomplete":
+    "The notification configuration response is incomplete, please refresh and try again",
   "error.token_expired": "Your sign-in token is invalid or expired",
   "error.data_unavailable": "The data source is temporarily unavailable. Try again later.",
   "error.password_already_set": "A password has already been set",
