@@ -19,6 +19,11 @@ ENV TZ=Asia/Shanghai \
 # `playwright install --with-deps` is intentionally avoided so that headless
 # containers do not pull in xvfb / libgl1-mesa-dri / libllvm15 / libz3 and the
 # 60MB+ multi-language font packages.
+#
+# The second apt group holds the clients the skills call by name (smbclient,
+# ldapsearch, hashcat, hydra, the Android build tools, ...). The compiler and
+# the headers are needed to build the pip and the gem packages, so they stay in
+# the image.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates ripgrep curl wget vim-tiny git jq unzip \
       tzdata procps libcap2-bin libatomic1 \
@@ -29,6 +34,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 \
       libfontconfig1 libfreetype6 fonts-liberation fonts-wqy-microhei \
     && ([ -e /usr/bin/vim ] || ln -s /usr/bin/vim.tiny /usr/bin/vim) \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* \
+              /usr/share/doc/* /usr/share/man/* /usr/share/info/*
+
+# The clients of the skills: SMB, LDAP, RPC, NFS, SNMP, the databases, the
+# credential tools, the Android build tools and the Ruby runtime (wpscan and
+# evil-winrm are gems).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      samba-common-bin smbclient ldap-utils rpcbind nfs-common snmp \
+      mariadb-client postgresql-client redis-tools net-tools \
+      socat traceroute mtr-tiny iputils-arping arp-scan onesixtyone \
+      masscan hashcat john hydra medusa ncrack binwalk sqlmap \
+      adb android-sdk-build-tools default-jre-headless \
+      ruby ruby-dev libreadline-dev \
+      build-essential pkg-config libssl-dev libffi-dev python3-dev \
+      libpcap-dev zlib1g-dev libyaml-dev \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* \
               /usr/share/doc/* /usr/share/man/* /usr/share/info/*
 
@@ -71,6 +91,37 @@ RUN mkdir -p /ms-playwright /workspace /etc/artex-insbhrs /usr/local/share/ca-ce
     && rm -rf /root/.npm /tmp/*
 # Common penetration-testing / scripting Python dependencies
 RUN pip install --no-cache-dir requests httpx beautifulsoup4 pyyaml
+
+# The Python dependencies of the skills: the SMB/LDAP/AD clients (impacket,
+# certipy-ad, enum4linux-ng, ldapdomaindump, smbmap), the scanners (semgrep,
+# dirsearch, arjun), the mobile tooling (frida-tools, objection) and the
+# binary analysis helper (pwntools, which provides checksec).
+# impacket is pinned to 0.12.0: it is the last release that ships the example
+# scripts (secretsdump.py, wmiexec.py, ntlmrelayx.py, ...) the skills call by
+# name.
+# netexec and bloodhound-python are not installed on purpose: the first one
+# publishes no package on PyPI and the second name on PyPI is an unclaimed
+# placeholder that must not be installed.
+RUN pip install --no-cache-dir \
+      "impacket==0.12.0" certipy-ad ldapdomaindump smbmap semgrep dirsearch arjun \
+      frida-tools objection wsrepl pwntools "chardet<6" \
+      "git+https://github.com/cddmp/enum4linux-ng"
+
+# The Ruby gems of the skills: wpscan and evil-winrm. The build dependencies
+# of the native extensions are removed again so they do not stay in the image.
+RUN gem install --no-document wpscan evil-winrm \
+    && rm -rf /var/lib/gems/3.1.0/doc /var/lib/gems/3.1.0/extensions/*/*/*/gem_make.out
+
+# The binary toolchain of the skills: nuclei and its pinned template set, the
+# projectdiscovery scanners, the credential and the source scanners. The script
+# is pinned per tool, writes the resolved versions to /opt/artex-tools and
+# records a tool it could not install instead of failing the build.
+COPY scripts/sandbox-toolchain.sh /tmp/artex-toolchain.sh
+ARG SANDBOX_TOOLCHAIN_STRICT=0
+RUN NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates SANDBOX_TOOLCHAIN_STRICT=${SANDBOX_TOOLCHAIN_STRICT} \
+    bash /tmp/artex-toolchain.sh \
+    && rm -f /tmp/artex-toolchain.sh
+ENV NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates
 
 # Optional system CA refresh helper script (in the default run mode the main
 # service mounts the merged /etc/ssl/certs/ca-certificates.crt read-only, so no
