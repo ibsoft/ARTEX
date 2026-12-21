@@ -44,7 +44,7 @@ import { ContainerRoutesTab } from "./_components/container-routes-tab";
 export default function ProxyEgressPage() {
   const { t } = useLiveTranslation();
   const locale = "en";
-  
+
   const [loaded, setLoaded] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -171,11 +171,7 @@ export default function ProxyEgressPage() {
     try {
       await api.updateGatewaySettings({ store_error_traffic: checked });
       await refreshRoutes().catch(() => undefined);
-      toast.success(
-        checked
-          ? "Error traffic storage enabled"
-          : "Error traffic storage disabled (default)",
-      );
+      toast.success(checked ? t("proxyPage.toast.errorTrafficEnabled") : t("proxyPage.toast.errorTrafficDisabled"));
     } catch (e) {
       setRoutesState((current) =>
         current ? { ...current, gateway: { ...current.gateway, store_error_traffic: prev } } : current,
@@ -361,7 +357,7 @@ export default function ProxyEgressPage() {
       .activateProxyPool(id)
       .then(() => refreshProxyPool())
       .then(() => {
-        toast.success("Switched active egress proxy");
+        toast.success(t("proxyPage.toast.proxySwitched"));
       })
       .catch((e) => toast.error(t("settings.updateFailedPrefix") + localizedError(e, t)));
   const toggleProxyPoolEntry = (entry: ProxyPoolEntry) =>
@@ -382,11 +378,7 @@ export default function ProxyEgressPage() {
     try {
       const next = await api.updateEgressBlacklistSettings(checked);
       setBlacklist(next);
-      toast.success(
-        checked
-          ? "Synced asset intercept rules to network egress"
-          : "Disabled asset intercept sync",
-      );
+      toast.success(checked ? t("proxyPage.toast.syncDone") : t("proxyPage.toast.syncDisabled"));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -400,7 +392,7 @@ export default function ProxyEgressPage() {
     if (!pat) return;
     const portNum = newPort.trim() ? Number(newPort.trim()) : 0;
     if (!Number.isInteger(portNum) || portNum < 0 || portNum > 65535) {
-      toast.error("Port must be an integer between 0 and 65535");
+      toast.error(t("proxyPage.toast.portInvalid"));
       return;
     }
     setAddingRule(true);
@@ -416,7 +408,7 @@ export default function ProxyEgressPage() {
       setNewPort("");
       setNewNote("");
       await refreshBlacklist();
-      toast.success("Egress blacklist rule added and active");
+      toast.success(t("proxyPage.toast.ruleAdded"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -437,7 +429,7 @@ export default function ProxyEgressPage() {
     try {
       await api.deleteEgressBlacklistRule(id);
       await refreshBlacklist();
-      toast.success("Rule deleted");
+      toast.success(t("proxyPage.toast.ruleDeleted"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
@@ -447,7 +439,7 @@ export default function ProxyEgressPage() {
     try {
       await api.clearEgressBlockEvents();
       await refreshBlacklist();
-      toast.success("Block events cleared");
+      toast.success(t("proxyPage.toast.eventsCleared"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
@@ -456,23 +448,23 @@ export default function ProxyEgressPage() {
   const activeProxyEntry = proxyPool.find((p) => p.id === proxyPoolActiveId);
   const activeProxyLabel = activeProxyEntry
     ? activeProxyEntry.name || activeProxyEntry.url
-    : globalProxyInput.trim() || "Direct";
+    : globalProxyInput.trim() || t("proxy.direct");
 
   const enabledCustomCount = blacklist.rules.filter((r) => r.enabled).length;
   const activeSyncedCount = blacklist.sync_asset_intercept ? blacklist.synced_rules.length : 0;
 
   const kindLabel = (kind: string) => {
-    if (kind === "domain") return "Domain";
-    if (kind === "suffix") return "Suffix";
-    if (kind === "ip") return "IP";
+    if (kind === "domain") return t("proxyPage.exactDomain");
+    if (kind === "suffix") return t("proxyPage.wildcardSuffix");
+    if (kind === "ip") return t("proxyPage.exactIp");
     if (kind === "cidr") return "CIDR";
     return kind;
   };
 
   const sourceBadge = (source?: string) => {
-    if (source === "ssrf_guard") return <Badge variant="destructive">{"SSRF Guard"}</Badge>;
-    if (source === "asset_intercept") return <Badge variant="secondary">{"Asset Sync"}</Badge>;
-    return <Badge variant="outline">{"Custom"}</Badge>;
+    if (source === "ssrf_guard") return <Badge variant="destructive">{t("proxyPage.ssrfGuard")}</Badge>;
+    if (source === "asset_intercept") return <Badge variant="secondary">{t("proxyPage.assetSync")}</Badge>;
+    return <Badge variant="outline">{t("proxyPage.custom")}</Badge>;
   };
 
   return (
@@ -483,24 +475,24 @@ export default function ProxyEgressPage() {
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="flex items-center gap-2 font-semibold text-xl tracking-tight">
               <RadioTowerIcon className="size-5" />
-              {"Proxy & Egress"}
+              {t("proxyPage.title")}
             </h1>
             <Badge variant={activeProxyEntry || globalProxyInput.trim() ? "default" : "secondary"}>
-              {"Egress: "}
-              {activeProxyLabel}
+              {t("proxyPage.egress", { value: activeProxyLabel })}
             </Badge>
             <Badge variant="outline">
-              {`${enabledCustomCount + activeSyncedCount} active block rule(s)`}
+              {t("proxyPage.poolEntries", {
+                active: enabledCustomCount + activeSyncedCount,
+                total: enabledCustomCount + activeSyncedCount,
+              })}
             </Badge>
           </div>
-          <p className="text-muted-foreground text-sm">
-            {"Manage global egress proxy, proxy pool rotation and health checks, network-layer egress blacklist rules, and block audit events."}
-          </p>
+          <p className="text-muted-foreground text-sm">{t("proxyPage.description")}</p>
         </div>
 
         <Button size="sm" variant="outline" disabled={refreshing} onClick={() => void loadAll()}>
           <RefreshCwIcon className={`mr-1.5 size-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          {"Refresh"}
+          {t("proxyPage.refresh")}
         </Button>
       </div>
 
@@ -516,19 +508,19 @@ export default function ProxyEgressPage() {
         <TabsList>
           <TabsTrigger value="pool" className="gap-1.5">
             <RadioTowerIcon className="size-3.5" />
-            {`Proxy Pool (${proxyPool.length})`}
+            {t("proxyPage.pool", { count: proxyPool.length })}
           </TabsTrigger>
           <TabsTrigger value="blacklist" className="gap-1.5">
             <ShieldBanIcon className="size-3.5" />
-            {`Egress Blacklist (${enabledCustomCount + activeSyncedCount})`}
+            {t("proxyPage.blacklist", { count: enabledCustomCount + activeSyncedCount })}
           </TabsTrigger>
           <TabsTrigger value="events" className="gap-1.5">
             <ShieldAlertIcon className="size-3.5" />
-            {`Block Events (${blacklist.events.length})`}
+            {t("proxyPage.blockEvents", { count: blacklist.events.length })}
           </TabsTrigger>
           <TabsTrigger value="routes" className="gap-1.5">
             <RouteIcon className="size-3.5" />
-            {`Container Routes (${routesState?.routes.length ?? 0})`}
+            {t("proxyPage.containerRoutes", { count: routesState?.routes.length ?? 0 })}
           </TabsTrigger>
         </TabsList>
 
@@ -629,11 +621,9 @@ export default function ProxyEgressPage() {
               <div className="flex items-center justify-between gap-4 rounded-md border px-3 py-2">
                 <div className="min-w-0">
                   <Label htmlFor="proxy-store-error-traffic" className="font-normal text-sm">
-                    {"Store error traffic"}
+                    {t("proxyPage.storeErrorTraffic")}
                   </Label>
-                  <p className="text-muted-foreground text-xs">
-                    {"Off by default: stores allowed, passthrough, and blocked traffic while dropping connection/DNS errors. Also configurable on the Traffic page."}
-                  </p>
+                  <p className="text-muted-foreground text-xs">{t("proxyPage.storeErrorTrafficHelp")}</p>
                 </div>
                 <Switch
                   id="proxy-store-error-traffic"
@@ -855,7 +845,7 @@ export default function ProxyEgressPage() {
                             onClick={() => void activateProxyEntry(entry.id)}
                           >
                             <CheckCircle2Icon className="mr-1 size-3.5" />
-                            {"Use"}
+                            {t("proxyPage.use")}
                           </Button>
                         )}
                         <Button type="button" variant="ghost" size="sm" onClick={() => testOneProxyPool(entry.id)}>
@@ -995,16 +985,14 @@ export default function ProxyEgressPage() {
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 font-medium text-sm">
                   <ShieldBanIcon className="size-4 text-primary" />
-                  {"Sync Global Asset Intercept Rules to Network Egress"}
+                  {t("proxyPage.syncIntercept")}
                 </div>
-                <p className="text-muted-foreground text-xs">
-                  {"When enabled, active global Asset Intercept domain/IP/CIDR rules are enforced at the proxy dial boundary, stopping scripts, redirects, and browser navigations."}
-                </p>
+                <p className="text-muted-foreground text-xs">{t("proxyPage.syncInterceptHelp")}</p>
               </div>
               <div className="flex items-center gap-3">
                 <Button size="sm" variant="outline" asChild>
                   <Link href="/system/intercept/assets" className="gap-1">
-                    {`Asset Rules (${blacklist.synced_rules.length})`}
+                    {t("proxyPage.assetRules", { count: blacklist.synced_rules.length })}
                     <ExternalLinkIcon className="size-3.5" />
                   </Link>
                 </Button>
@@ -1019,29 +1007,27 @@ export default function ProxyEgressPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">{"Add Egress Blacklist Rule"}</CardTitle>
-              <CardDescription>
-                {"Matching destinations are rejected at the proxy with HTTP 403 before dialing (checked against hostname and resolved IPs; takes effect immediately)."}
-              </CardDescription>
+              <CardTitle className="text-base">{t("proxyPage.addRuleTitle")}</CardTitle>
+              <CardDescription>{t("proxyPage.blockedDestinationsHelp")}</CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={(e) => void handleAddRule(e)} className="grid grid-cols-1 gap-3 md:grid-cols-12">
                 <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs">{"Type"}</Label>
+                  <Label className="text-xs">{t("proxyPage.type")}</Label>
                   <Select value={newKind} onValueChange={(v) => setNewKind(v as "domain" | "suffix" | "ip" | "cidr")}>
                     <SelectTrigger className="h-9 text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="domain">{"Exact Domain"}</SelectItem>
-                      <SelectItem value="suffix">{"Wildcard / Suffix"}</SelectItem>
-                      <SelectItem value="ip">{"Exact IP"}</SelectItem>
-                      <SelectItem value="cidr">{"CIDR Subnet"}</SelectItem>
+                      <SelectItem value="domain">{t("proxyPage.exactDomain")}</SelectItem>
+                      <SelectItem value="suffix">{t("proxyPage.wildcardSuffix")}</SelectItem>
+                      <SelectItem value="ip">{t("proxyPage.exactIp")}</SelectItem>
+                      <SelectItem value="cidr">{t("proxyPage.cidrSubnet")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1 md:col-span-4">
-                  <Label className="text-xs">{"Pattern"}</Label>
+                  <Label className="text-xs">{t("proxyPage.pattern")}</Label>
                   <Input
                     value={newPattern}
                     onChange={(e) => setNewPattern(e.target.value)}
@@ -1058,7 +1044,7 @@ export default function ProxyEgressPage() {
                   />
                 </div>
                 <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs">{"Port (blank=all)"}</Label>
+                  <Label className="text-xs">{t("proxyPage.portBlankAll")}</Label>
                   <Input
                     type="number"
                     min={0}
@@ -1070,18 +1056,18 @@ export default function ProxyEgressPage() {
                   />
                 </div>
                 <div className="space-y-1 md:col-span-2">
-                  <Label className="text-xs">{"Note"}</Label>
+                  <Label className="text-xs">{t("proxyPage.note")}</Label>
                   <Input
                     value={newNote}
                     onChange={(e) => setNewNote(e.target.value)}
-                    placeholder={"e.g. Prod boundary"}
+                    placeholder={t("proxyPage.egressIpProbe")}
                     className="h-9 text-xs"
                   />
                 </div>
                 <div className="flex items-end md:col-span-2">
                   <Button type="submit" size="sm" className="h-9 w-full" disabled={addingRule || !newPattern.trim()}>
                     <PlusIcon className="mr-1 size-3.5" />
-                    {"Add Rule"}
+                    {t("proxyPage.addRule")}
                   </Button>
                 </div>
               </form>
@@ -1093,18 +1079,18 @@ export default function ProxyEgressPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-16">{"On"}</TableHead>
-                  <TableHead>{"Type"}</TableHead>
-                  <TableHead>{"Pattern"}</TableHead>
-                  <TableHead>{"Port"}</TableHead>
-                  <TableHead>{"Note"}</TableHead>
-                  <TableHead className="text-right">{"Action"}</TableHead>
+                  <TableHead>{t("proxyPage.type")}</TableHead>
+                  <TableHead>{t("proxyPage.pattern")}</TableHead>
+                  <TableHead>{t("proxyPage.port")}</TableHead>
+                  <TableHead>{t("proxyPage.note")}</TableHead>
+                  <TableHead className="text-right">{t("proxyPage.action")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {blacklist.rules.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="py-8 text-center text-muted-foreground text-sm">
-                      {"No custom egress blacklist rules yet"}
+                      {t("proxyPage.noCustomRules")}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -1118,7 +1104,7 @@ export default function ProxyEgressPage() {
                       </TableCell>
                       <TableCell className="font-mono text-xs">{r.pattern}</TableCell>
                       <TableCell className="font-mono text-muted-foreground text-xs">
-                        {r.port ? r.port : "All"}
+                        {r.port ? r.port : t("proxyPage.all")}
                       </TableCell>
                       <TableCell className="max-w-[240px] truncate text-muted-foreground text-xs" title={r.note}>
                         {r.note || "-"}
@@ -1129,7 +1115,7 @@ export default function ProxyEgressPage() {
                           variant="ghost"
                           className="h-7 w-7 text-destructive hover:text-destructive"
                           onClick={() => void deleteRule(r.id)}
-                          title={"Delete"}
+                          title={t("proxyPage.delete")}
                         >
                           <Trash2Icon className="size-3.5" />
                         </Button>
@@ -1144,7 +1130,7 @@ export default function ProxyEgressPage() {
           {blacklist.sync_asset_intercept && blacklist.synced_rules.length > 0 && (
             <details className="rounded-lg border bg-card px-4 py-3 text-xs">
               <summary className="cursor-pointer select-none font-medium text-muted-foreground">
-                {`Synced Global Asset Intercept Rules (${blacklist.synced_rules.length}, read-only)`}
+                {t("proxyPage.syncedRules", { count: blacklist.synced_rules.length })}
               </summary>
               <div className="mt-3 divide-y rounded-md border">
                 {blacklist.synced_rules.map((r) => (
@@ -1164,9 +1150,7 @@ export default function ProxyEgressPage() {
         {/* Tab 3: Block Audit Events */}
         <TabsContent value="events" className="min-w-0 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-muted-foreground text-xs">
-              {"Recent proxy-layer block events (SSRF guard, custom egress blacklist, and synced asset intercept rules; up to 200 latest entries)."}
-            </p>
+            <p className="text-muted-foreground text-xs">{t("proxyPage.eventsDescription")}</p>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => void refreshBlacklist()}>
                 <RefreshCwIcon className="mr-1.5 size-3.5" />
@@ -1179,7 +1163,7 @@ export default function ProxyEgressPage() {
                 onClick={() => void clearEvents()}
               >
                 <Trash2Icon className="mr-1.5 size-3.5" />
-                {"Clear"}
+                {t("proxyPage.clear")}
               </Button>
             </div>
           </div>
@@ -1188,18 +1172,18 @@ export default function ProxyEgressPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{"Time"}</TableHead>
-                  <TableHead>{"Source"}</TableHead>
-                  <TableHead>{"Destination"}</TableHead>
-                  <TableHead>{"Client IP"}</TableHead>
-                  <TableHead>{"Reason"}</TableHead>
+                  <TableHead>{t("proxyPage.time")}</TableHead>
+                  <TableHead>{t("proxyPage.source")}</TableHead>
+                  <TableHead>{t("proxyPage.destination")}</TableHead>
+                  <TableHead>{t("proxyPage.clientIp")}</TableHead>
+                  <TableHead>{t("proxyPage.reason")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {blacklist.events.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="py-10 text-center text-muted-foreground text-sm">
-                      {"No blocked egress events recorded yet"}
+                      {t("proxyPage.noEvents")}
                     </TableCell>
                   </TableRow>
                 ) : (
