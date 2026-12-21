@@ -198,7 +198,16 @@ if [[ -e .env ]]; then
     configured=$(grep -E "^$key=" .env | tail -n 1 || true)
     [[ -z $configured || $configured == "$kv" ]] || die "Custom $key in .env; review configuration manually."
   done
-  chmod 600 .env
+  # The .env holds the secrets and is often left behind by a root run of the
+  # installer. The installer writes to it as the regular user, so the ownership
+  # is taken back first; a failure is only a warning, because the mode of a
+  # root owned 600 file is already at least as restrictive.
+  if [ "$(stat -c %u .env 2>/dev/null || echo 0)" != "$(id -u)" ]; then
+    sudo chown "$(id -u):$(id -g)" .env ||
+      warn "Could not take the ownership of .env; the installer may fail to update it."
+  fi
+  chmod 600 .env || sudo chmod 600 .env ||
+    warn "Could not set the mode of .env to 600; it keeps its current one."
 fi
 [[ ! -L data ]] || die "Refusing to initialize a symlinked data directory."
 mkdir -p -m 700 data
@@ -225,6 +234,10 @@ info "Launching the original installer (local images, no image pulls)"
 # The original script performs preflight, Compose validation and firewall setup.
 # Keep output interactive because the project prompts for credentials on first run.
 bash ./install.sh --docker --tag latest --skip-pull
+# The images were rebuilt under the same :latest tag, so the containers are
+# recreated explicitly to pick them up.
+info "Restarting the containers with the freshly built images"
+docker compose up -d --remove-orphans --force-recreate
 docker compose ps -a
 info "Checking local ARTEX API"
 curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
