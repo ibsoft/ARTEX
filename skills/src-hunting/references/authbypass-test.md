@@ -1,374 +1,374 @@
 # authbypass-authentication-flaws
 
-打开是登录页 / SSO → 表单壳听 `dig-scope` §4.1.1：找业务面；别按本文件从头跑字典 / 验证码 / 无限试密。  
-发会话、重置、改绑、换票、2FA 按本文件 + `dig-scope` §4.2.2 探针打，不要因为 §4.1.1 整摊跳过。表是每站下限，不是只准打这几枪。  
-中间件裸默认口可一眼。滑块 / 发码 / 没进号的试密 → 转认证链，别停半截。写不写只认 `vuln-report-format.md`。
-英文字典/验证码 20 法/重置矩阵已砍；短表指针用标题搜。Host 毒重置见 `http-host-header-test.md`。扫码登录 CSRF 见 `csrf-test.md` §18。
+If it opens to a login page / SSO → for the form shell follow `dig-scope` §4.1.1: find the business surface; do not run the wordlist / captcha / unlimited password attempts from the start of this file.  
+Session issuing, reset, rebinding, ticket exchange and 2FA are probed per this file + `dig-scope` §4.2.2, do not skip the whole thing because of §4.1.1. The table is the per-site minimum, not the only shots you are allowed to fire.  
+A middleware's bare default endpoints are recognizable at a glance. A slider / a code that was sent / a password attempt that did not get you in → switch to the authentication chain, do not stop halfway. Whether to write it up is decided only by `vuln-report-format.md`.
+The English wordlist / the 20 captcha methods / the reset matrix have been cut; search the short table pointers by title. Host poisoning reset is in `http-host-header-test.md`. Scan-to-login CSRF is in `csrf-test.md` §18.
 
 # Authentication Bypass
 
-### 未登录改密口
+### Not-logged-in password change endpoint
 
-认：改密/首次设密/重置最后一步，未登录也能打到。body 常见旧密或验码字段（`old_pwd` / `sms_code` 一类）+ 新密 + 身份 id。官方页写着要短信/旧密，接口仍可能吃空串。
+Recognise: the last step of a password change / first password set / reset can be reached without logging in. The body commonly has the old password or the verification code field (`old_pwd` / `sms_code` style) + the new password + the identity id. The official page says it needs an SMS / the old password, but the interface may still accept an empty string.
 
-打：不登录。旧密/验码置空或省略，新密过复杂度。对照：填错验码应拦；不存在的身份 id 应查空。同一密再打若报「与历史密码重复」=已经写进库，不是空成功。过了立刻改回；改不回就停，不要再换别人、不要登进去。
+Attack: without logging in. Blank out or omit the old password / verification code, the new password passes the complexity check. Controls: a wrong verification code should be blocked; a non-existent identity id should come back empty. If firing the same password again reports "duplicates a historical password", it has really been written to the database, it is not an empty success. Change it back immediately if it passed; if it cannot be changed back, stop, do not switch to another person and do not log in.
 
-出：未登录 Success，改掉别人的密。
+Out: Success without logging in, someone else's password has been changed.
 
-假点：只回 0 没写库；必须真旧密/真短信；Success 但登录走另一套 IdP、密没跟过去。
+False positives: it only returns 0 and nothing was written; the real old password / the real SMS is required; Success but the login goes through another IdP set and the password did not carry over.
 
-### IDaaS 未占用密保题
+### IDaaS security question that is not yet taken
 
-认：IDaaS 忘记密码。匿名提交用户名就签发 JWT，且 `scope` 是 `_`（不是 reset）。密保题库 id 可枚举，已绑在该号上的 id 写会 409。常见 IDaaS 皮 的 path 是 `forget_password/v2/sq`，同形态换皮照打。
+Recognise: IDaaS forgot password. Submitting the username anonymously already issues a JWT, and the `scope` is `_` (not reset). The security question id pool is enumerable, writing to an id already bound to that account gives a 409. The common IDaaS skin has the path `forget_password/v2/sq`, the same shape with another skin is still attacked.
 
-打：
+Attack:
 
-1. 不登录 POST sq，body `{"username":"admin"}`（或存在性口先确认的号）。
-2. 带 token GET question，记下已绑 id。
-3. POST `update_question` 写**未占用** id 的答案（已绑 id 不要硬写）。
-4. `verifyquestions?type=RESET_PASSWORD` 带自写的三道题，换 `self.password.expired.reset`。
-5. `set_password`：过了立刻改回；改不回停在回包，不要把管理员密改掉留下。策略拒且密保没写上 → 半条，不按打穿进表。
+1. Without logging in, POST sq, body `{"username":"admin"}` (or the account confirmed by the existence endpoint first).
+2. With the token, GET question, note down the already-bound ids.
+3. POST `update_question` to write the answer to an **unoccupied** id (do not force-write an already-bound id).
+4. `verifyquestions?type=RESET_PASSWORD` with the three questions you wrote yourself, swap `self.password.expired.reset`.
+5. `set_password`: if it passes, change it back immediately; if it cannot be changed back, stop at the response, do not leave the administrator's password changed. The policy rejects it and the security question was not written → half a finding, do not enter it into the table as a break-through.
 
-出：密保答案写到别人号上（改绑），或用该令牌真改掉别人的密。
+Out: the security question answers are written onto someone else's account (rebinding), or you really change someone else's password with that token.
 
-假点：sq token 直接 set_password 报 `scope is not expected`；只能写已占用题 409；verify 错答；策略拒且密保没写上。单站没中不删短表这行。
+False positives: the sq token goes straight into set_password and reports `scope is not expected`; you can only write an already-occupied question (409); verify rejects the wrong answers; the policy rejects it and the security question was not written. A miss on a single site does not remove this line from the short table.
 
 
-### 未登录培训绑定口（短表有指针）
+### Not-logged-in training binding endpoint (the short table has a pointer)
 
-认：培训 / 学院 H5 网关把账号绑定、查询 RPC 放进未登录的 client 前缀（`/spapi/v2/client/` 一类）。body 吃 C 端 uid（`mtUserId`）+ 商家号（`bAccountId`），不要 Cookie。
+Recognise: the training / academy H5 gateway puts the account binding and query RPCs under a not-logged-in client prefix (`/spapi/v2/client/` style). The body takes the C-side uid (`mtUserId`) + the merchant number (`bAccountId`), no Cookie needed.
 
-打（不登录）：
+Attack (without logging in):
 
-1. POST bind：uid 换成别人、商家号换成自编  
-2. POST querybind：只带 uid 或只带商家号  
+1. POST bind: swap the uid for another person's, the merchant number for one you make up  
+2. POST querybind: carry only the uid or only the merchant number  
 
-算成：出对方手机，或绑定成功改绑。
+Counts as: the other party's phone number comes out, or the binding succeeds and rebinds.
 
-假点：只回未登录/参数异常；uid 一律未绑手机且写不进。单站没中不删短表这行。密钥实值、某次手机号不进库。
+False positives: it only answers not-logged-in / parameter error; the uid always has no phone bound and cannot be written. A miss on a single site does not remove this line from the short table. Real key values and a certain phone number do not go into the database.
 
-### 联合登录只吃 uin（短表有指针）
+### Federated login that only takes uin (the short table has a pointer)
 
-认：云活动 / 黑客松 / 伙伴门户的签发口 body 只有 `provider` + 云账号 `uin`（或同类 uid），不验 OAuth `code` / `ticket` / `id_token`。公开列表或 by-code 能问出别人的 UIN。
+Recognise: the issuing endpoint of a cloud campaign / hackathon / partner portal has a body with only `provider` + the cloud account `uin` (or a similar uid), and does not validate the OAuth `code` / `ticket` / `id_token`. A public list or by-code can ask out other people's UIN.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 从公开伙伴/用户列表抄 `uin` 或先打 by-code  
-2. `POST` 签发口，只带 `provider` + 对方 `uin`  
-3. 拿 JWT 打 `me` / 用户信息  
+1. Copy the `uin` from a public partner/user list or fire by-code first  
+2. `POST` the issuing endpoint with only `provider` + the other party's `uin`  
+3. Take the JWT and fire `me` / the user info  
 
-算成：me 是**对方** UIN，能当这个号用。只出游客空号 → 没成。
+Counts as: me is the **other party's** UIN, it can be used as that account. Only an empty guest account comes out → does not count.
 
-假点：必须真 OAuth code；uin 未注册直接拒；票发了但 me 仍是自己。单站没中不删短表这行。密钥实值、某次 JWT 不进库。
+False positives: a real OAuth code is required; an unregistered uin is rejected outright; the ticket is issued but me is still yourself. A miss on a single site does not remove this line from the short table. Real key values and a certain JWT do not go into the database.
 
-### 活动实验室 login 不校验互联票（短表有指针）
+### The event lab login does not validate the federated ticket (the short table has a pointer)
 
-认：活动页 login 吃互联 `openid`+`acctype`+`access_token`，服务端**不去互联校验**这张票。对照闸：同一套参数 `acctype=wx` 或 `access_token` 留空会登陆失败；`acctype=qq`/`qc`/`pt` 加假 token 仍发票。不是空密/omit 通用枪，也不是云活动只吃 uin 那条。前端 `fx_act_helper.js` / Milo 登录助手是常见皮，没有这名仍打。
+Recognise: the event page login takes the federated `openid`+`acctype`+`access_token`, and the server **does not validate that ticket with the federated provider**. The control gate: the same parameter set with `acctype=wx` or with `access_token` left empty fails to log in; `acctype=qq`/`qc`/`pt` with a fake token still issues a ticket. It is not the generic empty password / omit gun, nor the cloud campaign entry that only takes uin. The front end `fx_act_helper.js` / the Milo login helper is a common skin, fire it even without that name.
 
-打（不登录）：
+Attack (without logging in):
 
-1. POST `/api/login`（活动前缀跟页面，不要只认某一条 path），`access_token` 填假值、`acctype` 填 qq（qc/pt 再各一枪），`openid` 填可枚举号  
-2. 拿 JWT 打 getRoles（按区服）/ bindRole 一类角色口。对照：不带头应要登录；wx/空票应失败  
-3. 角色列表空别当没洞，换区服、换邻号；绑口跟到能绑上再停。过了能改回的改回  
+1. POST `/api/login` (the event prefix follows the page, do not recognize only one path), fill `access_token` with a fake value, `acctype` with qq (fire once more each for qc/pt), `openid` with an enumerable number  
+2. Take the JWT and fire getRoles (per server region) / bindRole style role endpoints. Controls: without the header it should ask you to log in; wx / an empty ticket should fail  
+3. An empty role list is not no hole, switch the server region, switch the neighbouring number; follow the binding endpoint until it can bind. If it passed and you can change it back, change it back  
 
-算成：票里是对方 openid，角色列表出现他名下角色名/`charac_no`，或能绑上。
+Counts as: the ticket holds the other party's openid, their role name / `charac_no` appears in the role list, or you can bind.
 
-假点：只签发空号且角色列表全空、绑不上游戏角色；必须真互联票。密钥实值、某次 JWT 不进库。单站没中不删短表这行。
+False positives: it only issues an empty account and the role list is empty, the game role cannot be bound; a real federated ticket is required. Real key values and a certain JWT do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 运营配置深链里的会话票（短表有指针）
+### The session ticket in an operations config deep link (the short table has a pointer)
 
-认：未登录就能打的首页/运营配置 JSON，banner 跳转 URL（skipPath / jumpUrl / schema）query 里带着 `token` / `apptoken` / `access_token` 这类能当会话的串。对照闸：不带这串打 me 应登录过期。
+Recognise: the home page / operations config JSON that can be hit without logging in carries, in the banner redirect URL (skipPath / jumpUrl / schema) query, a string usable as a session such as `token` / `apptoken` / `access_token`. The control gate: hitting me without that string should report the session expired.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 抄配置里整段跳转 URL，把 query 里的票放到 Token / Authorization 头  
-2. 打 me / user info / 钱包  
-3. 对照：同一口不带这串应过期  
+1. Copy the whole redirect URL from the config, put the ticket from the query into the Token / Authorization header  
+2. Fire me / user info / the wallet  
+3. Control: the same endpoint without that string should be expired  
 
-算成：me 是别人的手机/角色，会话能当这个号用。
+Counts as: me is someone else's phone number / role, the session can be used as that account.
 
-假点：票过期或占位串登不进去；配置只出运营文案没有票。密钥实值不进库。单站没中不删短表这行。
+False positives: the ticket is expired or a placeholder string and you cannot log in; the config only holds the operations copy and no ticket. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 验签失败 302 回显算出的签（短表有指针）
+### A 302 on signature verification failure echoes the computed signature (the short table has a pointer)
 
-认：支付/开放网关信封有 `sign_data`/`sign` + 商户号。假签时 **GET / DELETE / OPTIONS / HEAD 都可能 302**，Location 或 `msg` 里带服务端刚算的合法签（`calculateSign is:` 一类）。有的网关 GET 只 HTML/ILLEGAL_SIGN，换 METHOD 才漏；有的网关 **GET 自己就会 302 漏签**，不要只认 DELETE/OPTIONS。
+Recognise: the envelope of a payment / open gateway has `sign_data`/`sign` + the merchant number. With a fake signature **GET / DELETE / OPTIONS / HEAD can all 302**, and the Location or `msg` carries the legal signature the server just computed (a `calculateSign is:` style). Some gateways only return HTML/ILLEGAL_SIGN on GET and only leak with another METHOD; some gateways **302 and leak the signature on GET itself**, do not recognize only DELETE/OPTIONS.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 假签打签约/下单口，**GET 先看 Location** 有没有 `calculateSign`  
-2. GET 没带签再换 DELETE/OPTIONS/HEAD，从 Location URL 解码抄签  
-3. 填回 `sign_data` 打查询/订单。对照：假签仍失败，真签出他商户单  
+1. Fire the signing / order endpoint with a fake signature, **on GET first look at the Location** for `calculateSign`  
+2. If GET carries no signature, switch to DELETE/OPTIONS/HEAD, decode the Location URL and copy the signature  
+3. Put it back into `sign_data` and fire the query / order endpoint. Controls: the fake signature still fails, the real signature gives another merchant's order  
 
-算成：过签查出**他商户**未公开订单/账户正文（金额、关单原因、卡种）。
+Counts as: passing the signature check reveals **another merchant's** unpublished order / account body (amount, order-closing reason, card type).
 
-假点：所有 METHOD 都只报验签失败、没有算出的签；抄回去仍拒签。密钥实值不进库。单站没中不删短表这行。
+False positives: every METHOD only reports a signature verification failure and there is no computed signature; copying it back is still rejected. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 身份供应商代调报错回显 token（短表有指针）
+### The identity provider proxy call echoes the token in the error (the short table has a pointer)
 
-认：业务口帮前端调身份供应商。常见三皮：① 小程序码/跳转码口，`path`/`page`/`pagepath` 你能填，非法页时 message **原样带回** `access_token=`；② QQ/OAuth 换票口把 `client_secret` 拼进上游 URL，`redirect_uri` 改外域让下游 HTTP 5xx，报错 URL 把 `client_secret=` 吐给前端；③ 未登录业务口 `GET /api/business/access-token`（或同类领票 path）直接 200 出票，不必等报错回显。假码打本域回调往往只回业务错码、不带钥，**别停**。清单里有领票口，别只打签发码口。
+Recognise: a business endpoint calls the identity provider on behalf of the front end. Three common skins: ① the mini program code / jump code endpoint, where you can fill in `path`/`page`/`pagepath`, and on an illegal page the message **carries `access_token=` back verbatim**; ② the QQ/OAuth ticket-exchange endpoint concatenates `client_secret` into the upstream URL, changing `redirect_uri` to an external domain makes the downstream HTTP 5xx, and the error URL spits `client_secret=` to the front end; ③ the not-logged-in business endpoint `GET /api/business/access-token` (or a similar ticket-issuing path) returns 200 with the ticket directly, no need to wait for the error echo. Firing the local callback with a fake code often only returns the business error code and no key, **do not stop**. The list has a ticket-issuing endpoint, do not only fire the code-issuing endpoint.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 清单有领票口先 GET，200 且 `data` 是 `access_token` 就当已经抄到，不必再走非法 pagepath  
-2. 没有领票口：path 填外站或明显非法页；换票口先假码+本域 `redirect_uri` 对照  
-3. 换票口再把 `redirect_uri` 改外域，从报错 URL/message 抄 `access_token=` 或 `client_secret=`  
-4. 身份票打 `身份供应商 API/cgi-bin/account/getaccountbasicinfo`，再 `/wxa/generatescheme`；QQ AppSecret 拿授权码换该应用 access_token / 打本站换票  
+1. If the list has a ticket-issuing endpoint, GET it first; 200 with `data` being `access_token` means you already copied it, no need to go through an illegal pagepath  
+2. Without a ticket-issuing endpoint: fill the path with an external site or an obviously illegal page; on the ticket-exchange endpoint first use a fake code + a local-domain `redirect_uri` as the control  
+3. On the ticket-exchange endpoint also change `redirect_uri` to an external domain and copy `access_token=` or `client_secret=` from the error URL/message  
+4. Use the identity ticket against the `identity provider API/cgi-bin/account/getaccountbasicinfo`, then `/wxa/generatescheme`; use the QQ AppSecret to exchange an authorization code for that application's access_token / hit the site's own ticket exchange  
 
-算成：能问出官方号主体/appid，或签发官方正式跳转码；或完整 AppSecret 能换成该应用 access_token。
+Counts as: you can ask out the official account subject/appid, or you issue the official formal jump code; or the complete AppSecret can be exchanged for that application's access_token.
 
-假点：报错只有 ErrCode 没有 token/secret；假码本域回调不带钥；token 调身份接口无效；secret 换不了票。密钥实值不进库。单站没中不删短表这行。
+False positives: the error only has an ErrCode and no token/secret; the fake-code local callback carries no key; the token does not work against the identity interfaces; the secret cannot be exchanged for a ticket. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 开通页 RPC 下发 signKey（短表有指针）
+### The provisioning page RPC hands out signKey (the short table has a pointer)
 
-认：支付 UISDK/开通页。未登录打配置或 thrift 口，body 只有可枚举 `appId`。死应用 `APP_NOT_FOUND` 且无钥，活应用回完整 `signKey`/`signMethod`。不是文档/webpack 写死（那枪见下一节）。
+Recognise: the payment UISDK / provisioning page. Without logging in, fire the config or thrift endpoint; the body only has the enumerable `appId`. A dead application gives `APP_NOT_FOUND` and no key, a live one returns the complete `signKey`/`signMethod`. It is not the documentation/webpack hardcoding (that shot is in the next section).
 
-打（不登录）：
+Attack (without logging in):
 
-1. 换 `appId`。对照死号应无钥  
-2. 抄活号 `signKey`，按回的 `signMethod`（常见 MD5，参按字典序拼 `&key=`）现签  
-3. 打支付查询。对照假钥 `SIGN_ERROR`，真钥过签  
-4. 过签别停在查询。打改结算卡 `change/card`：支行号差分出 `changeId`，原值报未变更才算写上。SUCCESS 但 `changeId=null` / 费率没变不算。过了立刻改回  
+1. Swap the `appId`. The control is that a dead number gives no key  
+2. Copy the live number's `signKey`, sign on the fly with the returned `signMethod` (commonly MD5, the parameters concatenated in dictionary order with `&key=`)  
+3. Fire the payment query. Controls: a fake key gives `SIGN_ERROR`, the real key passes the signature check  
+4. Do not stop at the query once the signature passes. Fire the settlement card change `change/card`: the branch number differential yields `changeId`, only the original value reporting "no change" counts as written. SUCCESS but `changeId=null` / an unchanged fee rate does not count. Change it back immediately if it passed  
 
-算成：完整 AppSecret 且真钥过生产验签；或查出他商户身份证/卡/挂单；或建出虚拟门店 poiId；或改掉他商户结算卡/开户行（`changeId` 有值）。
+Counts as: the complete AppSecret and the real key passes the production signature verification; or you find out another merchant's ID card / card / pending order; or you create a virtual store poiId; or you change another merchant's settlement card / bank (the `changeId` has a value).
 
-假点：回的是占位钥过不了验签；死活都 `APP_NOT_FOUND` 且无钥。密钥实值不进库。单站没中不删短表这行。
+False positives: it returns a placeholder key that cannot pass the signature verification; both live and dead give `APP_NOT_FOUND` and no key. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 调试文档写死 AppSecret（短表有指针）
+### The debug documentation hardcodes the AppSecret (the short table has a pointer)
 
-认：文档 / Demo / 官方包 / 接入 HTML / npm 历史包写死**完整** AppSecret（appId+appSecret、signKey、商户 pfx、SDK 钥），不是 `your-secret` / `YOUR_ACCESS_KEY` 占位。**wiki 把钥打成星号，同一套官方 zip / Demo / HTML 示例仍明文，别停。npm 旧版别当下架。** 常见皮：调试指南 `config.js`、FAQ 链到的 GitHub `properties`、文档操作截图 PNG、SDK zip 里 `prod/config.properties` / Demo Java `baseInfo`、接入 HTML 的 `MSDKConfig.json`、公网 npm `index.js`。旁边有换票口或按文档现签的生产口。算法在下面打哪，不钉某一家产品。
+Recognise: the documentation / Demo / official package / integration HTML / historic npm package hardcodes the **complete** AppSecret (appId+appSecret, signKey, merchant pfx, SDK key), not a `your-secret` / `YOUR_ACCESS_KEY` placeholder. **The wiki redacts the key into asterisks, but the same official zip / Demo / HTML example still has it in clear text, do not stop.** Do not treat an old npm version as taken down. Common skins: the debug guide `config.js`, the GitHub `properties` the FAQ links to, PNG screenshots of the documentation steps, `prod/config.properties` in the SDK zip / the Demo Java `baseInfo`, `MSDKConfig.json` in the integration HTML, `index.js` in a public npm package. There is a ticket-exchange endpoint or a production endpoint that signs on the fly per the documentation. The algorithm is in the attack steps below, do not pin one particular product.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 从文档、FAQ 链过去的 GitHub、**或文档页操作截图**抄 appId/accessKey、appSecret/secretKey（实值只进报告，不进本库）。截图 OCR/看图即可，别停在 config.js
-1b. 企业 IM/开放通讯录：换票后 `user/get` 或 `user/list` 的 mobile 是空串**别停**，打 `linkedcorp/user/get`（body `userid`）。对照通讯录口无手机、互联企业口出 11 位手机才算升链
-2. 换票口：code 填假串。对照：secret 改成等长假值应「业务参数非法」；真密钥变成「授权码过期/无效 code」。本站没有 `/proxy`、换票口在另一棵业务域不打时，同产品独立 oauth `/oauth/v2/token` 直接 POST `grant_type=client_credentials`（对照假钥 `invalid_client`）
-3. 分销/开放查询口：按文档 HMAC（key 小写字典序拼接，有 `test=test` 一类联调参就带上）。对照：假 secret 签名失败，真钥出该应用下的供给名单
-4. 官方 CLI 改调试包/正式包口（`package/changeDebugVersion`、`changeVersion` 一类）。对照：假钥「密钥错误」，真钥过鉴权变成「游戏包资源不存在」也算钥活了，不要停在没上传真包。**改包口不要只打 upload/换版本**，WASM 分包 `packageBind` / `build` / `queryBuildResult` 也打；假钥密钥错误、真钥能绑到该应用名下算出写上
-5. 网关写了服务器 IP 白名单：试 `X-Forwarded-For: 127.0.0.1`。无头应无权，加上后真钥出供给
-6. 供给查询过签后别停在名单：打下单前校验（check），回真卖价/结算价再 booking。对照假钥签名失败。下出订单号立刻取消；改不回停在回包，禁止批量真下
-7. GitHub/SDK 公开演示 RSA+3DES：生产 XML pay-gate 仍认时，现签 `POST /service/query` 解开返回密文。对照假钥验签失败。邻号共用同一把演示 RSA 时回业务错（订单号有误）不是验签失败，钥仍活。禁止真下单/退款
-8. 开放文档对象存储超长预签名 SDK zip：解开 `prod/config.properties`（及国密配置）+ pfx，用配置密码开证书，抄商户号/signKey 打**生产查单**。对照假钥 SIGN_ERROR。只查单，禁止真转账
-9. 游戏 MSDK：wiki encode=2 时 `sig=md5(msdkKey+timestamp)`（不绑 path/body、无时间窗）现签生产/测试 `/auth/*`。对照假签 `sig error`；真签过闸转到身份供应商 `access_token expired` / 手Q `0x711` 一类业务错也算钥活，别当没洞。V3 `/auth/guest_register`：`reqid` 明文 uuid 会 `decrypt faild`，用 msdkKey **前 16 个 ASCII** 做 QQ TEA（16 轮大端 `oi_symmetry_encrypt2`）再 hex；开出 guestid 再打 `/auth/guest_check_token`。没有玩家有效社交 token 就停，禁止为进号磨登录
-10. 官方接入 HTML 示例 `MSDKConfig.json` 明文 `MSDK_SDK_KEY`：`source=0` 时 `sig=md5(path+"?"+除 sig 外字典序 query+body+钥)`；decrypt 用 `md5(ts+密文+钥)`（文档示例 ts/密文/签能对上再拿到生产打）。对照假签 `invalid sig`；真签过闸后打游客登录，`channel_info` 只放自编 uuid 仍签发 openid/token/jwt 就算用户票。禁止为进别人号磨渠道 code
-11. npm 历史包写死 `developerId`+`signKey`：合作中心网关假签活号回「签名错误」、死号回「开发者数据异常」，可枚举活号。真签 `sign=SHA1(signKey+按 key 排序的 key+value)`。隐私号批量拉取口不带门店 `appAuthToken` 也能 `OP_SUCCESS`；换票口真签过闸转到「入驻状态不正确」也算钥活。空数组不是假点（当前没降级单）。**别停**：同套更高版本 npm 把 `appAuthToken` 写死别当联调丢掉，带令牌现签 `queryPoiInfo`，换 `ePoiId` 出他商户店名+11 位手机。禁止真下单/磨授权码
-12. 充值/企业支付 Demo HTML（`enterprise_client` 一类）输入框写死 AppId+AppKey：别当联调占位。不登录抄出来，HMAC-SHA1 源串 `GET&urlencode(path)&urlencode(按 key 排序的 kv)`，密钥 `AppKey+'&'`，Base64 得 sig。对照假签 `sig error`。真签打生产 `/v1/r/{appid}/open_order` 出 `token_id`。只下未支付单，禁止走收银台付款/退款。实值只进报告
-13. 登录页 JS 把钉钉 ISV `suiteKey`+`suiteSecret` 写成 `clientId`/`clientSecret`（值 `suited` 开头）：别当 OAuth 占位。不登录 POST `https://oapi.dingtalk.com/service/get_suite_token`，`suite_ticket` 填假值。对照假 secret 回「不合法的套件key或secret」。真钥出 `suite_access_token`。实值只进报告
-14. 控制台 webpack/Vuex 默认地图 key 别当占位。假钥对照后不要只打逆地理：打地点云/图层 `table/list`，有表再 `data/list`。只逆地理通、表是空的 → 假点。实值只进报告
-15. 官方文档/接入 HTML 示例 curl 写死 Gamekey：别当占位。不登录抄 AppID+Gamekey，`sign=md5(mod,func,appid,time,postdata,key)` 现签生产排队网关 `getZoneListCount`。对照假钥 `req sign error`。真签 `ret=0` 出区服在线。只查排队/在线，禁止往队列插人、禁止把人退出排队。实值只进报告
+1. Copy the appId/accessKey, the appSecret/secretKey from the documentation, the GitHub the FAQ links to, **or a screenshot of the documentation steps** (real values only go into the report, not into this library). OCR / read the image, do not stop at config.js  
+1b. Enterprise IM / open address book: after the ticket exchange, `user/get` or `user/list` returning an empty mobile is **not the end**, fire `linkedcorp/user/get` (body `userid`). The control is that the address book endpoint has no phone while the federated enterprise endpoint gives the 11-digit phone number before the chain counts  
+2. Ticket-exchange endpoint: fill the code with a fake string. Controls: changing the secret to an equal-length fake value should give "invalid business parameter"; the real secret gives "authorization code expired / invalid code". When this site has no `/proxy` and the ticket-exchange endpoint is not on the same business domain, POST `grant_type=client_credentials` straight to the standalone oauth `/oauth/v2/token` of the same product (control: a fake key gives `invalid_client`)  
+3. Distribution / open query endpoint: sign per the documentation HMAC (the key concatenated in lower-case dictionary order, include the joint-debug parameters like `test=test` when present). Controls: a fake secret fails the signature, the real key gives the supply list under that application  
+4. The official CLI endpoint that changes the debug / release package (`package/changeDebugVersion`, `changeVersion` style). Controls: a fake key gives "key error", the real key passing the authorization turns into "the game package resources do not exist", which also means the key is alive, do not stop at not having uploaded a real package. **Do not only fire upload / the version change endpoint on the package endpoint**, also fire the WASM sub-packages `packageBind` / `build` / `queryBuildResult`; a fake key gives a key error, the real key can bind under that application's name, which counts as written  
+5. The gateway has a server IP allowlist: try `X-Forwarded-For: 127.0.0.1`. Without the header there should be no rights, with it the real key gives the supply  
+6. Do not stop at the list once the supply query passes the signature check: fire the pre-order validation (check) to get the real selling price / settlement price and then book. Controls: a fake key fails the signature. Cancel the order number immediately after it comes out; if it cannot be changed back, stop at the response, batch real ordering is forbidden  
+7. The public GitHub/SDK demo RSA+3DES: while the production XML pay-gate still accepts it, sign on the fly with `POST /service/query` and decrypt the returned ciphertext. Controls: a fake key fails the signature verification. When a neighbouring number shares the same demo RSA and it returns a business error (the order number is wrong) rather than a signature failure, the key is still alive. Real ordering / refunding is forbidden  
+8. The open documentation object storage over-long pre-signed SDK zip: unpack `prod/config.properties` (and the national-crypto config) + the pfx, open the certificate with the config password, copy the merchant number/signKey and fire a **production order query**. Controls: a fake key gives SIGN_ERROR. Query only, real transfers are forbidden  
+9. Game MSDK: when the wiki has encode=2, `sig=md5(msdkKey+timestamp)` (not bound to path/body, no time window) signs the production/test `/auth/*` on the fly. Controls: a fake signature gives `sig error`; the real signature passing the gate and turning into a downstream identity provider `access_token expired` / a Hand Q `0x711` style business error also means the key is alive, do not call it no hole. V3 `/auth/guest_register`: the cleartext uuid `reqid` gives `decrypt faild`, use the **first 16 ASCII characters** of the msdkKey for the QQ TEA (16 rounds big-endian `oi_symmetry_encrypt2`) and then hex it; once you have the guestid, fire `/auth/guest_check_token`. Stop if there is no valid social token for a player, do not grind logins to get an account  
+10. The official integration HTML example `MSDKConfig.json` with the cleartext `MSDK_SDK_KEY`: with `source=0`, `sig=md5(path+"?"+the query except sig in dictionary order+body+key)`; the decrypt uses `md5(ts+ciphertext+key)` (only once the documentation example ts/ciphertext/signature match, then take it to production). Controls: a fake signature gives `invalid sig`; after the real signature passes the gate, fire the guest login, if `channel_info` only holds a self-made uuid it still issues an openid/token/jwt that counts as a user ticket. Do not grind the channel code to get into someone else's account  
+11. The historic npm package hardcodes `developerId`+`signKey`: the partner centre gateway gives "signature error" for a fake signature on a live number and "developer data abnormal" for a dead one, and the live numbers are enumerable. The real signature is `sign=SHA1(signKey+the key/value pairs sorted by key)`. The privacy number bulk pull endpoint gives `OP_SUCCESS` even without the store's `appAuthToken`; the ticket-exchange endpoint with the real signature passing the gate and turning into "the onboarding status is incorrect" also means the key is alive. An empty array is not a false positive (there is no degraded order right now). **Do not stop**: the same set in a newer npm version hardcodes `appAuthToken`, do not drop it as joint debugging; with the token sign on the fly and fire `queryPoiInfo`, swapping the `ePoiId` gives another merchant's store name + 11-digit phone number. Real ordering / grinding the authorization code is forbidden  
+12. The recharge / enterprise payment Demo HTML (`enterprise_client` style) has the AppId+AppKey hardcoded in an input field: do not treat it as a joint-debug placeholder. Copy them out without logging in, the HMAC-SHA1 source string is `GET&urlencode(path)&urlencode(the kv sorted by key)`, the key is `AppKey+'&'`, and Base64 gives the sig. Controls: a fake signature gives `sig error`. The real signature against the production `/v1/r/{appid}/open_order` gives a `token_id`. Only place unpaid orders, do not go through the cashier to pay / refund. Real values only go into the report  
+13. The login page JS writes the DingTalk ISV `suiteKey`+`suiteSecret` as `clientId`/`clientSecret` (the value starts with `suited`): do not treat it as an OAuth placeholder. Without logging in, POST `https://oapi.dingtalk.com/service/get_suite_token`, fill `suite_ticket` with a fake value. Controls: a fake secret gives "illegal suite key or secret". The real key gives a `suite_access_token`. Real values only go into the report  
+14. The console webpack/Vuex default map key is not a placeholder. After the fake-key control, do not only fire the reverse geocode: fire the place cloud / layer `table/list`, and when there is a table also fire `data/list`. Only the reverse geocode working while the table is empty → false positive. Real values only go into the report  
+15. The official documentation / integration HTML example curl hardcodes the Gamekey: do not treat it as a placeholder. Copy the AppID+Gamekey without logging in, `sign=md5(mod,func,appid,time,postdata,key)` signs the production queueing gateway `getZoneListCount` on the fly. Controls: a fake key gives `req sign error`. The real signature gives `ret=0` with the servers online. Only query the queue / online status, do not insert people into the queue and do not take people out of the queue. Real values only go into the report  
 
-算成：钥是活的，能换成该应用的用户票，或业务查询出该应用下的供给名单，或给该应用绑上 WASM 分包版本，或 booking 下出该应用订单号，或解开**他商户**未公开支付订单持卡人；或假签验签失败、真签过生产闸转到下游身份供应商业务错（证明生产仍认这把完整钥）；或生产 `open_order` 出未支付 `token_id`；或钉钉 `get_suite_token` 出 `suite_access_token`；或生产排队 `getZoneListCount` `ret=0` 出区服在线。
+Counts as: the key is alive, it can be exchanged for that application's user ticket, or a business query gives the supply list under that application, or you bind a WASM sub-package version to that application, or the booking yields an order number for that application, or you unpack **another merchant's** unpublished payment order card holder; or the fake signature fails the verification and the real signature passes the production gate and turns into a downstream identity provider business error (proving production still accepts this complete key); or the production `open_order` gives an unpaid `token_id`; or the DingTalk `get_suite_token` gives a `suite_access_token`; or the production queueing `getZoneListCount` gives `ret=0` with the servers online.
 
-假点：文档是占位符；真假密钥同一句错；钥过期调不通；联调钥只能打测试环境、生产拒；wiki 打码就当 zip/Demo 也打码。密钥实值不进库。单站没中不删短表这行。
+False positives: the documentation is a placeholder; the real and fake keys give the same error; the key is expired and does not work; the joint-debug key only reaches the test environment and production refuses it; the wiki redacts it and you assume the zip/Demo is redacted too. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 门户 CMS 写死站点钥（短表有指针）
+### The portal CMS hardcodes the site key (the short table has a pointer)
 
-认：门户/开放平台前端（不是调试文档 zip）写死 门户 CMS 的 `accessKey`+`secretKey`。有 `GET /api/v1/cms/login`，回 JWT，头名常见 `cms-token`。首页可能只是 CMS 欢迎页，钥在另一个门户 JS 里。
+Recognise: the front end of a portal / open platform (not the debug documentation zip) hardcodes the portal CMS's `accessKey`+`secretKey`. There is `GET /api/v1/cms/login` returning a JWT, the header name is commonly `cms-token`. The home page may only be the CMS welcome page, the key is in another portal JS.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 抄 AK/SK 打 login（实值只进报告）
-2. 带票打 `channel/list`、`content/list|detail|search`、`attachment/list`
-3. 不要停在官网轮播频道。跟开发者/测试/后台频道，GET `attachments.url`
+1. Copy the AK/SK and fire login (real values only go into the report)
+2. With the ticket, fire `channel/list`, `content/list|detail|search`, `attachment/list`
+3. Do not stop at the official site's carousel channel. Follow the developer / test / backend channels, GET `attachments.url`
 
-算成：内部测试报告/未对公开展示频道的稿件正文（xlsx 表字段也算）。
+Counts as: the body of an internal test report / a draft from a channel not publicly displayed (the fields of an xlsx sheet count too).
 
-假点：只有公开运营 Banner/客户端下载地址。密钥实值不进库。单站没中不删短表这行。
+False positives: only the public operations Banner / the client download URL. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 发签 nonce 是私钥（短表有指针）
+### The issuing nonce is a private key (the short table has a pointer)
 
-认：企业 IM/业务 **unlogin** 发签口（`queryAppSignature` / `queryCorpSignature` 一类）。其它业务口请登录，这条不要 Cookie。回包 `nonceStr`/`nonce` 以 `MIIE` 或 `-----BEGIN` 开头，能当 PKCS8 私钥 load。常见前面还有未登录渠道/活码口漏 `corpId`。
+Recognise: the enterprise IM / business **unlogin** issuing endpoint (`queryAppSignature` / `queryCorpSignature` style). The other business endpoints ask you to log in, this one needs no Cookie. The response's `nonceStr`/`nonce` starts with `MIIE` or `-----BEGIN` and can be loaded as a PKCS8 private key. Often there is also a not-logged-in channel / live-code endpoint in front that leaks the `corpId`.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 未登录渠道/活码漏 `corpId` 就抄  
-2. POST 发签口带 url + corpId  
-3. 把 `nonceStr` 当私钥 load（Python `load_der_private_key` / openssl）。对照：假 corpId 应业务错、没有 PEM  
+1. If the not-logged-in channel / live code leaks the `corpId`, copy it  
+2. POST the issuing endpoint with url + corpId  
+3. Load the `nonceStr` as a private key (Python `load_der_private_key` / openssl). Controls: a fake corpId should give a business error, there should be no PEM  
 
-算成：能 load 成 RSA 私钥。
+Counts as: it can be loaded as an RSA private key.
 
-假点：nonce 只是短随机串；假 corpId 一直业务错。密钥实值不进库。单站没中不删短表这行。
+False positives: the nonce is only a short random string; a fake corpId keeps giving a business error. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 未登录发 IM/体验票（短表有指针）
+### Not-logged-in IM / trial ticket issuing (the short table has a pointer)
 
-认：未登录 `im/getConfig` 下发 TIM `userSig` 且 `identifier=null`；或云产品体验中心/apaas 发签口按请求里的**已有 userId** 发票（对照游客 `none_auth` 会新开号）；或同一后台其它业务口请登录，发签口只要自定义 trace 头 + 客户端传入的 userId 就发 IM/RTC userSig；或自建 IM 网关发签口只吃 appkey，票里没 userId，接入口 body 的 uId 才是身份；或 JS 写的 v2 inner 发签被 IP 白名单；或官方音视频/IM Web Demo 前端写死发签口和固定 pwd，identifier 跟请求走，空密也给已有用户发票。
+Recognise: the not-logged-in `im/getConfig` hands out a TIM `userSig` with `identifier=null`; or the cloud product trial centre / apaas issuing endpoint issues a ticket against the **existing userId** in the request (the control being that a guest `none_auth` opens a new account); or another business endpoint of the same backend asks you to log in, while the issuing endpoint only wants a custom trace header + the client-supplied userId before it issues an IM/RTC userSig; or the self-built IM gateway issuing endpoint only takes the appkey, the ticket has no userId and the uId in the integration request body is the identity; or the v2 inner issuing written in JS is IP-allowlisted; or the official audio/video / IM Web Demo front end hardcodes the issuing endpoint and a fixed pwd, the identifier follows the request, and an empty password still issues a ticket for an existing user.
 
-打（不登录）：用该 sig 登 `IM 接入域`：`openim/login`、`getmsg`、`friend_get`、`get_joined_group_list`、群资料/消息。体验页再打 login_token 看 `data.phone`。对照闸：其它业务口应请登录；发签口只加 trace 头、userId 换成 interviewer_/candidate_ 一类；拿 authorization/signature 打群历史/进房。匿名 appkey 发票后，access/get 把 uId 换成 interviewer_/admin，看回包 userID。v2 `by_app_name` 回 IP not allowed **别停**，改打 v3 同 path，只要 `appName`。官方 Demo：抄 JS 里的 UserSigService URL 和 pwd，identifier 填已有用户编号；pwd 空串再打一枪。拿 userSig 打 friend_get，对照游客空号。
+Attack (without logging in): use that sig to log into the `IM integration domain`: `openim/login`, `getmsg`, `friend_get`, `get_joined_group_list`, the group profile / messages. On the trial page also fire login_token and look at `data.phone`. The control gate: the other business endpoints should ask you to log in; the issuing endpoint only adds the trace header, swap the userId for interviewer_/candidate_ style; take the authorization/signature and fire the group history / room entry. After the anonymous appkey issues a ticket, access/get with the uId swapped for interviewer_/admin and look at the userID in the response. A v2 `by_app_name` answering "IP not allowed" is **not the end**, switch to the v3 same path, it only needs the `appName`. Official Demo: copy the UserSigService URL and the pwd from the JS, fill the identifier with an existing user number; fire once more with an empty pwd string. Take the userSig and fire friend_get, the control being an empty guest account.
 
-算成：拉到**他人**会话/群成员/好友，或明文手机。
+Counts as: you pull **another person's** conversations / group members / friends, or a cleartext phone number.
 
-假点：只能登游客 `null`、空会话、只有自己建的空群；换别人 UserID=70013；`none_auth` 只新开空号；演示号没绑手机不算。单站没中不删短表这行。
+False positives: you can only log in as the guest `null`, empty conversations, only the empty group you created yourself; another person's UserID gives 70013; `none_auth` only opens a new empty account; the demo account has no phone bound and does not count. A miss on a single site does not remove this line from the short table.
 
-### 写死产品号发共享 JWT（短表有指针）
+### A hardcoded product number issues a shared JWT (the short table has a pointer)
 
-认：AIGC/小工具 H5 或落地页把产品号 / `qbid` 写死在脚本里。发签口（`account/qb` 一类）不登录就给**共享产品号** JWT，票里 name 是产品名不是游客。JS 往往只有 create / GET by id，没有 list。
+Recognise: an AIGC / mini tool H5 or landing page hardcodes the product number / `qbid` in the script. The issuing endpoint (`account/qb` style) hands out a **shared product number** JWT without logging in, and the name in the ticket is the product name and not a guest. The JS usually only has create / GET by id, no list.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 抄页面写死的产品号打发签口  
-2. 带着票 POST 同源 `.../task/list`（或 workflow/history 一类 JS 没写的 list）。对照：不带票应未登录；空包 list 仍出 total  
-3. 跟 `userImages` / 原图 CDN，确认真下到人脸/证件照  
+1. Copy the product number hardcoded on the page and fire the issuing endpoint  
+2. With the ticket, POST the same-origin `.../task/list` (or a workflow/history style list the JS does not mention). Controls: without the ticket it should be not-logged-in; an empty body list still gives a total  
+3. Follow `userImages` / the original-image CDN, confirm it really downloads a face / ID photo  
 
-算成：list total 海量且带**他人**原图/证件照。
+Counts as: the list total is huge and it carries **another person's** original image / ID photo.
 
-假点：票只能建空任务；list total=0 或只有自己刚传的。密钥实值、某次 JWT 不进库。单站没中不删短表这行。
+False positives: the ticket can only create empty tasks; the list total=0 or only holds what you just uploaded. Real key values and a certain JWT do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 官方客服链签发外站（短表有指针）
+### The official customer-service chain issues for an external site (the short table has a pointer)
 
-认：企业客服 H5 签发链；内联有 `getXcxLink`/`get_wx_open_link`。不是通用跳转页。
+Recognise: the corporate customer-service H5 issuing chain; it inlines `getXcxLink`/`get_wx_open_link`. It is not a generic jump page.
 
-打（不登录）：POST `queryStr=caUrl=外站&urlType=2`。打开返回的 `客服落地链`。
+Attack (without logging in): POST `queryStr=caUrl=external-site&urlType=2`. Open the returned `customer service landing chain`.
 
-算成：落地页正式名是官方客服号，`base64Decode` 出的 query 是你填的网址。
+Counts as: the landing page's formal name is the official customer-service account, and the query that `base64Decode` gives is the URL you filled in.
 
-假点：只签发本站 `/ca/`；落地页不带 query；必须登录。单站没中不删短表这行。
+False positives: it only issues the local `/ca/`; the landing page carries no query; login is required. A miss on a single site does not remove this line from the short table.
 
-### 演示号领云钥（短表有指针）
+### A demo account collects cloud keys (the short table has a pointer)
 
-认：云厂商产品 Demo / 体验页 / 控制台代理 / 供应商后台；领 STS、联合身份、建任务只要业务 id 或空 body，不要 Cookie。领 STS 口缺参只报字段校验不是登录闸，不一定有演示号。不是对象存储 STS 通配覆盖（那枪见 `file-upload-test.md`）。
+Recognise: a cloud vendor's product Demo / trial page / console proxy / vendor backend; collecting STS, a federated identity or creating a task only needs the business id or an empty body, no Cookie. An STS-collecting endpoint that reports a missing field is a field validation and not a login gate, there may not be a demo account. It is not the object storage STS wildcard coverage (that shot is in `file-upload-test.md`).
 
-打（不登录）：有演示号抄客户编号再打领钥 / 建任务 / 联合身份。没有演示号也打领钥口：缺参报字段校验别当登录闸。空 body 报缺 `AppId`/`Uin` 也别当没口，带能解析的数字 Uin 就可能发联邦 STS；bucket+file_name 仍打。领钥口可能在独立 demo CDN 的 `/openapi/`（页面 JS 跟过去）。分享域前端 HMAC 过网关后，对照其它口「token 不合法 / Token校验失败」，`/share/token/info` 一类领 STS 口不带分享页 token 仍打。换 bucket 用 PUT/NoSuchBucket 探活桶。钥拿去 GetCallerIdentity 对主账号；有启动、检索一类 Action 再签（余量不够别停，看能不能问出账号或出账单）。Epaas 过 HMAC `SC-SIGN` 后对照名单仍 UserNotLogin，专找 GetUploadURL/FileName 不校验 token（过签≠出数）。
+Attack (without logging in): with a demo account, copy the customer number and fire the key collection / task creation / federated identity. Without a demo account also fire the key-collecting endpoint: a missing field reporting field validation is not a login gate. An empty body reporting a missing `AppId`/`Uin` is not no endpoint either, carrying a parsable numeric Uin may already issue a federated STS; bucket+file_name is still fired. The key-collecting endpoint may be on a separate demo CDN at `/openapi/` (the page JS follows it there). After the sharing domain's front end passes HMAC at the gateway, the other endpoints still say "the token is invalid / Token validation failed", so a `/share/token/info` style STS-collecting endpoint is still fired without the sharing page token. Probe for a live bucket with PUT/NoSuchBucket. Take the key to GetCallerIdentity against the main account; when there are startup / search style Actions sign again (if the quota is not enough do not stop, see whether you can ask out the account or produce a bill). After Epaas passes the HMAC `SC-SIGN` the list still says UserNotLogin, so look specifically for GetUploadURL/FileName that does not verify the token (passing the signature ≠ getting data).
 
-算成：临时钥匙能问出 AccountId/角色名；同一身份下列表出现刚建的任务；或检索出口径出账单/实例/他主体业务字段；或活桶 PUT 200。
+Counts as: the temporary key can ask out the AccountId / role name; the list under the same identity shows the task you just created; or the search output gives the bill / instance / another principal's business fields; or a live bucket PUT gives 200.
 
-假点：钥匙调业务 API 全 Unauthorized；领钥口请登录/401；create 200 但列表没有。没有演示号/客户编号不是假点。单站没中不删短表这行。密钥实值不进库。
+False positives: the key gets Unauthorized on every business API; the key-collecting endpoint asks you to log in / gives 401; create gives 200 but the list has nothing. Having no demo account / customer number is not a false positive. A miss on a single site does not remove this line from the short table. Real key values do not go into the database.
 
-### 未登录签发合作方登录链（短表有指针）
+### Not-logged-in issuing of a partner login chain (the short table has a pointer)
 
-认：电子合同 / 供应商门户人打开是登录页，框里只填可枚举合作方数字 id（partnerId / supplierId 一类），没有密码。未登录 `getUrl`（或同类签发登录链）直接回 `partnerId`+`generate`+`code`。旁边有 `setCookies` / 换票口吃这三项下会话。
+Recognise: an e-contract / vendor portal opens to a login page whose form only takes an enumerable numeric partner id (partnerId / supplierId style), no password. The not-logged-in `getUrl` (or a similar login-chain issuing endpoint) directly returns `partnerId`+`generate`+`code`. Next to it there is a `setCookies` / ticket-exchange endpoint that takes those three and hands out a session.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 登录页 JS 抄签发口，合作方 id 用页上提示的数字或邻号  
-2. 把回包三项 POST 给 setCookies / 换票口，抄 Set-Cookie  
-3. 带会话打合同列表 / 支付进件 / 身份口。对照：不带 Cookie 应未登录；不存在的合作方 id 应查空  
+1. Copy the issuing endpoint from the login page JS, use the number hinted on the page or a neighbouring number as the partner id  
+2. POST the three items from the response to setCookies / the ticket-exchange endpoint, copy the Set-Cookie  
+3. With the session, fire the contract list / the payment onboarding / the identity endpoint. Controls: without a Cookie it should be not-logged-in; a non-existent partner id should come back empty  
 
-算成：身份口登录成功，或能当这个号读未公开合同。
+Counts as: the identity endpoint logs you in, or you can read unpublished contracts as that account.
 
-假点：签发口要已登录；code 必须从邮件点开；setCookies 不下会话；只出公开招商页。单站没中不删短表这行。密钥实值、某次 Cookie 不进库。
+False positives: the issuing endpoint requires a login; the code must be opened from the email; setCookies does not hand out a session; only the public investment page comes out. A miss on a single site does not remove this line from the short table. Real key values and a certain Cookie do not go into the database.
 
-### 未登录合作方直连配置查询（短表有指针）
+### Not-logged-in partner direct-connection config query (the short table has a pointer)
 
-认：运营台 / 供应链前端把供应商直连配置查询挂成未登录。body 只有可枚举合作方数字 id（partnerId 一类），不要 Cookie。回包 `partnerInfos`（或同类）里带 clientId+clientSecret。
+Recognise: the operations console / supply chain front end hangs the vendor direct-connection config query off as not-logged-in. The body only has the enumerable numeric partner id (partnerId style), no Cookie needed. The response `partnerInfos` (or similar) carries clientId+clientSecret.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 运营台 JS 抄查询口（getV2 / tech/partner 一类）
-2. partnerId 用邻号。对照：未配置的 id 应回查空/未配置，不是登录闸
-3. 算出是完整 clientSecret，不是空成功码
+1. Copy the query endpoint from the operations console JS (getV2 / tech/partner style)
+2. Use a neighbouring number as the partnerId. Control: an unconfigured id should come back empty / unconfigured, it is not a login gate
+3. Work out that it is a complete clientSecret, not an empty success code
 
-算成：回包里是完整 clientId+clientSecret，能当这把直连钥用。
+Counts as: the response holds a complete clientId+clientSecret that can be used as this direct-connection key.
 
-假点：接口已下线；clientSecret 空或占位；必须登录；只出公司名没有钥。单站没中不删短表这行。密钥实值不进库。
+False positives: the interface is already offline; the clientSecret is empty or a placeholder; login is required; only the company name comes out with no key. A miss on a single site does not remove this line from the short table. Real key values do not go into the database.
 
-### 未登录签发回跳外域（短表有指针）
+### Not-logged-in issuing of a redirect to an external domain (the short table has a pointer)
 
-认：未登录签发 SSO / 回跳；callback 只判断字符串里有没有官方 host，或不校验、任意外域也能签。
+Recognise: not-logged-in issuing of an SSO / a redirect back; the callback only checks whether the official host appears in the string, or does not check at all and any external domain can be signed for.
 
-打（不登录）：callback/redirect 填外域：夹官方 host（query/子域/userinfo）和**不夹**都试。回包有票/签再交给自家 SSO。通行证页看会不会 `location.replace(回跳+"?"+token名+"="+session)`。对照：不含官方字应被改空或拦。必须真机登录才出票且前端不会把 token 拼进回跳 → 半条，停在签单，不算打穿。
+Attack (without logging in): fill the callback/redirect with an external domain: try both with the official host included (query / subdomain / userinfo) and **without** it. If the response holds a ticket / signature, hand it to your own SSO. On the pass page check whether it does `location.replace(the redirect+"?"+the token name+"="+session)`. Controls: a string without the official text should be blanked or blocked. If a ticket only comes out with a real-device login and the front end does not splice the token into the redirect → half a finding, stop at the signed order, it does not count as a break-through.
 
-算成：SSO 成功且回跳仍是外域；或登完通行证出现在外域 query。
+Counts as: the SSO succeeds and the redirect is still an external domain; or after the pass page the token appears in an external domain's query.
 
-假点：callback 被改空；SSO 缺回调参数。单站没中不删短表这行。
+False positives: the callback is blanked; the SSO lacks the callback parameter. A miss on a single site does not remove this line from the short table.
 
-### 缺参字段改头换票（短表有指针）
+### Move a missing parameter into the header to exchange the ticket (the short table has a pointer)
 
-认：未登录业务口 JSON 报「缺少 xxx」；query/body 带了仍报缺少。或 Spring 400 HTML/`message` 写 `Required String parameter 'os' is not present` 一类，点名的是 **Cookie 名** 不是 query。
+Recognise: a not-logged-in business endpoint's JSON reports "missing xxx"; even when the query/body carries it it still reports it missing. Or a Spring 400 HTML/`message` says something like `Required String parameter 'os' is not present`, where what is named is the **Cookie name** and not a query parameter.
 
-打：把这个字段放到 **HTTP 头**再打 SSO/换票/login。头没吃别停，改打 Cookie（设备 `uuid`/`os`/`platform` 一类自己编）。未登录写口（绑店/改状态）同样试，不要只打换票。对照：只放 query 应仍报缺少。
+Attack: put that field into the **HTTP header** and then fire the SSO / ticket exchange / login. If the header does not take it, do not stop, switch to the Cookie (a device `uuid`/`os`/`platform` style one you make up). The not-logged-in write endpoints (binding a store / changing a status) get the same treatment, do not only fire the ticket exchange. Controls: putting it only in the query should still report it missing.
 
-算成：出别人的登录票/姓名；或写上他人门店/对象。
+Counts as: someone else's login ticket / name comes out; or someone else's store / object is written to.
 
-假点：query 有该字段仍报缺少（头和 Cookie 都没吃）不算过；只出自己的票。单站没中不删短表这行。
+False positives: the query has that field and it still reports it missing (neither the header nor the Cookie took it) does not count as a pass; only your own ticket comes out. A miss on a single site does not remove this line from the short table.
 
-### SSO 壳后面的账密登录口（短表有指针）
+### The password login endpoint behind an SSO shell (the short table has a pointer)
 
-认：管理后台人打开只跳 SSO / 统一认证，页面没有账密框；后端仍暴露账密登录 API。别把 SSO 壳当成整摊没登录口。常见后台骨架 `/admin-api/system/auth/login` 是常见皮，没有这名仍打。
+Recognise: when a person opens the admin backend it only jumps to SSO / unified authentication, the page has no username/password field; the backend still exposes the password login API. Do not treat the SSO shell as the whole thing having no login endpoint. The common backend skeleton `/admin-api/system/auth/login` is a common skin, fire it even without that name.
 
-打（不登录）：
+Attack (without logging in):
 
-1. POST `/admin-api/system/auth/login`，body `{"username":"admin","password":"123456"}`（不要去磨 SSO 验证码）
-2. 把 `data.accessToken` 放到 `Authorization: Bearer` 打 `/admin-api/system/tenant/page` 或 `/system/user/page`
-3. 对照：错密应失败；默认口出 `userId=1` 一类平台票
+1. POST `/admin-api/system/auth/login`, body `{"username":"admin","password":"123456"}` (do not grind the SSO captcha)
+2. Put the `data.accessToken` into `Authorization: Bearer` and fire `/admin-api/system/tenant/page` or `/system/user/page`
+3. Controls: a wrong password should fail; the default endpoint gives a platform ticket such as `userId=1`
 
-算成：进了平台管理员号，且租户/用户列表出他人手机/姓名。
+Counts as: you are in as the platform administrator, and the tenant / user list gives another person's phone number / name.
 
-假点：登录口 404 或默认口已改；票只能进空租户没有联系人。密钥实值、某次 Token 不进库。单站没中不删短表这行。
+False positives: the login endpoint 404s or the default endpoint has been changed; the ticket only gets you into an empty tenant with no contact. Real key values and a certain Token do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 刷新票空包发管理员票（短表有指针）
+### The refresh ticket with an empty body issues an administrator ticket (the short table has a pointer)
 
-认：JSON 网关有刷新票口（`/api/auth/refresh` 一类）。不登录、空包 `{}` 就发票，票里身份是 `admin`（不是游客）。管理后台和前台走同一套云开发/网关。
+Recognise: the JSON gateway has a refresh ticket endpoint (`/api/auth/refresh` style). Without logging in, an empty body `{}` already issues a ticket, and the identity in the ticket is `admin` (not a guest). The admin backend and the front end go through the same set of cloud development / gateway endpoints.
 
-打（不登录）：POST 刷新口；把 `data.token` 放到 `Authorization: Bearer` 打 `/api/admin/me/permissions` 和申请/用户名单。对照：不带这张票应未登录。
+Attack (without logging in): POST the refresh endpoint; put the `data.token` into `Authorization: Bearer` and fire `/api/admin/me/permissions` and the application / user list. Controls: without that ticket it should be not-logged-in.
 
-算成：me 是超级管理员（权限 `*`），或名单出现**他人**手机/姓名。
+Counts as: me is the super administrator (permission `*`), or the list shows **another person's** phone number / name.
 
-假点：只出游客/过期票；refresh 必须带旧 refresh token；me 仍是自己。密钥实值不进库。单站没中不删短表这行。
+False positives: only a guest / expired ticket comes out; refresh requires the old refresh token; me is still yourself. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-### 空 openId 进已有号（短表有指针）
+### An empty openId gets into an existing account (the short table has a pointer)
 
-认：小程序 / H5 的 GET 登录口吃 `openId`（`loginByOpenId` 一类）。缺参报缺字段，假 openId 登录失败，空串仍 200 出**已有商家号**和手机，不是游客空号。
+Recognise: the mini program / H5 GET login endpoint takes an `openId` (`loginByOpenId` style). A missing parameter reports a missing field, a fake openId fails to log in, but the empty string still returns 200 with the **existing merchant number** and the phone number, not an empty guest account.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 缺参一枪，确认这是登录口  
-2. 假值一枪，应失败  
-3. `openId=` 空串再打；GET query 没吃再试 POST JSON `{"openId":""}`  
-4. 对照：空串出的店名/登录手机，和假值失败、缺参报缺，不是同一套游客号  
+1. Fire once with the parameter missing to confirm this is the login endpoint  
+2. Fire once with a fake value, it should fail  
+3. Fire `openId=` with the empty string; if the GET query does not take it, try POST JSON `{"openId":""}`  
+4. Control: the store name / login phone number from the empty string is a different set from the fake value that fails and the missing parameter that reports the field  
 
-算成：进已有商家号且出手机（能当这个号用）。
+Counts as: you get into an existing merchant account and get the phone number (it can be used as that account).
 
-假点：空串只出游客空号。密钥实值、某次 Cookie 不进库。单站没中不删短表这行。
+False positives: the empty string only gives an empty guest account. Real key values and a certain Cookie do not go into the database. A miss on a single site does not remove this line from the short table.
 
 
-## PHP 后台 Proxy 层无鉴权（短表有指针）
+## The PHP backend Proxy layer has no authorization (the short table has a pointer)
 
-认：自研 PHP（`action.php?c=X&a=Y` 路由）管理后台：管理页匿名直开不跳登录；数据走 `XxxProxy&a=get*List`；框架无全局会话中间件，Proxy 层裸奔。
+Recognise: a self-built PHP admin backend (`action.php?c=X&a=Y` routing): the admin pages open anonymously without a login jump; the data goes through `XxxProxy&a=get*List`; the framework has no global session middleware, the Proxy layer runs naked.
 
-打（不登录）：
-1. 直开 `?c=User`、`?c=Score`、`?c=Role` 类管理页，能渲染出表格壳即页面层裸。
-2. 页内联 JS 抽 `XxxProxy&a=get*List`（GET，`pageNumber/pageSize`，pageSize 放大翻页）→ 整表 PII。
-3. 写口（add/update/delete）带**不存在的对象 id** 打对照：回业务校验文案（「学校id不能为空」类）= 写口无鉴权；回登录跳转/「请登录」= 写口有闸。**别动真实数据**；自建测试对象走「先加→删自己那条」。
+Attack (without logging in):
+1. Open the admin pages directly, `?c=User`, `?c=Score`, `?c=Role` style; being able to render the table shell means the page layer is naked.
+2. Extract `XxxProxy&a=get*List` from the page's inline JS (GET, `pageNumber/pageSize`, enlarge pageSize and page through) → the whole table of PII.
+3. Fire the write endpoints (add/update/delete) with a **non-existent object id** as the control: a business validation message ("the school id cannot be empty" style) means the write endpoint has no authorization; a login jump / "please log in" means the write endpoint has a gate. **Do not touch real data**; use a self-created test object and follow "first add → delete the one you added".
 
-算成：整表姓名+手机（或成绩/角色）直接出；写口回业务错不回登录错。
-假点：列表/写口回登录跳转；页面能开但 Proxy 口要会话；只有公开运营数据。
+Counts as: the whole table of names + phone numbers (or scores / roles) comes straight out; the write endpoint answers with a business error and not a login error.
+False positives: the list / write endpoint answers with a login jump; the page opens but the Proxy endpoint needs a session; only public operations data.
 
-## 空凭证直发超管会话（短表有指针）
+## Empty credentials issue a super-admin session directly (the short table has a pointer)
 
-认：Java 后台登录接口不校验凭证明细：空 body / 任意 loginName+password → `stateCode` 602「登录成功」+ **完整用户对象（含密码哈希）** + Set-Cookie；同接口另有 `vlogin` 会话验证口。
+Recognise: the Java backend login interface does not validate the credential details: an empty body / any loginName+password → `stateCode` 602 "login succeeded" + the **complete user object (including the password hash)** + Set-Cookie; the same interface also has a `vlogin` session validation endpoint.
 
-打：
-1. POST 登录口（参数名以前端 login js 为准，常见 `loginName/password`），空密/假密各打一枪对照——都 602 即凭证零校验。
-2. 回包 Cookie 打 `vlogin`：602 = 真会话（前端 602 就跳 main）。
-3. 按前端 controller 抽 `*/list`（**GET**；405=已过鉴权只是方法错）读账号表/员工通讯录/短信日志/审计日志；审计里出现自己这次登录 = 会话实锤。
-4. 写口（save/resetPwd/delete）会话下可达即写进危害，**不真改**线上数据。
+Attack:
+1. POST the login endpoint (the parameter names follow the front end login js, commonly `loginName/password`), fire once each with an empty password / a fake password as a control —— both giving 602 means the credentials are not validated at all.
+2. Take the Cookie from the response and fire `vlogin`: 602 = a real session (the front end jumps to main on 602).
+3. Following the front end controller, extract `*/list` (**GET**; 405 means you already passed the authorization and only used the wrong method) to read the account table / the employee address book / the SMS log / the audit log; your own login appearing in the audit proves the session.
+4. A write endpoint (save/resetPwd/delete) reachable under that session already means write access is possible, **do not really change** the live data.
 
-算成：vlogin 602 + 至少一张 list 出数（账号哈希/手机邮箱/短信日志任一）+审计对照。
-假点：vlogin 回未登录；list 回登录码；只有用户对象回包但会话不被 vlogin 认（半条链不写）。
+Counts as: vlogin 602 + at least one list giving data (account hash / phone and email / SMS log, any one) + the audit comparison.
+False positives: vlogin answers not-logged-in; the list answers with the login code; only the user object comes back but the session is not accepted by vlogin (do not write up a half chain).
 
-## 拦截器白名单漏前台业务写口（短表有指针）
+## The interceptor allowlist misses a front-end business write endpoint (the short table has a pointer)
 
-**形态**：Spring 单体前后台同 context，有一张全局 302→登录页的拦截器，但它是**白名单式**（放行前台页面用的口）。前台白名单里混着真正的业务写口：申领提交、退款、临时上传、支付查询。视图口全部 302 会让人以为整站都有闸。
+**Shape**: a Spring monolith with the front end and the back end on the same context, with a global 302→login-page interceptor, but it is **allowlist based** (it lets through the endpoints the front-end pages use). The front-end allowlist is mixed with real business write endpoints: claim submissions, refunds, temporary uploads, payment queries. All the view endpoints 302, which makes you think the whole site has a gate.
 
-**打法**：
-1. 从前端 config/urlSet JS 抽全量端点（注意 `httpName+"xxx/yyy"` 这种不带前导斜杠的写法）。
-2. 全端点 GET+POST 空参双探，按回包分类：`302`=拦截器罩住；`405`=方法不匹配但**已过拦截器**（映射期抛出，不证明有闸）；`500` 带堆栈=匿名直达业务层（堆栈即执行证明，还白送类名/包名/行号）。
-3. 对 500 的 POST 口，按前端 JS 的表单字段拼全参（敏感字段可能是前端 AES，密钥/IV 就在页面隐藏域里，静态硬编码）。
-4. create 口成功后带返回单号重放=改写口；同唯一键二次提交被查重拒绝的报错本身也是"可占位阻断真实用户"的影响证据。
-5. 反例要记：有的写口深层校验真实外键（personId 必须真实存在），空参 NPE 递进假值仍 500 → 停，如实记"需真实外键"。
+**Method**:
+1. Extract the full endpoint set from the front end config/urlSet JS (watch out for forms like `httpName+"xxx/yyy"` without a leading slash).
+2. Probe every endpoint with GET+POST empty parameters, classify by the response: `302`=the interceptor covers it; `405`=the method does not match but you **already passed the interceptor** (thrown during the mapping phase, it does not prove a gate); `500` with a stack trace=you reach the business layer anonymously (the stack trace is proof of execution and it hands you the class name / package name / line number for free).
+3. For the POST endpoints giving 500, build the full parameter set from the form fields in the front end JS (a sensitive field may be AES on the front end, the key/IV is right there in a hidden field on the page, statically hardcoded).
+4. After a create endpoint succeeds, replaying with the returned order number is a write endpoint; the duplicate-check rejection error on a second submission with the same unique key is itself evidence of the "can occupy and block a real user" impact.
+5. Record the counterexamples: some write endpoints validate a real foreign key deep down (personId must really exist), an empty parameter NPE fed fake values still gives 500 → stop, record "a real foreign key is required" honestly.
 
-**过门槛**：匿名落库拿到业务单号，且带单号重放可改写他人可见数据结构。
-**不过**：写口回登录码/短信码；参数全齐仍 411；只读不写。
+**Passing the bar**: an anonymous write into the database gives a business order number, and replaying with that order number can modify a data structure another person can see.
+**Not passing**: the write endpoint answers with the login code / the SMS code; 411 even with all the parameters; read only, no write.
 
-## 验证码明文回读链（短表有指针）
+## The captcha cleartext read-back chain (the short table has a pointer)
 
-**形态**：短信验证码体系里存在「查询验证码状态」接口，回包除了 expire 还带 yzm 明文；或发码接口直接回传验证码。配合无图形码的发码口，验证码闸整体失效。
+**Shape**: in an SMS captcha system there is a "query the captcha status" interface whose response carries the yzm in clear text next to the expire; or the code-sending interface returns the captcode directly. Combined with a code-sending endpoint that has no graphical captcha, the whole captcha gate is void.
 
-**打法**：
-1. 发码口只传 phone 试发（本人号码），看有无图形码/频控前置。
-2. 打 queryYzm 类口：未发码时 expire=-2，发码后 expire>0 且 yzm=明文 → 中。
-3. 用码打全部 *ByPhone 闸口（queryByPhone/newQueryByPhone/scorebyphone/certuser…），参数名靠 Spring 缺参报错点名（Required String parameter 'bmrsjhyzm'），body 形态照前端 axios 包装判（有 json header 走 JSON，否则 qs form）。
-4. 拿返回实体 id 打 *ById 口（常无码无鉴权）闭环取证。
-5. 负向对照必做：错码/无码应被拒——证明校验存在、缺陷在明文回读，报告定性才稳。
+**Method**:
+1. Send only the phone to the code-sending endpoint to test-send (your own number), see whether there is a graphical captcha / rate limit in front.
+2. Fire the queryYzm style endpoint: before sending, expire=-2; after sending, expire>0 and yzm=clear text → hit.
+3. Use the code to fire every *ByPhone gate endpoint (queryByPhone/newQueryByPhone/scorebyphone/certuser…), the parameter names come from the Spring missing-parameter error (Required String parameter 'bmrsjhyzm'), the body shape is judged from the front end axios wrapper (a json header means JSON, otherwise qs form).
+4. Take the returned entity id and fire the *ById endpoint (often with no code and no authorization) to close the loop with evidence.
+5. The negative control is mandatory: a wrong code / no code must be rejected —— that proves the validation exists and the defect is in the cleartext read-back, which is what makes the report's characterisation solid.
 
-**过门槛**：回读明文码 + 带码拉出本人完整报名实体（证件号/手机明文）或成绩。
-**不过**：查询口只回 expire；带码口全拒；ByPhone 需登录态。
+**Passing the bar**: reading back the cleartext code + pulling your own complete registration entity (ID card number / phone in clear text) or the score with the code.
+**Not passing**: the query endpoint only returns expire; every endpoint with the code rejects it; ByPhone needs a login state.

@@ -1,153 +1,153 @@
-# 桌面任务文件夹（永久强制 · 任务根格式）
+# Desktop task folder (permanently enforced · task root format)
 
-> 用户强制（2026-08-04 再确认；**2026-08-04 再加硬：独立 `js/` + 资产只放公网 URL**）：  
-> 叫我做任务时，**按「{目标}_SRC挖洞」那种格式**在桌面建任务根目录；分夹清楚、条例清晰。  
-> **禁止**把报告/脚本/资产/js 直接堆桌面根；**禁止**只丢一个扁平 `xxx_dig` 就把报告塞 dig 里凑合。
+> Enforced by the user (re-confirmed on 2026-08-04; **hardened again on 2026-08-04: a separate `js/` + the assets hold only public URLs**):  
+> When you are given a task, **create the task root directory on the desktop in a format like "{target}_SRC_hunt"**; the subfolders are clearly separated and the rules are clear.  
+> **Forbidden** to pile the reports / scripts / assets / js directly on the desktop root; **forbidden** to just drop a flat `xxx_dig` and shove the reports into the dig to make do.
 
 ---
 
-## 1. 标准目录格式（永久模板）
+## 1. Standard directory format (permanent template)
 
-桌面任务根命名：`{目标/主题}_SRC挖洞` 或同等清晰中文名。
+Desktop task root naming: `{target/topic}_SRC_hunt` or an equally clear name.
 
-**开新任务时必须一起建齐：**
+**When opening a new task these must all be created together:**
 
 ```
-Desktop\{任务名}_SRC挖洞\
-  README.md          ← 任务说明、目录结构、进度、续跑命令
-  资产\              ← 挖掘途中发现的「公网可挖 URL 资产」（域名/URL 清单）
-  js\                ← 从站点提取/下载的 JS 源文件（分析用）
-  报告\              ← 正式报告
-  {短名}_dig\        ← 脚本、queue、state、findings、日志、临时探测
+Desktop\{task-name}_SRC_hunt\
+  README.md          ← task description, directory structure, progress, resume command
+  assets\            ← the "publicly huntable URL assets" found during the hunt (domain / URL list)
+  js\                ← the JS source files extracted / downloaded from the site (for analysis)
+  reports\           ← the formal reports
+  {short-name}_dig\  ← scripts, queue, state, findings, logs, temporary probes
 ```
 
-**对照范例（必须对齐）：** `Desktop\{目标}_SRC挖洞\`
+**Reference example (must be aligned):** `Desktop\{target}_SRC_hunt\`
 
-| 子目录 | 放什么 | 不放什么 |
+| Subdirectory | What goes in it | What does not go in it |
 |--------|--------|----------|
-| `资产/` | 公网可挖 URL/域名清单（挖掘途中发现并沉淀的目标资产：url 列表、子域、接口入口 URL、FOFA 导出里的可打面等）；**自由跳还必须有 `种子队列.md`**（业务名/品牌/SRC 域/全资域 + pending/doing/done，见 dig-scope §1.4；数量无上限） | **禁止**塞提取的 `.js`；禁止报告、跑扫脚本 |
-| `js/` | 从目标站点**提取/下载**的 JS 文件（LinkFinder/手动抓包/批量下的前端包），供逆向接口用 | 禁止正式报告；禁止把「URL 资产清单」塞这里 |
-| `报告/` | 正式报告 `.md`（文件名=漏洞标题） | 脚本、state、半截日志、JS 原文 |
-| `{名}_dig/` | dig 脚本、queue/state/findings、验证小脚本、日志、临时探测；**开新任务必须有 `线程必读.md`（迭代闸，见 `hunt-iter`）** | 最终交付报告；**定稿的提取 JS 应落到 `js/`，不要只堆 dig 里当资产** |
-| `README.md` | 结构说明、进度表、续跑命令、收录纪律；**必须有迭代闸一行**（见 `hunt-iter.md`） | — |
+| `assets/` | The list of publicly huntable URLs / domains (the target assets discovered and settled during the hunt: the url list, subdomains, the interface entry URLs, the attackable surfaces in the FOFA export, etc.); **free roaming also requires `seed_queue.md`** (business names / brands / SRC domains / wholly owned domains + pending/doing/done, see dig-scope §1.4; no upper limit on the number) | **Forbidden** to put the extracted `.js` here; reports and scan-running scripts are forbidden |
+| `js/` | The JS files **extracted / downloaded** from the target site (LinkFinder / manual traffic capture / the front-end bundles downloaded in bulk), used for reverse engineering the interfaces | Formal reports are forbidden; putting the "URL asset list" here is forbidden |
+| `reports/` | The formal reports `.md` (file name = the vulnerability title) | Scripts, state, half-finished logs, raw JS |
+| `{name}_dig/` | The dig scripts, queue/state/findings, the small verification scripts, the logs, the temporary probes; **a new task must have `thread-must-read.md` (the iteration gate, see `hunt-iter`)** | The final delivered reports; **the finalized extracted JS belongs in `js/`, do not just pile it in the dig and treat it as an asset** |
+| `README.md` | The structure description, the progress table, the resume command, the collection discipline; **it must have the iteration gate line** (see `hunt-iter.md`) | — |
 
-### 1.1 资产 vs js（强制分清）
+### 1.1 Assets vs js (must be kept apart)
 
-| 内容 | 正确路径 |
+| Content | Correct path |
 |------|----------|
-| 公网可挖的 URL / 域名 / 入口清单（挖途中发现的可继续打的面） | `资产/` |
-| 从页面/CDN 抽下来的 `.js` 源文件 | `js/` |
-| 临时下载、半截、仅用于一次探测的 JS/HTML 缓存 | 可先在 `{名}_dig/`；**有分析价值的正式提取件 → 移入 `js/`** |
+| The publicly huntable URLs / domains / entry list (the surfaces found during the hunt that can still be attacked) | `assets/` |
+| The `.js` source files pulled from the pages / the CDN | `js/` |
+| The temporary downloads, the half-done ones, the JS/HTML caches used only for a single probe | They may first be in `{name}_dig/`; **the official extractions that have analytical value → move them into `js/`** |
 
-**禁止（用户点名）：** 再把提取的 JS 丢进 `资产/`。
-
----
-
-## 2. 硬规则
-
-1. **一任务一根目录**，起手就建，再开始产出。
-2. **四类分夹 + dig**：`资产/` + `js/` + `报告/` + `{名}_dig/` — **条例清晰，不混放**。
-3. 报告路径固定：`{任务根}/报告/`；脚本里 `REPORT_DIR` 必须指向这里。
-4. 提取 JS 路径固定：`{任务根}/js/`；下载/提取脚本默认输出到这里。
-5. URL 资产路径固定：`{任务根}/资产/`；只写公网可挖 URL/域名类清单，不写 JS 文件。
-6. 续跑、增量、Pass2/3/4 → **仍进同一任务根**，不另开桌面散文件。
-7. 桌面根 **禁止** 再落报告 `.md`、queue、state、零散 py/js。
-8. 用户已指定路径时以用户为准；未指定 → 本格式。
-9. **开新任务必须带迭代闸：** 起手建 `{名}_dig/线程必读.md`，写「迭代见 `hunt-iter.md`」。`README.md`、自由跳的 `资产/种子队列.md` 顶部钉同一句。拉子线程交付必须含迭代。条文只在 `hunt-iter.md`。
+**Forbidden (named by the user):** throwing the extracted JS into `assets/` again.
 
 ---
 
-## 3. 用户说「清理」时（操作）
+## 2. Hard rules
 
-口径只认 `vuln-report-format.md`「清理」那一行。本文件只写怎么删、删哪、浏览器别动。
+1. **One directory per task**, create it right at the start, then start producing.
+2. **Four kinds of subfolder + dig**: `assets/` + `js/` + `reports/` + `{name}_dig/` — **the rules are clear, nothing is mixed**.
+3. The report path is fixed: `{task root}/reports/`; in the scripts `REPORT_DIR` must point here.
+4. The extracted JS path is fixed: `{task root}/js/`; the download / extraction scripts output here by default.
+5. The URL asset path is fixed: `{task root}/assets/`; only lists of publicly huntable URLs / domains, no JS files.
+6. Resuming, increments, Pass2/3/4 → **still go into the same task root**, do not open scattered desktop files.
+7. On the desktop root it is **forbidden** to drop report `.md` files, queue, state, scattered py/js.
+8. When the user has already specified a path, the user wins; when not specified → this format.
+9. **A new task must carry the iteration gate:** create `{name}_dig/thread-must-read.md` at the start and write "for the iteration see `hunt-iter.md`". Pin the same sentence at the top of `README.md` and of the free roaming `assets/seed_queue.md`. The delivery when spawning a sub-thread must contain the iteration. The clauses live only in `hunt-iter.md`.
 
-判定「有报告」：`{任务根}/报告/` 存在且至少 1 个正式报告 `.md`。夹不存在或空 = 无报告。
+---
 
-### 3.1 无报告 → 整根全清
+## 3. When the user says "cleanup" (operations)
 
-| 动作 | 说明 |
+The criterion is only the "Cleanup" row of `vuln-report-format.md`. This file only says how to delete, what to delete, and that the browser must not be touched.
+
+Deciding that there is a report: `{task root}/reports/` exists and holds at least 1 formal report `.md`. The folder does not exist or is empty = no report.
+
+### 3.1 No report → wipe the whole root
+
+| Action | Description |
 |------|------|
-| **删除整个任务根目录** | `Desktop\{任务}_SRC挖洞\` 整棵移除 |
-| 含其内一切 | `资产/`、`js/`、`{名}_dig/`、`README.md`、过程垃圾等**一并删**，不单独保留资产 |
+| **Delete the whole task root directory** | Remove the whole `Desktop\{task}_SRC_hunt\` tree |
+| Everything inside it | `assets/`, `js/`, `{name}_dig/`, `README.md`, the process junk etc. are **deleted as well**, the assets are not kept separately |
 
-适用：无洞任务、只跑了 dig/资产/js 没交报告、空 `报告/` 夹。
+Applies to: tasks without a vulnerability, tasks that only ran dig / assets / js without delivering a report, an empty `reports/` folder.
 
-### 3.2 有报告 → 只留「资产 + 报告」
+### 3.2 There is a report → keep only "assets + reports"
 
-| 保留（禁止删） | 删除（可清） |
+| Keep (deleting is forbidden) | Delete (may be cleaned) |
 |----------------|--------------|
-| `{任务根}/报告/` 及夹内全部文件 | `{名}_dig/` 整夹 |
-| `{任务根}/资产/` 及夹内全部文件 | `js/` 整夹 |
-| 任务根目录本身（外壳留下） | `README.md`、其它散落脚本/日志/临时文件 |
-| | 桌面根误落的本任务相关垃圾 |
+| `{task root}/reports/` and all the files in it | the whole `{name}_dig/` folder |
+| `{task root}/assets/` and all the files in it | the whole `js/` folder |
+| The task root directory itself (the shell stays) | `README.md`, other scattered scripts / logs / temporary files |
+| | The task-related junk that was mistakenly dropped on the desktop root |
 
-有报告时：**禁止**删 `报告/`、`资产/`；**禁止**把报告/资产挪没再整根删掉任务根。  
-清理后形态：
+When there is a report: **forbidden** to delete `reports/`, `assets/`; **forbidden** to move the reports / assets away and then delete the whole task root.  
+The shape after the cleanup:
 
 ```
-Desktop\{任务}_SRC挖洞\
-  资产\     ← 保留
-  报告\     ← 保留
+Desktop\{task}_SRC_hunt\
+  assets\   ← keep
+  reports\  ← keep
 ```
 
-（无 `js/`、无 `*_dig/`、无 README 亦可。）
+(No `js/`, no `*_dig` and no README is fine as well.)
 
-### 3.3 范围
+### 3.3 Scope
 
-1. 用户说「清理」且**点名任务** → 只处理该任务根。  
-2. 用户说「清理」且指**所有任务文件夹 / 理一遍规则落地** → 桌面上全部 `*_SRC挖洞`（及同等任务根）按 §3.1 / §3.2 逐个处理。  
-3. **不是**任务文件夹的目录（工具、SRC文档资料夹、普通软件安装包等）**不要**当任务根误删。  
-4. 会话 **桌面** `.playwright-mcp` 下本轮 snapshot/console **文件**可清（仅该目录内临时截图/日志）。
+1. The user says "cleanup" and **names the task** → only handle that task root.  
+2. The user says "cleanup" and means **all the task folders / going through the rules once** → every `*_SRC_hunt` on the desktop (and the equivalent task roots) is handled one by one per §3.1 / §3.2.  
+3. Directories that are **not** task folders (tools, SRC document material folders, ordinary software installers, etc.) **must not** be mistaken for a task root and deleted.  
+4. The **files** of this round's snapshot/console under the session **desktop** `.playwright-mcp` may be cleaned (only the temporary screenshots / logs inside that directory).
 
-### 3.3.1 浏览器账号密码与配置 — 永久禁止清（2026-08-04 用户点名）
+### 3.3.1 Browser account passwords and configuration — permanently forbidden to clean (named by the user on 2026-08-04)
 
-> 用户明确：**以后清理不要把浏览器保存的账号密码清理了。**
+> The user is explicit: **from now on, do not clean the account passwords saved by the browser.**
 
-清理时 **一律禁止** 触碰、删除、重置、清空下列对象（即使用户只说「清理」）：
+When cleaning, it is **forbidden in all cases** to touch, delete, reset or wipe the following objects (even if the user only says "cleanup"):
 
-| 禁止对象 | 说明 |
+| Forbidden object | Description |
 |----------|------|
-| 浏览器已保存的账号 / 密码 / 自动填充 | Chrome/Edge 密码库、Login Data、Autofill |
-| 浏览器用户配置目录 | `User Data`、`Default`、Profile、`Login Data`、`Web Data`、Cookies 库整夹 |
-| CDP/9222 所连真实浏览器的 profile | 不得 `ClearBrowserCookies` 整库、不得关「保存密码」、不得 wipe 凭据 |
-| Playwright 持久化上下文里的凭据存储 | 不得清 storage state 中用户依赖的登录保存（任务 dig 内临时 cookie 文件可随 dig 删） |
+| The accounts / passwords / autofill saved by the browser | the Chrome/Edge password store, Login Data, Autofill |
+| The browser user profile directory | `User Data`, `Default`, Profile, `Login Data`, `Web Data`, the whole Cookies store folder |
+| The profile of the real browser connected via CDP/9222 | `ClearBrowserCookies` on the whole store is forbidden, turning off "save password" is forbidden, wiping the credentials is forbidden |
+| The credential store in the Playwright persistent context | clearing the logins in the storage state that the user depends on is forbidden (the temporary cookie files inside the task dig may be deleted together with the dig) |
 
-**允许清的浏览器相关垃圾（仅限）：**
+**The browser-related junk that may be cleaned (only these):**
 
-- 桌面 `Desktop\.playwright-mcp\` 下 **snapshot / console 临时文件**（页面快照、控制台导出）  
-- 任务 `{名}_dig/` 内过程 cookie 文本、探测缓存（**不是**浏览器密码库）
+- The **snapshot / console temporary files** under the desktop `Desktop\.playwright-mcp\` (page snapshots, console exports)  
+- The process cookie texts and the probe caches inside the task `{name}_dig/` (**not** the browser password store)
 
-**禁止** 为「清理」执行：关闭浏览器用户配置、删除 Profile、`Clear-Site-Data` 全站、重置浏览器、清「密码和表单」、对 9222 浏览器做全局 storage clear。
+**Forbidden** to execute for the "cleanup": closing the browser user profile, deleting the Profile, `Clear-Site-Data` for the whole site, resetting the browser, clearing "passwords and forms", doing a global storage clear on the 9222 browser.
 
-### 3.4 执行顺序
+### 3.4 Execution order
 
-1. 列出待处理任务根（点名 or 桌面 `*_SRC挖洞` 等）  
-2. 每个任务根检查 `报告/` 是否**有文件**  
-3. **无报告** → `Remove-Item` 整棵任务根  
-4. **有报告** → 只删 dig / js / README / 其它；**锁定保留** `报告/` + `资产/`  
-5. 若有报告但无 `资产/` 夹 → 可保留空 `资产/` 或不建；**绝不动 `报告/`**  
-6. 浏览器：只可清桌面 `.playwright-mcp` 临时 snapshot/console；**绝不碰密码库/Profile**
+1. List the task roots to handle (named or the `*_SRC_hunt` on the desktop etc.)  
+2. For each task root check whether `reports/` **has files**  
+3. **No report** → `Remove-Item` the whole task root  
+4. **There is a report** → only delete dig / js / README / the rest; **lock and keep** `reports/` + `assets/`  
+5. If there is a report but no `assets/` folder → you may keep an empty `assets/` or not create it; **never touch `reports/`**  
+6. The browser: only the temporary snapshot/console of the desktop `.playwright-mcp` may be cleaned; **never touch the password store / Profile**
 
-### 3.5 自检（清理前）
+### 3.5 Self-check (before cleaning)
 
-- [ ] 是否先数过 `报告/` 里有没有文件？  
-- [ ] 无报告时是否整根删（含资产/js/dig）？  
-- [ ] 有报告时是否只留了 `资产/` + `报告/`，没有误删报告？  
-- [ ] 是否误把非任务目录（如 `SRC文档` 资料夹）当任务根删了？  
-- [ ] **是否会误清浏览器保存的账号密码 / Profile / Login Data？禁止则继续。**
-
----
-
-## 4. 自检（写文件 / 交报告 / 开新任务前）
-
-- [ ] 是否已有 `Desktop\{任务}_SRC挖洞\`（或用户指定等价结构）？  
-- [ ] 是否具备 `资产/` `js/` `报告/` `{名}_dig/` `README.md`？  
-- [ ] 提取的 JS 是否只在 `js/`（**不在** `资产/`）？  
-- [ ] `资产/` 是否只是公网可挖 URL/域名类清单？  
-- [ ] 报告是否只写在 `报告/`？  
-- [ ] dig 状态与脚本是否只在 `{名}_dig/`？  
-- [ ] 有没有东西误落在桌面根？有则 **移入对应子夹**（不是删掉糊弄）
+- [ ] Did you first count whether there are files in `reports/`?  
+- [ ] When there is no report, did you delete the whole root (including assets/js/dig)?  
+- [ ] When there is a report, did you keep only `assets/` + `reports/`, without deleting a report by mistake?  
+- [ ] Did you mistake a non-task directory (such as an `SRC-docs` material folder) for a task root and delete it?  
+- [ ] **Would you mistakenly clean the account passwords / Profile / Login Data saved by the browser? If forbidden, continue.**
 
 ---
 
-**一句话：** 开新任务 = `README + 资产(公网URL) + js(提取JS) + 报告 + *_dig`；**JS 绝不进资产**。清理口径只认 `vuln-report-format`。
+## 4. Self-check (before writing files / delivering a report / opening a new task)
+
+- [ ] Does `Desktop\{task}_SRC_hunt\` already exist (or an equivalent structure specified by the user)?  
+- [ ] Do you have `assets/` `js/` `reports/` `{name}_dig/` `README.md`?  
+- [ ] Is the extracted JS only in `js/` (**not** in `assets/`)?  
+- [ ] Is `assets/` only a list of publicly huntable URLs / domains?  
+- [ ] Are the reports only written in `reports/`?  
+- [ ] Are the dig state and the scripts only in `{name}_dig/`?  
+- [ ] Did something land on the desktop root by mistake? If so **move it into the matching subfolder** (not deleting it to make do)
+
+---
+
+**In one sentence:** opening a new task = `README + assets (public URLs) + js (extracted JS) + reports + *_dig`; **the JS never goes into the assets**. The cleanup criterion is only `vuln-report-format`.

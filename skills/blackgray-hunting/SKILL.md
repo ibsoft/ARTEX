@@ -1,82 +1,82 @@
 ---
 name: blackgray-hunting
-description: 黑灰产基础设施打击与取证：博彩/诈骗/接码/跑分/四方支付/群控/发卡/站群/马甲包的目标识别、取证固证、资金链路与关联分析；按索引打开 references/。
+description: "Invoke this skill when the task is black-and-grey-market infrastructure takedown and forensics: target identification, evidence collection and preservation, fund-flow tracing and correlation analysis for gambling / fraud / SMS-receiving / payment-relay / fourth-party payment / device-cluster control / card-selling / site-cluster / clone-app operations; open references/ by index."
 tags:
   cwe: [CWE-284, CWE-287, CWE-89, CWE-434, CWE-22, CWE-502, CWE-639, CWE-918]
   attack: [T1595, T1590, T1190, T1078, T1133]
   class: [blackgray, forensics, evidence, methodology, recon]
 ---
 
-# 打击黑灰产 · 垂直专项
+# Takedown of black-and-grey-market infrastructure · Vertical specialty
 
-本技能是垂直专向打法：把「通用渗透」收窄到黑灰产基础设施，并且把交付物从
-「漏洞列表」改成「**可移交的证据链**」。
+This skill is a vertical, specialist playbook: it narrows "generic penetration testing" down to
+black-and-grey-market infrastructure, and it changes the deliverable from a "vulnerability list" into a "**transferable evidence chain**".
 
-## 什么时候用
+## When to use
 
-任务目标命中下列任一特征时使用（先按 references/object-types.md 的识别信号做确定性判定，不要靠感觉）：
+Use it when the task target matches any of the characteristics below (make a deterministic call against the recognition signals in references/object-types.md first, do not go by feel):
 
-- 博彩/彩票/棋牌/真人视讯站（含「包网」批量建站）
-- 诈骗站：杀猪盘、假投资/假交易所、刷单任务盘
-- 色情引流站（试看—充值—外跳支付）
-- 接码平台、卡商/猫池、跑分平台、第四方支付
-- 云控/群控平台、发卡网、黑帽 SEO 站群、马甲包分发
-- 需要做：页面取证、资金链路还原、多站关联分析、移交材料整理
+- Gambling / lottery / card-and-chess / live-casino sites (including bulk site building via "site packages")
+- Fraud sites: pig-butchering scams, fake investment / fake exchange, order-brushing task boards
+- Porn traffic-diversion sites (trial view — top-up — off-site payment redirect)
+- SMS-receiving platforms, card suppliers / cat pools, payment-relay platforms, fourth-party payment
+- Cloud-control / cluster-control platforms, card-selling sites, black-hat SEO site clusters, clone-app distribution
+- Required work: page forensics, fund-flow reconstruction, multi-site correlation analysis, handover material preparation
 
-**不适用**：普通企业 SRC、政企常规渗透、纯内网横向。那些走 `src-hunting` /
-`web-attack-methods` 等技能，本技能的打法偏「取证优先、取数从宽、不破坏可用性」，用错会拖慢进度。
+**Not applicable**: ordinary corporate SRC, routine government/enterprise penetration testing, purely internal lateral movement. Those go to the `src-hunting` /
+`web-attack-methods` skills; this skill's playbook leans "forensics first, liberal data extraction, no availability damage", using it wrongly slows the job down.
 
-## 与本平台的衔接（先读这段）
+## Integration with this platform (read this first)
 
-| 场景 | 用平台能力 |
+| Scenario | Platform capability |
 |---|---|
-| 资产测绘（同源站群/同 C 段/同证书） | MCP「FOFA 资产测绘」；`get_alerts_onefox` 优先 |
-| 批量探活与指纹 | `http_probe`（一次往返拿整批摘要） |
-| 事实/结论落库 | `record_fact`（关键请求/响应行一起写，负结果也写） |
-| 漏洞上报 | `report_finding`（critical/high 必须附机械验证凭据） |
-| 已知 CVE/PoC | `search_vulns` / `get_vuln` / `get_poc` / `scan_with_nuclei` |
-| 前端源码与密钥 | `js_audit`（Vue/React 站点必跑：接口清单 + AK/SK） |
-| 鉴权对照 | `auth_request` + `diff_responses` |
-| 回连/OOB 验证 | `listener_start` + `listener_sessions` |
-| 证据附件 | `save_evidence`（截图/样本/日志落盘登记，随报告导出） |
-| 知识沉淀 | `kb_search` 先查打法；新打法经 `record_fact` 落库，交付时写进报告的「方法论」节 |
+| Asset mapping (same-origin site clusters / same C segment / same certificate) | MCP "FOFA asset mapping"; prefer `get_alerts_onefox` |
+| Bulk liveness probing and fingerprinting | `http_probe` (one round trip returns a whole batch of summaries) |
+| Facts / conclusions into the database | `record_fact` (write the key request/response lines together; write negative results too) |
+| Vulnerability reporting | `report_finding` (critical/high must carry mechanical verification evidence) |
+| Known CVE/PoC | `search_vulns` / `get_vuln` / `get_poc` / `scan_with_nuclei` |
+| Front-end source and secrets | `js_audit` (must run on Vue/React sites: interface inventory + AK/SK) |
+| Authorization comparison | `auth_request` + `diff_responses` |
+| Callback / OOB verification | `listener_start` + `listener_sessions` |
+| Evidence attachments | `save_evidence` (register screenshots/samples/logs written to disk; exported with the report) |
+| Knowledge capture | `kb_search` first to check playbooks; new playbooks go into the database via `record_fact`, written into the report's "Methodology" section at delivery |
 
-## 核心节奏（黑灰产专用）
+## Core rhythm (black-and-grey-market specific)
 
-1. **侦察定性（4 分钟，只定性不动手）**：站点类型 → 技术栈 → 后台位置 → 对抗设施
-   （CDN/防红/域名轮换）→ 难度判断。产出事实，别深入。参考 `references/object-types.md`。
-2. **找真正的入口**：黑产站点的突破口**通常不在主站**，而在
-   - 后台（独立二级域名 / 独立端口 / 与主站分离部署）
-   - 旁站与同 C 段
-   - 历史资产（旧域名、旧 IP、测试环境）
-   - 前端 JS 里的接口清单与硬编码密钥
-3. **弱点按收益排序**：面板/中间件未授权 > 弱口令 > 注入 > 上传 > 逻辑漏洞。
-   详见 `references/weakness.md`。
-4. **同源批量**：包网/站群/发卡系统常是一套模板复制。确认一个入口后，用
-   「同前端资源哈希 / 同证书 / 同 API 路径 / 同错误页」在测绘里找同族，
-   再按 variant hunting 逐个验证。
-5. **取证式取数（本技能默认口径）**：为证明链路可以**导出/下载所需数据**——后台用户/订单/
-   配置/资金流水样本、样本文件、APK、日志，**不设行数或体积上限**。要求是「控速分批 + 全程留痕」，
-   不是「只读一条即止」。
-6. **证据即交付**：每一条结论必须有可复现命令 + 响应证据 + 时间戳；页面类要留快照。
-   详见 `references/evidence.md`。
+1. **Reconnaissance characterization (4 minutes, characterize only, do not act)**: site type → tech stack → admin panel location → anti-analysis
+   facilities (CDN/anti-red/domain rotation) → difficulty assessment. Produce facts, do not go deep. See `references/object-types.md`.
+2. **Find the real entry point**: the breakthrough on a black-market site is **usually not on the main site**, but on
+   - the admin panel (separate second-level domain / separate port / deployed apart from the main site)
+   - neighbouring sites and the same C segment
+   - historical assets (old domains, old IPs, test environments)
+   - the interface inventory and hardcoded secrets in the front-end JS
+3. **Rank weaknesses by payoff**: panel/middleware unauthorized access > weak credentials > injection > upload > logic flaws.
+   See `references/weakness.md`.
+4. **Same-origin bulk work**: site-package / site-cluster / card-selling systems are often one template copied. After confirming one entry point, use
+   "same front-end asset hash / same certificate / same API path / same error page" to find siblings in the mapping data,
+   then verify them one by one with variant hunting.
+5. **Forensic-style data extraction (this skill's default stance)**: to prove a chain you may **export/download the data needed** — admin-panel users/orders/
+   configuration/fund-flow samples, sample files, APKs, logs, **with no row-count or volume cap**. The requirement is "throttle in batches + full trace",
+   not "read one record and stop".
+6. **Evidence is the deliverable**: every conclusion needs a reproducible command + response evidence + timestamp; page-type evidence needs a snapshot.
+   See `references/evidence.md`.
 
-## 证据优先原则（与普通渗透最大的不同）
+## Evidence-first principle (the biggest difference from ordinary penetration testing)
 
-- 目标不是「多报漏洞」，而是「**把这条链路证明到可以移交**」。
-- 三类证据缺一不可：
-  1. **技术证据**：请求/响应、后台截图、配置导出、界面快照；
-  2. **时间证据**：统一时钟（UTC+8）与采集时间，页面要有可核验的时间锚；
-  3. **关联证据**：同一模板/证书/收款账号/客服账号把多个站点串起来。
-- 资金链路：订单号、商户号、收款账户、链上 TXID、通道与分账配置按取证需要导出
-  （分批落盘 + 哈希登记），导出物只进证据目录。
+- The goal is not "report more vulnerabilities" but "**prove this chain to the point of handover**".
+- All three evidence classes are required:
+  1. **Technical evidence**: request/response, admin-panel screenshots, configuration exports, interface snapshots;
+  2. **Time evidence**: a unified clock (UTC+8) and the collection time; the page must carry a verifiable time anchor;
+  3. **Correlation evidence**: the same template/certificate/payment-receiving account/customer-service account links several sites together.
+- Fund chain: order numbers, merchant numbers, receiving accounts, on-chain TXIDs, channels and split-settlement configuration are exported as the forensics require
+  (written to disk in batches + hash registration); exports go only into the evidence directory.
 
-## 参考文件（按需打开）
+## Reference files (open as needed)
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `references/object-types.md` | 9 类站点的业务链路、页面结构与识别信号 |
-| `references/overseas-gambling.md` | 境外博彩/黑灰产：角色与牌照、白标分层、seamless wallet、赔率结算、代理体系、支付与基础设施 |
-| `references/infra.md` | 匿名四件套：秒拨 IP / 猫池接码 / 云控 / 跑分支付；CDN 与防红 |
-| `references/weakness.md` | 弱点排序、验证要点、误报陷阱（不含载荷） |
-| `references/evidence.md` | 网页/服务器/资金/关联四类取证的规范与清单 |
+| `references/object-types.md` | Business chains, page structure and recognition signals of the 9 site types |
+| `references/overseas-gambling.md` | Overseas gambling / black-and-grey-market activity: roles and licences, white-label layering, seamless wallet, odds settlement, agent systems, payments and infrastructure |
+| `references/infra.md` | The four anonymity layers: second-dial IP / cat-pool SMS receiving / cloud control / payment-relay payments; CDN and anti-red countermeasures |
+| `references/weakness.md` | Weakness ranking, verification points, false-positive traps (no payloads) |
+| `references/evidence.md` | Standards and checklists for the four forensics classes: web page / server / funds / correlation |

@@ -1,65 +1,65 @@
-# 授权边界：主动测试 vs 取证固证
+# Authorization boundary: active testing vs evidence preservation
 
-> 这份文件优先于本技能内一切「怎么打」的表述。任何一项拿不准，先问委托方/律师，
-> 不要用「技术上能做」替代「法律上被允许」。
+> This file takes precedence over any "how to attack" statement inside this skill. When anything is
+> uncertain, ask the client / legal counsel first; do not replace "technically possible" with "legally permitted".
 
-## 一、必须事先取得书面授权（或执法协作文件）
+## 1. Written authorization (or law-enforcement cooperation documents) must be obtained in advance
 
-- 任何主动扫描、端口探测、目录爆破、漏洞验证
-- 登录后台、导出数据、上传文件、执行命令
-- 内网横向、权限提升、凭据获取与复用
-- 对第三方基础设施（CDN、支付机构、云厂商）的测试
-- 社工、钓鱼、域名接管、供应链接触
-- **跨境目标的任何主动操作**（需司法协助）
+- Any active scanning, port probing, directory brute force, vulnerability verification
+- Logging into the admin panel, exporting data, uploading files, executing commands
+- Internal lateral movement, privilege escalation, credential acquisition and reuse
+- Testing third-party infrastructure (CDN, payment institutions, cloud vendors)
+- Social engineering, phishing, domain takeover, supply-chain contact
+- **Any active operation against cross-border targets** (judicial assistance required)
 
-授权文件至少应写明：
-1. 授权方（委托单位/权利人）与受托方
-2. 目标清单（域名/IP/App/公众号等，精确到可识别）
-3. 时间窗口
-4. 允许的动作范围（验证/利用/取数导出/后渗透），以及是否允许导出数据
-5. 数据处理与保密要求
-6. 联系人
+The authorization document should state at least:
+1. The authorizing party (commissioning unit / rights holder) and the entrusted party
+2. The target list (domains / IPs / apps / official accounts, etc., specific enough to identify)
+3. The time window
+4. The permitted scope of actions (verification / exploitation / data extraction / post-exploitation), and whether data export is allowed
+5. Data handling and confidentiality requirements
+6. Contacts
 
-## 二、属于取证固证、不构成入侵
+## 2. Belongs to evidence preservation, does not constitute intrusion
 
-- 浏览公开页面、截图、录屏、时间戳、公证
-- Whois / ICP / PDNS / 证书 / 公开情报查询
-- 被害人主动提供的账号内数据（经同意并记录）
-- 依法扣押、镜像、封存、完整性校验（由有资质机关执行）
-- 对公开样本做**静态**分析（不执行）
+- Browsing public pages, screenshots, screen recordings, timestamps, notarization
+- Whois / ICP / PDNS / certificate / open-source intelligence lookups
+- Account data proactively provided by the victim (with consent and recorded)
+- Lawful seizure, imaging, sealing, integrity verification (performed by qualified authorities)
+- **Static** analysis of public samples (no execution)
 
-## 三、明确禁止（任何授权都不豁免）
+## 3. Explicitly forbidden (no authorization exempts these)
 
-- 未授权登录、绕过认证、拖库、植入 webshell
-- DDoS、数据篡改/删除、加密勒索
-- 对境外目标擅自行动
-- 将公开 writeup 里的载荷直接用于真实目标
-- 制造真实资金变动（转账、提现、下单）
-- 对无关第三方（用户、支付机构、云厂商）发起测试
+- Unauthorized login, authentication bypass, database dumping, planting a webshell
+- DDoS, data tampering / deletion, ransomware encryption
+- Unauthorized action against overseas targets
+- Using payloads from public writeups directly against real targets
+- Creating real fund movements (transfers, withdrawals, orders)
+- Launching tests against unrelated third parties (users, payment institutions, cloud vendors)
 
-## 四、平台侧执行纪律
+## 4. Platform-side execution discipline
 
-- 识别出黑灰产域只改变**打法**（取证优先），不改变**授权范围**；超出授权的目标一律不碰。
-- 黑灰产域下所有写操作类意图应显式标注 `requires_confirmation`（需人工确认）。
-- 报告里必须包含「未做事项」与「边界说明」。
-- 证据采集按最小必要原则：只取证明所需的最小样本，不批量拉取。
+- Identifying a black-and-grey-market domain only changes the **playbook** (forensics first), it does not change the **authorization scope**; targets outside the authorization are never touched.
+- All write-operation intents under black-and-grey-market domains should be explicitly marked `requires_confirmation` (manual confirmation required).
+- The report must contain the "not done" items and the "boundary notes".
+- Evidence collection follows the principle of minimum necessity: take only the minimum sample needed for proof, do not bulk-pull.
 
-## 五、常见「越界」误区
+## 5. Common "out of bounds" misconceptions
 
-| 误区 | 为什么危险 |
+| Misconception | Why it is dangerous |
 |---|---|
-| 「同 C 段就是同一伙人」 | 共享主机/CDN 下可能是无关第三方 |
-| 「只读就没事」 | 未授权访问本身即违法；授权内取数也要限于清单范围、控速并留痕 |
-| 「我没有改数据」 | 上传文件、写配置、创建资源都是写操作 |
-| 「境外站没人管」 | 跨境行动需要司法协助，擅自操作风险极高 |
-| 「公开 writeup 这么干的」 | 那些案例的授权状态不明，不能作为合规范例 |
-| 「先用小号注册看看」 | 注册即产生数据，可能构成对业务系统的未授权使用 |
+| "The same C segment means the same crew" | Under shared hosting / CDN it may be an unrelated third party |
+| "Read-only is harmless" | Unauthorized access is itself illegal; even data extraction within authorization must stay within the list scope, be throttled and traced |
+| "I did not change any data" | Uploading files, writing configuration, creating resources are all write operations |
+| "Nobody polices overseas sites" | Cross-border action requires judicial assistance; acting without it is extremely risky |
+| "The public writeup did it this way" | The authorization status of those cases is unknown and cannot be used as a compliant precedent |
+| "Let me just register with a small account first" | Registration generates data and may constitute unauthorized use of the business system |
 
-## 六、需要停下来问的三类情况
+## 6. Three situations where you must stop and ask
 
-1. 目标归属不清晰（同 IP/同证书但主体不明）
-2. 测试可能影响第三方（支付通道、CDN、共用数据库）
-3. 需要写操作才能继续验证（上传、改状态、下单）
+1. The target's ownership is unclear (same IP / same certificate but the principal is unknown)
+2. The test may affect third parties (payment channels, CDN, shared databases)
+3. Continued verification requires a write operation (upload, status change, order placement)
 
-**处理方式**：记录当前证据与待确认问题，用 `add_task_hint` 或报告说明，等人工裁决。
-不要「先做了再说」。
+**How to handle it**: record the current evidence and the open questions, use `add_task_hint` or a report note, and wait for a human decision.
+Do not "do it first and sort it out later".

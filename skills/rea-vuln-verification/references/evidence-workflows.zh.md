@@ -1,56 +1,56 @@
-# 证据、对照与验证工作流速查（rea 翻译版）
+# Evidence, cross-check and verification workflow quick reference (rea translation)
 
-> 翻译并浓缩自 morluto/rea（MIT License）`reverse-engineer-anything` 技能的
-> `references/evidence-workflows.md`（上游提交 eac728f39d5daa45654ba29363b13fe45a383973），
-> 已把 rea 的 Evidence 台账概念映射为平台的 fact/evidence 体系。原文镜像见 `references/upstream/`。
+> Translated and condensed from the `reverse-engineer-anything` skill of morluto/rea (MIT License),
+> `references/evidence-workflows.md` (upstream commit eac728f39d5daa45654ba29363b13fe45a383973);
+> the rea Evidence ledger concept has been mapped to the platform fact/evidence system. The source mirror is in `references/upstream/`.
 
-## 0. 台账概念映射
+## 0. Ledger concept mapping
 
-| rea 概念 | 平台等价 |
+| rea concept | Platform equivalent |
 |---|---|
-| Evidence record（含 evidence_id） | `save_evidence` 存档件 + `record_fact` 事实行（互链：fact 里写 evidence 路径/哈希） |
-| retained-evidence 引用 | 引用已有 fact/evidence，不复制大段内容进新意图 |
-| parent_evidence_id | 摘要型结论指向完整证据件（fact 里写清来源 evidence） |
-| Unknown 台账 | fact 的否定/未知结论（`record_fact` 一句否定结论，注明边界） |
-| Evidence bundle 导出/导入 | 任务 runDir 内证据目录 + `save_evidence` 登记；跨意图复用同一任务目录 |
-| finding ledger | `rea-vuln-verification` SKILL.md 的验证台账（待验证项清单） |
+| Evidence record (with evidence_id) | the `save_evidence` archived file + the `record_fact` fact row (cross-linked: the fact carries the evidence path/hash) |
+| retained-evidence reference | reference the existing fact/evidence, do not copy large chunks of content into a new intent |
+| parent_evidence_id | a summary-type conclusion points to the complete evidence file (the fact states the source evidence clearly) |
+| Unknown ledger | a negative/unknown conclusion as a fact (a one-sentence negative conclusion in `record_fact`, with the boundary noted) |
+| Evidence bundle export/import | the evidence directory inside the task runDir + registration with `save_evidence`; reuse the same task directory across intents |
+| finding ledger | the verification ledger of the `rea-vuln-verification` SKILL.md (the list of items to verify) |
 
-## 1. 证据引用纪律
+## 1. Evidence reference discipline
 
-- **引用，不要复制**：后续验证引用前序 fact/evidence 的 ID 与哈希，不把大段原始输出
-  粘回新意图；引用保留来源的身份/范围/局限/未知，不会把不完整事实变完整。
-- **域角色不可互换**：原生反汇编 dossier 不能替代托管字节码观察，Web 捕获不能替代
-  进程捕获——各域证据各用各的。
-- **摘要页引父证据**：从摘要/分页视图拿到的结论，引用时要挂完整来源（父证据），
-  只挂视图 ID 会丢上下文。
-- **不重跑已有的**：已存在的记录直接引用；不为了「移动记录」重跑同一个分析。
+- **Reference, do not copy**: a later verification references the ID and the hash of the earlier fact/evidence, it does not paste large chunks of raw output
+  back into a new intent; a reference preserves the identity/scope/limitations/unknowns of the source, it does not turn an incomplete fact into a complete one.
+- **Domain roles are not interchangeable**: a native disassembly dossier cannot replace a managed bytecode observation, and a Web capture cannot replace
+  a process capture — each domain's evidence is used for its own domain.
+- **A summary page references the parent evidence**: a conclusion taken from a summary/paged view must hang the complete source (the parent evidence) when it is referenced,
+  hanging only the view ID loses the context.
+- **Do not re-run what already exists**: an existing record is referenced directly; do not re-run the same analysis just to "move the record".
 
-## 2. 摘要优先与分页（大结果处理）
+## 2. Summary first and paging (handling large results)
 
-- 大清单（函数表/字符串表/成员清单）先要 `summary`（计数 + 选中行），再按问题取分页；
-- 分页取完 ≠ 全量发现：`coverage.next_offset` 只追到问题需要为止；
-  「穷尽分页」不等于「程序全貌已发现」，覆盖声明写清；
-- 客户端截断了成功结果 → 当预览看待，引用父证据取完整记录，不要解析截断 JSON 当正典。
+- For a large list (function table/string table/member list), ask for the `summary` (counts + selected rows) first, then take the pages as the question requires;
+- Paging through everything ≠ a complete discovery: `coverage.next_offset` is only chased as far as the question needs;
+  "exhausting the pages" does not mean "the whole program has been discovered", state it in the coverage declaration;
+- The client truncated a successful result → treat it as a preview, reference the parent evidence to get the complete record, do not parse the truncated JSON as the canon.
 
-## 3. 对照验证（comparison）
+## 3. Cross-check verification (comparison)
 
-- **版本/样本对照**：两侧各取同函数/同路径证据，逐条按字节/行对照；
-  配对靠显式依据（函数唯一名 + 完整字节），不靠自动猜名；
-- **静态 ↔ 运行对照**：显式映射表（静态条目 → 运行捕获）；共变不证因果；
-- **进程捕获对照**：定时差异（调度/观察者延迟）不算行为差异，显式 trace 事件才算；
-- **不配对 ≠ 增删**：单侧出现的条目不证明另一侧删除了它。
+- **Version/sample cross-check**: take the evidence of the same function/same path from both sides and compare it line by line/byte by byte;
+  the pairing relies on an explicit basis (the unique function name + the complete bytes), not on automatic name guessing;
+- **Static ↔ runtime cross-check**: an explicit mapping table (static item → runtime capture); co-variation does not prove causation;
+- **Process capture cross-check**: timing differences (scheduling/observer delay) are not behavior differences, only explicit trace events count;
+- **Not paired ≠ added/removed**: an item that appears on one side does not prove that the other side deleted it.
 
-## 4. 收口清单（每次验证结束自检）
+## 4. Wrap-up checklist (self-check at the end of every verification)
 
-1. 每条结论都标了 **观察 / 推断 / 未知** 三类之一？
-2. 每个推断都挂了支撑它的观察证据（ID/哈希）？
-3. 局限写了吗（截断、未命中、身份变化、清理未确认）？
-4. 未验证项写了吗（「未验证 + 原因」，不糊）？
-5. 需要跨会话复用的证据导出/登记了吗？
+1. Does every conclusion carry one of the three kinds **observation / inference / unknown**?
+2. Does every inference hang on the observation evidence that supports it (ID/hash)?
+3. Are the limitations written down (truncation, a miss, a change of identity, an unconfirmed cleanup)?
+4. Are the unverified items written down ("not verified + reason", no fudging)?
+5. Is the evidence that has to be reused across sessions exported/registered?
 
-## 5. 验证的最小原则
+## 5. Minimal principles of verification
 
-- 能复算的必复算（算法自己实现一遍、输入输出比对）；
-- 能实际调用的必实际调用（密钥打真接口、接口打真请求）；
-- 证明到影响层级为止（层级定义见 `pentest-verification`），不写完整利用链；
-- 差异是事实清单，动机是推断——两者分开写。
+- Whatever can be recomputed must be recomputed (implement the algorithm yourself once, compare the input and the output);
+- Whatever can actually be called must actually be called (hit the real API with the secret, hit the real request with the API);
+- Prove only up to the impact level (the level definitions are in `pentest-verification`), do not write a complete exploit chain;
+- A difference is a fact list, a motive is an inference — write the two separately.

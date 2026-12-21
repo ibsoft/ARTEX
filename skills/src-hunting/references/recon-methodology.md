@@ -1,30 +1,30 @@
 # recon-and-methodology
 
-> **测绘节奏只认** `dig-scope` §1.0.1 / §2.1：只搜**当前这一个**种子；本种子剩余活面没挖完禁止新搜。认到短表形态只打当前站，禁止拿 Morph 去全网 FOFA。优质根域只回灌，本种子挖完才搜。
+> **The recon rhythm follows only** `dig-scope` §1.0.1 / §2.1: search **only this one** seed; a new search is forbidden while the remaining live surface of this seed is not dug. Once you recognise a short table shape, only attack the current site, taking Morph to FOFA the whole internet is forbidden. High quality root domains only flow back, search only after this seed is dug.
 >
-> **全量 nuclei 不当进度。** nuclei 只在需要已知 CVE / 暴露面（actuator、swagger、已知中间件）时辅助；禁止把「全量模板扫一遍」当本站矩阵。
+> **A full nuclei run is not progress.** nuclei only assists when a known CVE / exposed surface (actuator, swagger, known middleware) is needed; treating "sweeping all templates once" as this site's matrix is forbidden.
 >
-> 调搜用 MCP `fofa`（`fofa__get_alerts`），不要自己 curl。Key 在 `~/.grok/config.toml` `[mcp_servers.fofa.env]`：主号 → backup → backup2，`fofa.py` 遇 429/820041 自动切。限流闸认 `dig-scope` §2.1.4。**禁止**把 email / key 写进本文件或对话。
+> For search queries use the MCP `fofa` (`fofa__get_alerts`), do not curl it yourself. The key is in `~/.grok/config.toml` `[mcp_servers.fofa.env]`: main account → backup → backup2, `fofa.py` switches automatically on 429/820041. The rate limit gate is `dig-scope` §2.1.4. Writing an email / key into this file or into the conversation is **forbidden**.
 
-### FOFA 最短语法（备忘，不是开场）
+### FOFA shortest syntax (a memo, not the opening)
 
 ```
-qbase64：查询语句 UTF-8 再 Base64
-fields：host,ip,port,title,server
-size：先小后翻；本种子结果可翻页，不是换种子
+qbase64: the query string in UTF-8, then Base64
+fields: host,ip,port,title,server
+size: small first, then page; the results of this seed can be paged through, that is not changing the seed
 
 domain="target.com"
 header="application/json"
 body="actuator"
 port="8080"
 server="nginx" && domain="target.com"
-cert.subject="品牌"
+cert.subject="brand"
 icon_hash="xxx"
 status_code="200"
-组合 && ；排除 !=
+combine && ; exclude !=
 ```
 
-Quake / 凤鸟只补**当前种子**缺口，不当开场必跑。语法对照与 ROI 过滤见下文各节；过滤仍服从 `dig-scope` 去废 / 去非存活 / 股权闸。
+Quake / Fengniao only fill the gaps of the **current seed**, they are not a must-run at the opening. The syntax comparison and the ROI filtering are in the sections below; the filtering still obeys `dig-scope` (drop the useless / drop the non-alive / the equity gate).
 
 # Recon and Methodology
 
@@ -220,7 +220,7 @@ https://target.com/backup.zip
 
 ## 7. ZSEANO'S TESTING METHODOLOGY
 
-> **节奏不听本节。** 自由跳 / 一种子 / 力气先砸哪认 `dig-scope` + `src-value` §1.1。本节只当：参数怎么想、错误页/旧版本/移动端 API 别漏。命令和思路仍用。
+> **The rhythm does not follow this section.** Free roaming / one seed / where to spend the effort first is `dig-scope` + `src-value` §1.1. This section is only for: how to think about parameters, do not miss the error pages / old versions / mobile API. The commands and the ideas are still used.
 
 ### Core Philosophy
 1. **Go deep on one program** rather than spread across many — learn the application thoroughly
@@ -254,7 +254,7 @@ For each input point:
 
 ## 8. BUG BOUNTY PROGRAM TRIAGE (WHERE TO SPEND TIME)
 
-> **节奏不听本节。** 自由跳种子/换站认 `dig-scope`；力气先砸哪认 `src-value` §1.1。下面 Priority 不是第二套测绘，也不是 SRC 定级。命令和参数思路仍用。
+> **The rhythm does not follow this section.** Free roaming of the seed / switching site is `dig-scope`; where to spend the effort first is `src-value` §1.1. The Priority below is not a second recon set and not the SRC severity rating. The commands and the parameter ideas are still used.
 
 ### High-Value Target Selection
 ```
@@ -279,12 +279,12 @@ Priority 5: Import/export, template rendering → XXE, SSTI
 
 ## 9. NUCLEI TEMPLATES (AUTOMATED SCANNING)
 
-全量模板扫一遍不当进度。只在已知 CVE / 暴露面需要时收窄模板。
+Sweeping all templates once is not progress. Narrow the templates only when a known CVE / exposed surface needs it.
 
-平台配了出口代理时（Bash 里 `$EGRESS_PROXY` 非空），手工 `nuclei` 命令必须带 `-proxy "$EGRESS_PROXY"`，否则直连会暴露真实 IP；`scan_with_nuclei` 已自动带，不要重复加。示例用 `${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}`：未配置代理时整段自动省略，避免空 `-proxy` 让 nuclei 报错。
+When the platform has an egress proxy configured (`$EGRESS_PROXY` is not empty in Bash), a manual `nuclei` command must carry `-proxy "$EGRESS_PROXY"`, otherwise the direct connection exposes the real IP; `scan_with_nuclei` already carries it, do not add it twice. The example uses `${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}`: when no proxy is configured the whole part is omitted automatically, avoiding an empty `-proxy` making nuclei error out.
 
 ```bash
-# 收窄：已知 CVE / 暴露面，不要当开场全量
+# Narrow: known CVE / exposed surface, do not use it as a full sweep at the opening
 nuclei -u https://target.com -t cves/ -severity critical,high ${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}
 nuclei -u https://target.com -t exposures/ ${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}
 nuclei -u https://target.com -t misconfiguration/ ${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}
@@ -298,7 +298,7 @@ cat subdomains.txt | nuclei -t exposures/ -t misconfiguration/ -o exposed.txt ${
 ## 10. COMMON MISCONFIGURATIONS (QUICK WINS)
 
 ```
-□ CORS: SRC 永久跳过（不挖不写；见 cors-vuln-report-priority）— 勿当 quick win
+□ CORS: SRC skips it permanently (do not dig it, do not write it up; see cors-vuln-report-priority) — do not treat it as a quick win
 □ S3 bucket public: curl https://target.s3.amazonaws.com/
 □ Directory listing: response contains "Index of /"
 □ .git exposed: curl https://target.com/.git/config

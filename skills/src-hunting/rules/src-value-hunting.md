@@ -1,137 +1,137 @@
-# SRC 价值导向挖洞规则（强制经验）
+# SRC value-oriented hunting rules (enforced experience)
 
-> 来源：列表注入实战复盘。  
-> 职责：保证测全常规漏洞类型、接口参数不漏，只推进真有危害的点。落不落、怎么写只认 `vuln-report-format.md`。  
-> 进站节奏（说清这摊、JS 抽钥匙、有差分面、有会话对象图、中危升链）认 `dig-scope-workflow` §4；本文件管「挖什么、每类最低探针、力气怎么分（§1.1）」。
+> Source: the practical retrospective of the list injection.  
+> Duty: make sure the common vulnerability types are all tested and no interface parameter is missed, and only push the points that really have an impact. Whether to write it and how to write it is only governed by `vuln-report-format.md`.  
+> The in-site rhythm (making this target clear, the JS key extraction, the differential surfaces, the object graph with a session, the medium severity escalation chain) follows `dig-scope-workflow` §4; this file governs "what to hunt, the minimum probe of each class, how to distribute the effort (§1.1)".
 
 ---
 
-## 1. 挖什么：真价值优先
+## 1. What to hunt: real value first
 
-有价值 = 能打到高危/严重那档：跨租户/跨用户读或写、未登录出业务敏感、低权到平台管理员、注入出他主体、完整链（跨用户写、进号、命令跑起来）。怎么分力气、进站先砸哪，只认下面 §1.1。矩阵有入口仍勾或 N/A，不删类型。
+Valuable = able to reach the high / critical tier: reading or writing across tenants / across users, obtaining sensitive business data without logging in, going from a low privilege to a platform administrator, an injection that produces another subject's data, a complete chain (writing across users, getting into an account, a command actually running). How to distribute the effort and which to hit first when entering a site is only governed by §1.1 below. When the matrix has an entry point, still check it off or mark it N/A, do not delete a type.
 
-**「管理员」语义（易误读，务必记准）：**
-- 用户说注意「管理员」= 盯 **官方/平台级管理员权限** 是否可到，以及提权链
-- **不是**「当前是租户 ADMIN 所以能看的都不算洞」
-- 租户 ADMIN 是**跳板视角**：用本租户基线（如会话 total=2）对比注入/越权后是否变成海量/他租户
+**The meaning of "administrator" (easily misread, be sure to get it right):**
+- The user says to watch the "administrator" = watch whether the **official / platform-level administrator privileges** are reachable, and the privilege escalation chain
+- It is **not** "the current account is a tenant ADMIN so everything it can read does not count as a vulnerability"
+- A tenant ADMIN is a **springboard perspective**: use the baseline of your own tenant (such as the session total=2) to compare whether after the injection / unauthorized access it becomes massive / another tenant
 
-### 1.1 力气怎么分（先打更容易高危/严重的）
+### 1.1 How to distribute the effort (hit first what is more easily high / critical)
 
-不删类型、不加第五件套、**XSS 与注入/SSRF/RCE 同等催**。进站顺序认 `dig-scope` §4；本表只管力气先砸哪。
+Do not delete a type, do not add a fifth core technique, **XSS is pushed just as hard as injection / SSRF / RCE**. The order of entering the site follows `dig-scope` §4; this table only governs where the effort goes first.
 
-| 先打 | 说明 |
+| Hit first | Description |
 |------|------|
-| 未登录出他人/他主体 | 不登录出名单/详情/附件。**未授权通了再换 id（不限字段名）**（`dig-scope` §4.2.3）。文件通道开了转业务，别停在能传能下 |
-| 认证接管 | 发会话 / 重置 / 改绑 / 换票；进号或改密才算（`dig-scope` §4.2.2） |
-| 换 id（不限字段名） | 没号：未授权通了再换。有号：带着会话换（`dig-scope` §4.2.3）。他主体出现算打穿 |
-| 有号写/逻辑 | 加 `role`、改金额/状态、跳审核、券/库存并发；盯租户身份能不能到**平台/官方**管理员 |
-| 四件套全硬 | 有条数/回显打注入；会拉网址打 SSRF；有回显/能存打 XSS；有命令/模板跟 RCE。注入要出他主体或稳定差分 |
-| JS 钥匙 | 盐、硬编码钥、演示号 |
+| Getting another person / another subject's data without logging in | A list / details / attachments that come out without logging in. **Once the unauthorized access works, swap the id (no restriction on the field name)** (`dig-scope` §4.2.3). When the file channel is open, switch to the business; do not stop at being able to upload and download |
+| Authentication takeover | Sending a session / reset / rebinding / ticket swap; only getting into an account or changing a password counts (`dig-scope` §4.2.2) |
+| Swapping the id (no restriction on the field name) | Without an account: once the unauthorized access works, then swap. With an account: swap while carrying the session (`dig-scope` §4.2.3). Another subject appearing counts as breaking through |
+| Writing / logic with an account | Adding `role`, changing the amount / status, skipping the review, coupon / stock concurrency; watch whether the tenant identity can reach the **platform / official** administrator |
+| All four core techniques hard | Inject where there is a count / echo, SSRF where a URL is fetched, XSS where there is an echo / a writable spot, RCE where there is a command / template; the injection must produce another subject's data or a stable difference |
+| The JS keys | The salt, the hardcoded key, the demo account |
 
-**没号：** 未授权通了再换 id（不限字段名）→ 认证口 → JS 钥匙 → 有差分面的四件套（含 XSS）。  
-**有号：** 带着会话换 id（不限字段名）→ 加字段/跳步/钱 → 四件套打在这些已经出数的业务参上（含 XSS）。
+**Without an account:** once the unauthorized access works, swap the id (no restriction on the field name) → the authentication endpoints → the JS keys → the four core techniques on the differential surfaces (including XSS).  
+**With an account:** swap the id while carrying the session (no restriction on the field name) → add a field / skip a step / the money → fire the four core techniques at those business parameters that already produced data (including XSS).  
 
-**有入口仍测，不当主业：** 只害自己的 CSRF（跨用户写成功仍跟）、能传能下没链、登录框弱口令。  
-**清单里已经有的** GraphQL / 上传 / XML / WebSocket / XXE / 反序列化：本站打完或写 N/A，只是不插到换 id、接管前面。不是每站去找这些口；扒出来了不许装没看见。
-
----
-
-## 2. 挖到这些别停在半截（测法）
-
-落不落、标几级只认 `vuln-report-format.md`。这里只说怎么继续挖：
-
-- 文件通道开了 → 立刻转业务 API、可执行/路径/SSRF 链  
-- 发码接口通了 → 跟认证链：回包有没有码、码绑不绑号、重置换不换用户（`dig-scope` §4.2.2）  
-- 滑块过了 / 能试密 → 表单壳停，打空密、跳步、重置、改绑  
-- DSN/配置只有 host、没账密 → 继续找完整凭据；有账密/AKSK 当钥匙打：假值对照证明生产认，认钥枪须带出身份或列表，再打不影响线上的只读例（第一枪已带出则换另一类只读）。人账号出会话后同样打只读例，定级认 format。证伪当没钥。抄到就停手交报告 = 禁止。手机号加解密钥不当钥匙（落不落认 format）  
-- CORS **不挖**（见 `cors-vuln-report-priority.md`）  
-- 本职可读、公开静态、接口 200 有 JSON → 转跨用户/注入/提权  
-- 回包里冒出 id / 下载地址 / token / 内部 host → 进本站队列再打（`dig-scope` §4.1.3）  
-- **中危落了先升链再换站**：同一对象还没走到写 / 跨用户 / 接管 / 可执行，先跟（`dig-scope` §4.3）  
-
-## 2.2 挖洞偏好禁令（永久）
-
-- **禁止**挖 CORS  
-- **禁止**把会话精力钉在未授权读/同构列表上，连续多日不碰 **注入 / SSRF / XSS / RCE**（细则见 `dig-scope-workflow` §4.2.1）。
-- **必须**按 §3 类型矩阵推进：未授权、越权/IDOR（有会话与四件套同硬，见 `dig-scope` §4.2.3）、注入、SSRF、RCE 链、凭证泄露、弱口令（中间件裸默认口；**登录表单弱口令不当必做**，见 `dig-scope` §4.1.1；**JS/页里演示号当钥匙**）、敏感路径、XSS、上传、穿越、CSRF、提权、逻辑、**认证/任意登录/接管**（见 `dig-scope` §4.2.2）——**各种都要挖**（与 `dig-scope-workflow` §4.2 并集；**不含 CORS**）。
-- 未授权读出一批后 → **立刻**对同批接口跑完 §3 注入参数表 + SSRF URL 参 + XSS 回显/存储 + RCE Sink（见 dig-scope §4.2.1，打在有差分面上）；禁止未授权写完就换站且四件套零 payload。
-- 有会话后禁止只喷 `'`：对象图 / 换 id / 加字段 / 跳步 按 `dig-scope` §4.2.3。
+**Still test them when there is an entry point, but do not make them the main business:** the CSRF that only harms yourself (follow it up when the write across users succeeds), being able to upload and download without a chain, the weak password on the login form.  
+**The GraphQL / upload / XML / WebSocket / XXE / deserialization entries that are already in the checklist:** test them on this site or write N/A, they are just not inserted before the id swap and the takeover. You do not look for these endpoints on every site; once they are dug out you may not pretend you did not see them.
 
 ---
 
-## 3. 测全：类型矩阵（每轮目标至少过一遍）
+## 2. Do not stop halfway when you dig these out (test methods)
 
-对当前目标接口清单，按类型勾选，**不能只测信息泄露**。  
-进站顺序认 `dig-scope-workflow` §4（先说清这摊，再抽钥匙、建清单、再测；本轮完成换站）。
+Whether to write it and which severity to label it with is only governed by `vuln-report-format.md`. Here it only says how to keep digging:
 
-| 类型 | 探针要求（有入口就打完；无入口 N/A+原因） |
+- The file channel is open → immediately switch to the business API, the executable / path / SSRF chain  
+- The code sending interface works → follow the authentication chain: does the response carry a code, is the code bound to an account, does the reset swap the user (`dig-scope` §4.2.2)  
+- The slider is passed / the password attempts work → stop at the form shell, attack the empty password, the skipped step, the reset, the rebinding  
+- A DSN / configuration with only a host and no account / password → keep looking for the complete credentials; with an account / password or an AKSK, use it as a key: a dummy-value comparison proves that production accepts it, the key-identification shot must bring out an identity or a list, and then run a read-only example that does not affect production (if the first shot already brought something out, use another kind of read-only). After a person's account yields a session, run a read-only example the same way, the rating follows the format. Disproving it means treating it as no key. Stopping as soon as you copied it and handing in the report = forbidden. A phone number plus a decryption key is not treated as a key (whether to write it follows the format)  
+- CORS is **not hunted** (see `cors-vuln-report-priority.md`)  
+- Readable within your own job, public static content, an interface 200 with JSON → switch to across users / injection / privilege escalation  
+- An id / download URL / token / internal host shows up in the response → put it into this site's queue and attack it (`dig-scope` §4.1.3)  
+- **A medium severity finding is filed: escalate the chain first, then switch sites**: as long as the same object has not reached the write / across users / the takeover / the executable, follow it first (`dig-scope` §4.3)  
+
+## 2.2 Hunting preference prohibitions (permanent)
+
+- **Forbidden** to hunt CORS  
+- **Forbidden** to pin the session effort on the unauthorized read / the isomorphic list and not touch **injection / SSRF / XSS / RCE** for days in a row (the details are in `dig-scope-workflow` §4.2.1).
+- **Must** advance according to the type matrix of §3: unauthorized access, unauthorized access / IDOR (with a session it is as hard as the four core techniques, see `dig-scope` §4.2.3), injection, SSRF, the RCE chain, credential leaks, weak passwords (the bare default passwords of middleware; **a weak password on the login form is not a must-do**, see `dig-scope` §4.1.1; **the demo account in the JS / on the page counts as a key**), sensitive paths, XSS, upload, traversal, CSRF, privilege escalation, logic, **authentication / arbitrary login / takeover** (see `dig-scope` §4.2.2) — **every kind must be hunted** (the union with `dig-scope-workflow` §4.2; **CORS is not included**).
+- After a batch of unauthorized reads comes out → **immediately** run the §3 injection parameter table + the SSRF URL parameters + the XSS echo / storage + the RCE sink on the same batch of interfaces (see dig-scope §4.2.1, fired on the differential surfaces); finishing the unauthorized write and then switching sites with zero payloads for the four core techniques is forbidden.
+- After there is a session, only spraying `'` is forbidden: the object graph / swapping the id / adding a field / skipping a step, per `dig-scope` §4.2.3.
+
+---
+
+## 3. Test it all: the type matrix (go through it at least once per round)
+
+For the interface checklist of the current target, check off by type, **you cannot only test the information leaks**.  
+The order of entering the site follows `dig-scope-workflow` §4 (first make this target clear, then extract the keys, build the checklist, and only then test; when the round is done, switch sites).  
+
+| Type | Probe requirement (when there is an entry point, finish it; when there is none, N/A + the reason) |
 |------|----------|
-| 未授权 | 关键读/写 `credentials:omit`。通了再换 id（见下行） |
-| 越权/IDOR | **有入口打完。** 没号：未授权通了再换 id。有号：基线 → 邻号 / 回包里抄的 id / `0`/`-1`/空 → 附件导出，见 `dig-scope` §4.2.3。不为第二号停工。 |
-| 注入 | 能看出条数变、内容变、或会去拉一个网址的口：上面 **每个** 查询/过滤/排序/关键字参数都测（基线 → 探针 → 差分，详见 §4）。只回「请登录」、没有业务字段 → 整段 N/A，不要挨个丢 `'`。空列表 / 报错 / 超时不是请登录，对照见 `dig-scope` §4.1.2；没差分就停。**按栈选探针**：JSON/Mongo 打操作符；搜索框打 ES 或列表 OR+total；Java 打 HQL/SpEL；有模板打 SSTI；SQL 面仍走 `'`/布尔/延时/WAF 编码。被拦了换位置（query/json/header/path）。用户名/密码框不是业务参；登录接口上的 `tenant` / `corpId` / `moduleId` 有就打（`dig-scope` §4.1.1）。 |
-| SSRF | 全部 URL/回调/webhook/file/fetch/import/preview/proxy 参：内网/元数据/外带 |
-| RCE / 代码执行链 | 命令/表达式/模板/反序列化/危险上传等 Sink 跟到执行或证伪 |
-| 凭证/密钥泄露 | 抄到 token/AKSK/私钥/连接串后：假值对照，认钥枪须带出身份或列表，再打不影响线上的只读例。人登录后台出会话定级认 format。占位/过期/真假同一句、调不到验钥口、手机号加解密钥 → N/A（不写，认 format）。 |
-| 弱口令 / 默认口 | 中间件/组件裸默认口可一眼；打到真进会话。登录表单弱口令不当必做（`dig-scope` §4.1.1）。**JS/页里写死的演示号、测试租户当钥匙用。** |
-| 敏感路径 | Swagger/Actuator/debug/heapdump/env 等；有没有密钥接着挖 |
-| XSS | 反射（参数回显打标签/事件）+ 存储（可写点再读回）；结合是否无登录可读 |
-| 上传 | 类型绕过、路径、可执行/SSRF 链；别停在能传能下 |
-| 穿越 | fileKey/path/filename |
-| CSRF/鉴权参数 | 无 ctoken / 坏 ctoken + Cookie 属性；写操作是否成功 |
-| 提权 / 逻辑 | **有入口打完，密度对齐注入。** 写接口加 `role` / `isAdmin` / `amount` / `status` / `vip`（只改能改回去的）；多步流程跳步；钱/券/库存改小、改负、改小数；领取/审核看见就并发一枪。没有这类口 → N/A。有会话时见 `dig-scope` §4.2.3。 |
-| 认证 / 任意登录 / 接管 | 清单有发会话 / 重置 / 改绑 / 换票 / 2FA → 按 `dig-scope` §4.2.2 勾完。用户名/密码框不当四件套 |
-| CORS | **N/A · 不挖** |
-| 其它现场面 | 矩阵未点名的现场面照样测；认证口走上一行 |
+| Unauthorized access | The key read / write with `credentials:omit`. Once it works, swap the id (see the row below) |
+| Unauthorized access / IDOR | **When there is an entry point, finish it.** Without an account: once the unauthorized access works, swap the id. With an account: baseline → neighbouring id / an id copied from the response / `0` / `-1` / empty → the attachment export, see `dig-scope` §4.2.3. Do not stop working for a second id. |
+| Injection | An endpoint where you can see the count change, the content change, or that fetches a URL: test **every** query / filter / sort / keyword parameter above (baseline → probe → difference, the details are in §4). Only "please log in" with no business field → the whole section is N/A, do not throw `'` at them one by one. An empty list / an error / a timeout is not a "please log in", the comparison is in `dig-scope` §4.1.2; if there is no difference, stop. **Choose the probe by the stack**: JSON/Mongo → the operators; the search box → ES or a list OR+total; Java → HQL/SpEL; a template → SSTI; the SQL surface still goes through `'` / boolean / time delay / the WAF encoding. When it is blocked, change the position (query/json/header/path). The username / password box is not a business parameter; a `tenant` / `corpId` / `moduleId` on the login interface is tested when it exists (`dig-scope` §4.1.1). |
+| SSRF | All the URL / callback / webhook / file / fetch / import / preview / proxy parameters: the intranet / the metadata / the exfiltration |
+| RCE / code execution chain | Follow the sinks such as command / expression / template / deserialization / dangerous upload until the execution or the disproof |
+| Credential / key leak | After copying a token / AKSK / private key / connection string: a dummy-value comparison, the key-identification shot must bring out an identity or a list, and then run a read-only example that does not affect production. When a person's login into the backend yields a session, the rating follows the format. Placeholder / expired / true and false in the same sentence, an unreachable key verification endpoint, a phone number plus a decryption key → N/A (do not write it, the format decides) |
+| Weak password / default password | The bare default passwords of middleware / components are recognizable at a glance; attack until you really get into a session. A weak password on the login form is not a must-do (`dig-scope` §4.1.1). **Use the demo account or the test tenant hardcoded in the JS / on the page as a key.** |
+| Sensitive paths | Swagger / Actuator / debug / heapdump / env and the like; whether there are keys, keep digging |
+| XSS | Reflected (echo the parameter back with a tag / an event) + stored (a writable spot and then read it back); combine it with whether it is readable without logging in |
+| Upload | Type bypass, the path, the executable / SSRF chain; do not stop at being able to upload and download |
+| Traversal | fileKey/path/filename |
+| CSRF / authorization parameters | No ctoken / a bad ctoken + the Cookie attributes; whether the write operation succeeds |
+| Privilege escalation / logic | **When there is an entry point, finish it, the density matches the injection.** On the write interface add `role` / `isAdmin` / `amount` / `status` / `vip` (only change what can be changed back); skip a step in a multi-step flow; make the money / coupon / stock smaller, negative, a decimal; if you see a claim / review, fire one concurrent shot. Without such an endpoint → N/A. With a session see `dig-scope` §4.2.3. |
+| Authentication / arbitrary login / takeover | When the checklist has session sending / reset / rebinding / ticket swap / 2FA → finish them per `dig-scope` §4.2.2. The username / password box is not one of the four core techniques |
+| CORS | **N/A · not hunted** |
+| The other on-site surfaces | The on-site surfaces that the matrix does not name are still tested; the authentication endpoints follow the row above |
 
 ---
 
-## 4. 接口与参数：禁止漏字段
+## 4. Interfaces and parameters: no field may be missed
 
-1. 打开真实页面 → 抓**完整**请求（query + body）
-2. 列出全部 filter/id 字段，**短枚举字段也要测**（如 `vote`、`answerType`、`status`）
-3. 有差分面的口上，每个过滤参最低矩阵（只回「请登录」的口不在此列；用户名/密码框不是业务参，见 §3、`dig-scope` §4.1.1）：
-   - 正常值 / 空 / 非法值
-   - 按栈选探针：SQL 面 `'` / 布尔；JSON 面操作符；搜索框 ES/OR+total；Java HQL/SpEL；有模板 SSTI
-   - 延时（按库型）
-   - WAF 编码：`%0a` `%0d` 双写 注释 大小写 混用；**还要换位置**（query / json / header / path）
-4. **差分是硬证据**：本租户基线 total/条数 vs payload 后 total/他主体字段
+1. Open the real page → capture the **complete** request (query + body)
+2. List all the filter / id fields, **the short enum fields must be tested too** (such as `vote`, `answerType`, `status`)
+3. On the endpoints with a differential surface, the minimum matrix for every filter parameter (the endpoints that only return "please log in" are not in this list; the username / password box is not a business parameter, see §3 and `dig-scope` §4.1.1):
+   - A normal value / empty / an illegal value
+   - Choose the probe by the stack: the SQL surface `'` / boolean; the JSON surface the operators; the search box ES/OR+total; Java HQL/SpEL; a template SSTI
+   - Time delay (by the database type)
+   - The WAF encoding: `%0a` `%0d` double writing comments case mixing; **and change the position** (query / json / header / path)
+4. **The difference is hard evidence**: the baseline total / count of your own tenant vs the total / the other subject's fields after the payload
 
-**教训实例（列表筛选项）：**
-- `vote`：用户提示存在注入；当前多 405，可能已修，仍要回归
-- `keyword=1%0aor%0a1`：WAF 可绕，total 从 2 → 数千万级，跨租户元数据 → **真 SRC 点**
-- 漏测原因：只验「有没有数据」，没做「全参数注入矩阵」
-
----
-
-## 5. 执行节奏
-
-1. **资产齐套**：域名、登录态、菜单路由、JS 抽 API（含盐/密文 id/hidden 路由/演示号）、真实请求参数表；回包里的 id/url 补进清单  
-2. **价值排序**：按 §1.1 力气先打未登录他主体 / 认证接管 / 换 id / 四件套（含 XSS）；信息泄露后置且降级表述  
-3. **类型扫全 + 参数扫全**（有差分面优先）；新接口入队即测；有会话先对象图再喷参；CSRF/能传能下/登录框弱口令不当主业  
-4. **只留可复核证据**（请求、差分表、关键字段）；不堆无效「收获」  
-5. 打成了按 `vuln-report-format` 落盘；中危同一对象先升链；dig 不替代正文
+**Lesson example (a list filter field):**
+- `vote`: the user reports that there is an injection; it currently returns 405 more often, it may already be fixed, but it must still be regression tested
+- `keyword=1%0aor%0a1`: the WAF can be bypassed, the total goes from 2 → to the tens of millions, the cross-tenant metadata → **a real SRC finding**
+- The reason it was missed: only checking "whether there is data", without doing the "all-parameter injection matrix"
 
 ---
 
-## 6. 自检（交结论前）
+## 5. Execution rhythm
 
-- [ ] 有差分面的口上，是否每个 filter 参数都做过注入/越权差分？只回「请登录」的有没有误喷？  
-- [ ] 未授权是否用 omit 测过（业务接口）？  
-- [ ] 跨租户/他用户是否测过（不是只测本租户 ADMIN 可读）？单号是否用回包/列表里的 id，而不是放弃？  
-- [ ] 有会话时对象图 / 换 id / 加字段 / 跳步是否打了（`dig-scope` §4.2.3）？  
-- [ ] 上传是否跟到可执行/SSRF/业务越权，没停在能传能下？  
-- [ ] 发码/滑块之后认证链是否按 `dig-scope` §4.2.2 打过？  
-- [ ] 「管理员」是否误判成「权限内不算洞」？  
-- [ ] WAF 405 后是否换编码/换参数位置再试？注入是否按栈选了探针？  
-- [ ] **有无误挖 CORS？**（不挖）
-- [ ] **本轮是否偏科只挖未授权读？** 是否每个 path 喷 `'` 充四件套勾完？  
-- [ ] **注入**：有差分面的查询/过滤参数是否做过基线+探针+差分？  
-- [ ] **SSRF / XSS / RCE**：URL 类参、回显/存储点、exec 类 Sink 是否真打过或 N/A+原因？有无连日空窗？  
-- [ ] 中危落了同一对象有没有先升链？回包线索有没有进清单？  
-- [ ] 抄到的凭证是否假值对照、认钥枪带出身份或列表，并有不影响线上的只读例？有没有把手机号加解密钥当洞写？人账号进号有没有只读例？  
+1. **The assets are complete**: the domains, the login state, the menu routes, the APIs extracted from the JS (including the salt / the encrypted id / the hidden routes / the demo account), the real request parameter table; the id / url in the response are added to the checklist  
+2. **Value ordering**: per §1.1 put the effort first on the other subject without logging in / the authentication takeover / the id swap / the four core techniques (including XSS); the information leak comes last and is stated in a downgraded way  
+3. **Sweep all the types + all the parameters** (the differential surfaces first); a new interface is tested as soon as it enters the queue; with a session do the object graph first and only then spray the parameters; the CSRF / being able to upload and download / the weak password on the login form are not the main business  
+4. **Keep only the reviewable evidence** (the requests, the difference tables, the key fields); do not pile up meaningless "gains"  
+5. When you break through, file it to disk per `vuln-report-format`; for a medium severity on the same object, escalate the chain first; dig does not replace the body
 
 ---
 
-## 7. 一句话
+## 6. Self-check (before delivering the conclusion)
 
-**测全类型与全参数；力气按 §1.1 先打更容易高危/严重的（未登录他主体 / 接管 / 换 id / 四件套含 XSS）；四件套打在有差分面上、按栈选探针；有会话则越权/逻辑与四件套同硬；认证口按 `dig-scope` §4.2.2 勾；CORS 不挖；用基线差分证明跨权/注入。中危先升链。落不落只认 `vuln-report-format`。**
+- [ ] On the endpoints with a differential surface, was the injection / unauthorized access difference done for every filter parameter? Were the endpoints that only return "please log in" sprayed by mistake?  
+- [ ] Was the unauthorized access tested with omit (the business interfaces)?  
+- [ ] Was the cross-tenant / other user tested (not only what the tenant ADMIN of your own tenant can read)? Was a single id tried with the id from the response / the list instead of giving up?  
+- [ ] With a session, were the object graph / the id swap / adding a field / skipping a step attacked (`dig-scope` §4.2.3)?  
+- [ ] Was the upload followed to the executable / SSRF / business unauthorized access, not stopping at being able to upload and download?  
+- [ ] After the code sending / the slider, was the authentication chain attacked per `dig-scope` §4.2.2?  
+- [ ] Was the "administrator" misjudged as "within the permissions it does not count as a vulnerability"?  
+- [ ] After the WAF 405, did you change the encoding / the parameter position and try again? Was the probe chosen by the stack for the injection?  
+- [ ] **Was CORS hunted by mistake?** (it is not hunted)
+- [ ] **Did this round favour one class and only hunt the unauthorized read?** Was every path sprayed with `'` to tick off the four core techniques?  
+- [ ] **Injection**: were the query / filter parameters with a differential surface done with baseline + probe + difference?  
+- [ ] **SSRF / XSS / RCE**: were the URL-type parameters, the echo / storage spots and the exec-type sinks really attacked, or N/A + the reason? Were there days in a row with nothing?  
+- [ ] When a medium severity was filed on the same object, was the chain escalated first? Did the leads from the response enter the checklist?  
+- [ ] Were the copied credentials verified with a dummy value, did the key-identification shot bring out an identity or a list, and is there a read-only example that does not affect production? Was a phone number plus a decryption key written up as a vulnerability? After getting into an account with a person's account, is there a read-only example?  
+
+---
+
+## 7. In one sentence
+
+**Test all the types and all the parameters; distribute the effort per §1.1 and hit first what is more easily high / critical (the other subject without logging in / the takeover / the id swap / the four core techniques including XSS); fire the four core techniques on the differential surfaces and choose the probe by the stack; with a session the unauthorized access / logic is just as hard as the four core techniques; tick off the authentication endpoints per `dig-scope` §4.2.2; CORS is not hunted; use the baseline difference to prove the cross-tenant access / the injection. A medium severity escalates the chain first. Whether to write it is only governed by `vuln-report-format`.**

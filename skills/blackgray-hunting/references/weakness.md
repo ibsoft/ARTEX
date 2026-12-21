@@ -1,87 +1,87 @@
-# 弱点排序与验证要点（不含载荷）
+# Weakness ranking and verification points (no payloads)
 
-> 黑产站点的技术栈与普通企业站高度重叠，但**收益排序不同**：面板/中间件未授权
-> 往往一步到底，逻辑漏洞在资金场景危害最大。本文给「怎么判断、验证到什么程度」，
-> 不给可执行 payload——具体命令按目标现场判断，并遵守授权范围。
+> The tech stack of black-market sites overlaps heavily with ordinary corporate sites, but the **payoff ranking differs**: panel/middleware
+> unauthorized access often goes all the way in one step, while logic flaws cause the most damage in money scenarios. This file gives "how to judge and how far to verify",
+> it does not give runnable payloads — choose the concrete command by the target at hand and stay inside the authorization scope.
 >
-> **本技能口径（v0.6）**：验证到「能利用」就继续往下取数固证，**不设导出量上限**。
-> 唯一不可逾越：不破坏生产可用性、不制造资金变动、不横向到非授权目标、不植入持久化后门。
+> **This skill's stance (v0.6)**: once verified to "exploitable", continue downwards to extract data and preserve it, **with no export volume cap**.
+> The only inviolable rules: do not damage production availability, do not create fund movements, do not move laterally to unauthorized targets, do not plant persistent backdoors.
 
-## 收益排序（先打上面的）
+## Payoff ranking (attack the top first)
 
-| 序 | 类别 | 典型位置 | 为什么优先 |
+| No. | Category | Typical location | Why it comes first |
 |---|---|---|---|
-| 1 | 面板/中间件未授权 | 宝塔类面板、phpMyAdmin、Redis、Elasticsearch、MinIO、Swagger、Actuator、Nacos、Druid | 一步拿数据/拿命令，不依赖业务逻辑 |
-| 2 | 弱口令 | 后台登录、数据库、SSH、面板 | 黑产运营方安全习惯差，复用率高 |
-| 3 | 注入 | 登录框、搜索、订单查询、报表筛选 | 可直达数据库；堆叠注入可能进一步拿命令 |
-| 4 | 文件上传 / 任意文件读取 | 编辑器、头像、附件、备份/日志下载 | 常与源码泄露、配置泄露连成链 |
-| 5 | 逻辑漏洞 | 金额/数量篡改、提现审核、支付回调、订单状态机 | **资金场景危害最高**，验证时只用最小金额 |
-| 6 | 越权 | 后台接口只校验登录不校验归属 | 水平越权可读他人数据，是批量取数的主要入口 |
-| 7 | 硬编码密钥 | JS 包、APK、配置文件、源码 | 云 AK/SK 可横移到整片云资产 |
-| 8 | 源码/配置泄露 | `.git`、`.svn`、`.env`、备份包、编辑器备份 | 拿到密钥与后台路径，等于拿到地图 |
+| 1 | Panel/middleware unauthorized access | BT-style panels, phpMyAdmin, Redis, Elasticsearch, MinIO, Swagger, Actuator, Nacos, Druid | One step gets data or a command, no dependency on business logic |
+| 2 | Weak credentials | Admin login, database, SSH, panel | Black-market operators have poor security habits, high reuse |
+| 3 | Injection | Login form, search, order query, report filters | Can reach the database directly; stacked injection may go further to a command |
+| 4 | File upload / arbitrary file read | Editors, avatars, attachments, backup/log download | Often chains into source-code and config leaks |
+| 5 | Logic flaws | Amount/quantity tampering, withdrawal review, payment callback, order state machine | **Most damaging in money scenarios**, verify with the minimum amount only |
+| 6 | Unauthorized access | Admin APIs that check login but not ownership | Horizontal unauthorized access can read others' data, the main entry for bulk extraction |
+| 7 | Hardcoded secrets | JS bundles, APKs, config files, source code | Cloud AK/SK can pivot to an entire cloud asset range |
+| 8 | Source/config leak | `.git`, `.svn`, `.env`, backup archives, editor backups | Getting keys and admin paths is getting the map |
 
-## 各类验证要点
+## Verification points by category
 
-### 面板与中间件未授权
-- 判断：端口/路径存在 + 无需凭据即可读到数据或执行操作。
-- 验证后：**可导出**库名/表结构/配置/样本数据用于固证，分批落盘并登记哈希。
-- 禁止：写入 key、删库、改配置、执行破坏性命令、加密文件。
-- 记录：请求、响应关键行、时间、来源 IP（用于证明是本次取证）。
+### Panel and middleware unauthorized access
+- Judgement: the port/path exists + data can be read or an action executed without credentials.
+- After verification: database names / table structures / config / sample data **may be exported** for evidence preservation, written to disk in batches with hashes registered.
+- Forbidden: writing keys, dropping databases, changing config, running destructive commands, encrypting files.
+- Record: the request, key response lines, the time, the source IP (to prove it belongs to this collection).
 
-### 弱口令
-- 判断：允许登录且账号属于目标自身（不是第三方）。
-- 验证后：登录成功后可按取证需要**导出后台数据**（用户/订单/通道/日志），分批控速。
-- 禁止：修改密码、添加账号（防自锁）、删除或篡改数据。
-- 注意：撞库字典只用于授权目标；**不要把别处拿到的凭据用于本目标**，除非明确关联。
+### Weak credentials
+- Judgement: login is allowed and the account belongs to the target itself (not a third party).
+- After verification: once logged in, admin-panel data (users / orders / channels / logs) may be **exported** as the forensics require, throttled in batches.
+- Forbidden: changing passwords, adding accounts (avoid locking yourself out), deleting or tampering with data.
+- Note: credential-stuffing wordlists are only for authorized targets; **do not use credentials obtained elsewhere against this target** unless clearly linked.
 
-### 注入类
-- 判断：输入影响查询结构（布尔/时间/报错差异），而非仅仅是回显变化。
-- 验证后：**可拖取证明所需的数据**（库表结构、样本行），分批导出、控速，避免把库拖死。
-- 禁止：写文件、提权、`xp_cmdshell`、删表、锁表、长时间全量扫描。
-- 注意：黑产站点常有 WAF；WAF 拦截不是「无漏洞」，换编码/换位置再判一次。
+### Injection
+- Judgement: the input affects the query structure (boolean / time / error differences), not merely the echoed output.
+- After verification: **the data needed for proof may be pulled** (database and table structures, sample rows), exported in batches and throttled, to avoid dragging the database down.
+- Forbidden: writing files, privilege escalation, `xp_cmdshell`, dropping tables, locking tables, long full-table scans.
+- Note: black-market sites often have a WAF; a WAF block is not "no vulnerability", change the encoding / position and judge again.
 
-### 文件上传 / 文件读取
-- 判断：能上传并访问，或能读取非预期路径。
-- 验证后：上传一个**无害标记文件**确认可写；可读的非预期文件**可导出**作为证据
-  （配置、密钥、日志、源码）；敏感文件导出后按最小必要脱敏。
-- 禁止：业务 webshell 持久化、覆盖业务文件、对生产文件做删改。
+### File upload / file read
+- Judgement: you can upload and then access the file, or you can read unexpected paths.
+- After verification: upload a **harmless marker file** to confirm writability; readable unexpected files **may be exported** as evidence
+  (config, keys, logs, source code); mask exported sensitive files to the minimum necessary.
+- Forbidden: business webshell persistence, overwriting business files, deleting or modifying production files.
 
-### 逻辑漏洞（资金类）
-- 判断：金额/数量/状态可被客户端影响，且服务端未校验。
-- 验证到：**用最小金额、最小数量**证明校验缺失（例如 0.01 或 1 单位），
-  并立即停止，不重复下单；验证后可导出订单/流水数据作为证据。
-- 禁止：提现、转账、批量下单、制造真实资金损失、干扰他人订单。
-- 记录：请求/响应、订单号、时间；**不要**把真实收款账户写进报告（除非执法需要）。
+### Logic flaws (money-related)
+- Judgement: amount / quantity / status can be influenced by the client and the server does not validate it.
+- Verify to: **with the minimum amount and the minimum quantity** prove the missing validation (for example 0.01 or 1 unit),
+  and stop immediately, do not repeat the order; after verification order / transaction data may be exported as evidence.
+- Forbidden: withdrawal, transfer, bulk ordering, creating real financial loss, interfering with others' orders.
+- Record: request/response, order number, time; **do not** write real receiving accounts into the report (unless law enforcement requires it).
 
-### 越权
-- 判断：换 `uid/orderId` 等标识后能读到本不属于当前身份的数据。
-- 验证后：可**导出样本与整表结构**用于固证（分批、登记哈希）；导出物只落证据目录。
-- 禁止：把导出的数据用于二次业务操作（下单/改资料/发消息）；遍历时控速，避免打满。
-- 记录：两个身份的请求对照（`diff_responses` 可直接用）。
+### Unauthorized access
+- Judgement: after swapping identifiers such as `uid/orderId` you can read data that does not belong to the current identity.
+- After verification: **samples and whole table structures may be exported** for evidence preservation (in batches, hashes registered); exports only go into the evidence directory.
+- Forbidden: using exported data for further business operations (ordering / editing profiles / sending messages); throttle enumeration to avoid saturating the target.
+- Record: the request comparison of the two identities (`diff_responses` can be used directly).
 
-### 硬编码密钥 / 源码泄露
-- 判断：密钥真实有效（不是示例值）。
-- 验证后：**可列举并导出**权限范围内的配置与对象清单，用于证明影响面。
-- 禁止：用 AK 创建/删除资源、修改桶策略、关闭日志审计。
-- 记录：密钥位置（文件/行）、权限范围、验证请求与响应；报告里对密钥做掩码。
+### Hardcoded secrets / source-code leaks
+- Judgement: the secret is genuinely valid (not a sample value).
+- After verification: the config and object inventory within the permission scope **may be enumerated and exported** to prove the blast radius.
+- Forbidden: creating/deleting resources with the AK, changing bucket policies, disabling log auditing.
+- Record: the secret's location (file / line), the permission scope, the verification request and response; mask the secret in the report.
 
-### 云侧
-- 判断：OSS/COS 桶公开、K8s API 未授权、Docker API 暴露。
-- 验证后：可列举并**下载证明所需对象/配置**（分批，登记哈希）。
-- 禁止：创建 Pod/容器、删桶、改 ACL、关闭审计。
+### Cloud side
+- Judgement: OSS/COS buckets are public, the K8s API is unauthorized, the Docker API is exposed.
+- After verification: the objects/config needed for proof may be enumerated and **downloaded** (in batches, hashes registered).
+- Forbidden: creating Pods/containers, deleting buckets, changing the ACL, disabling auditing.
 
-## 常见误报陷阱
+## Common false-positive traps
 
-1. **扫描器告警 ≠ 漏洞**：必须有自己的复现请求。
-2. **版本命中 ≠ 可利用**：版本区间可能不准，需实际验证。
-3. **回显变化 ≠ 注入**：可能只是输入被回显或过滤。
-4. **403/404 ≠ 不存在**：黑产站点常用自定义错误页掩盖后台。
-5. **同 IP ≠ 同主体**：共享主机/CDN 下，同 IP 可能是第三方，不能扩大范围。
-6. **登录页存在 ≠ 可爆破**：先看是否有锁定/验证码/风控，避免把自己锁死。
+1. **Scanner alert ≠ vulnerability**: you need your own reproduction request.
+2. **Version match ≠ exploitable**: the version range may be inaccurate, actual verification is needed.
+3. **Echo change ≠ injection**: it may only be the input being echoed or filtered.
+4. **403/404 ≠ does not exist**: black-market sites often use custom error pages to hide the admin panel.
+5. **Same IP ≠ same principal**: under shared hosting/CDN the same IP may be a third party, do not widen the scope.
+6. **Login page exists ≠ brute-forceable**: first check for lockout / CAPTCHA / risk control, avoid locking yourself out.
 
-## 验证纪律
+## Verification discipline
 
-- **取数有度**：可以导出，但要分批控速、登记哈希；不制造可用性故障（锁表/打满连接/拖垮带宽）。
-- **一次利用、反复取数**：入口确认后优先把证据取全，而不是蜻蜓点水再回头。
-- **留痕**：每条结论都要有命令 + 响应 + 时间，便于复现与移交。
-- **不越界**：授权清单外的资产，即使同 C 段/同证书，也只记录归属，不测试。
+- **Take data in measure**: exporting is allowed, but batch it with throttling, register hashes; do not cause an availability failure (locked tables / saturated connections / dragged-down bandwidth).
+- **Exploit once, extract repeatedly**: once the entry point is confirmed, extract the evidence completely first instead of skimming and coming back.
+- **Leave a trace**: every conclusion needs a command + response + time, so it can be reproduced and handed over.
+- **Do not cross the line**: assets outside the authorized list are only recorded for ownership, not tested, even on the same C segment / same certificate.

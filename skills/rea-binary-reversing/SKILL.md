@@ -1,120 +1,120 @@
 ---
 name: rea-binary-reversing
-description: 目标涉及原生二进制、固件或打包产物的二进制逆向时使用——ELF/PE/Mach-O/.so/.dylib、UEFI 固件与 ESP 镜像、Go/Rust/.NET NativeAOT 二进制、PyInstaller/Bun/Deno 打包可执行、内核模块、崩溃转储、PE 证书/导入表/覆盖层等格式感知解析。覆盖「先按格式路由、再静态拆解」的完整链路：样本固定、格式识别、加固检查、符号/字符串/元数据恢复、反汇编与伪代码还原，以及「静态结论 ≠ 运行事实」的证据纪律。移动端 APK/IPA 的 Java/资源层拆解走 binary-mobile-reversing 或 apk-reverse，本技能负责其中的原生（.so/Mach-O）部分与桌面/服务端二进制。
+description: Invoke this skill when the task involves binary reversing of native binaries, firmware or packaged artifacts — format-aware parsing of ELF/PE/Mach-O/.so/.dylib, UEFI firmware and ESP images, Go/Rust/.NET NativeAOT binaries, PyInstaller/Bun/Deno packaged executables, kernel modules, crash dumps, PE certificates/import tables/overlays. Covers the full chain of "route by format first, then break it down statically" — sample fixation, format identification, hardening checks, symbol/string/metadata recovery, disassembly and pseudocode reconstruction, and the evidence discipline of "static conclusion ≠ runtime fact". The Java/resource layer of a mobile APK/IPA goes to binary-mobile-reversing or apk-reverse; this skill covers the native (.so/Mach-O) part of it plus desktop/server binaries.
 tags:
   cwe: [CWE-798, CWE-312, CWE-200, CWE-489, CWE-295]
   attack: [T1027, T1105, T1409, T1587.001]
   class: [reverse, binary, native, forensics]
 ---
 
-# 二进制逆向 · rea 方法论翻译
+# Binary reversing · rea methodology translation
 
-> **出处**：本技能的方法论翻译并适配自 [morluto/rea](https://github.com/morluto/rea)
-> （MIT License）的 `reverse-engineer-anything` 技能及其 `references/native-and-artifacts.md`
-> （上游提交 eac728f39d5daa45654ba29363b13fe45a383973）。只做方法论与工具链映射，
-> 不搬运 rea 代码。上游原文镜像在 `references/upstream/`，由 `scripts/sync-rea-skills.sh`
-> 按 pin 版本维护。
+> **Source**: this skill's methodology is translated and adapted from the `reverse-engineer-anything`
+> skill of [morluto/rea](https://github.com/morluto/rea) (MIT License) and its `references/native-and-artifacts.md`
+> (upstream commit eac728f39d5daa45654ba29363b13fe45a383973). Only the methodology and the toolchain mapping are done here,
+> no rea code is copied. The upstream source mirror is in `references/upstream/`, maintained by `scripts/sync-rea-skills.sh`
+> at the pinned version.
 
-## 触发条件
+## Trigger conditions
 
-**用本技能**：任务给了或发现了 `.so/.dylib/.exe/.elf/Mach-O 可执行`、固件镜像、内核模块、
-core/crash 转储、PyInstaller/Bun/Deno 单文件、PE 资源/证书/覆盖层、Go/Rust 元数据恢复、
-从 APK/IPA 里分流出来的 `.so` 深挖、Unity IL2CPP `global-metadata.dat` 等。
+**Use this skill**: the task gives or discovers a `.so/.dylib/.exe/.elf/Mach-O executable`, a firmware image, a kernel module,
+a core/crash dump, a PyInstaller/Bun/Deno single file, PE resources/certificates/overlays, Go/Rust metadata recovery,
+a `.so` split out of an APK/IPA for deep analysis, Unity IL2CPP `global-metadata.dat`, and so on.
 
-**不用本技能**：
-- 纯源码仓库分析 → `source-code-hunting`（code_audit/code_trace 工具链）；
-- APK/IPA 的 Java/Smali/资源层 → `binary-mobile-reversing`（入口）与 `apk-reverse`（深度）；
-- 小程序包 → `mini-program`；JS/Electron 的 JS 层 → js_audit + `rea-app-behavior-analysis`。
+**Do not use this skill**:
+- Pure source repository analysis → `source-code-hunting` (code_audit/code_trace toolchain);
+- The Java/Smali/resource layer of an APK/IPA → `binary-mobile-reversing` (entry point) and `apk-reverse` (depth);
+- Mini-program packages → `mini-program`; the JS layer of JS/Electron → js_audit + `rea-app-behavior-analysis`.
 
-## 与平台的衔接（先读这段）
+## Integration with the platform (read this first)
 
-| 场景 | 平台能力 |
+| Scenario | Platform capability |
 |---|---|
-| 样本固定 | 收到二进制先 `sha256sum` → `save_evidence` 存档登记哈希（先哈希再动手） |
-| 拆解结论 | 函数/字符串/密钥/元数据 → `record_fact` 落库（地址、来源文件、置信度） |
-| 密钥/接口/签名 | 逆向拿到后转验证：`rea-vuln-verification`；接口进 `insert_assets` |
-| 已知组件 CVE | 版本/依赖恢复后 → `search_vulns` / `scan_with_nuclei` |
-| 长分析任务 | 大固件批量提取 → `job_start` 后台作业，别占单意图墙钟 |
+| Sample fixation | On receiving the binary, first `sha256sum` → `save_evidence` to archive and register the hash (hash before touching it) |
+| Breakdown conclusions | Functions/strings/secrets/metadata → `record_fact` into the database (address, source file, confidence) |
+| Secrets/APIs/signatures | After reversing, switch to verification: `rea-vuln-verification`; the APIs go into `insert_assets` |
+| Known component CVE | After the version/dependency is recovered → `search_vulns` / `scan_with_nuclei` |
+| Long analysis task | Bulk extraction from large firmware → `job_start` background job, do not burn the single-intent wall clock |
 
-## 核心纪律（rea 三铁律，翻译）
+## Core discipline (rea's three rules, translated)
 
-1. **先路由再动手**：任何二进制先用 `file` + magic 字节定格式，再选工具链。
-   格式错了后面全是噪声——不要凭文件名/后缀猜格式。
-2. **观察 / 推断 / 未知三分**：每条结论标注属于哪类。静态分析看到的是**事实候选**，
-   不是运行事实；「静态差异」不得写成「行为差异」，运行时确认走 `rea-app-behavior-analysis`。
-3. **摘要优先、分页取细节**：大二进制先拿文件头/段表/导入导出摘要，
-   再按需聚焦到函数/字符串/字节区间；不把整个反汇编一次性摊开。
+1. **Route first, then act**: for any binary, determine the format with `file` + magic bytes first, then pick the toolchain.
+   A wrong format makes everything after it noise — do not guess the format from the file name/extension.
+2. **Observation / inference / unknown, three ways**: label every conclusion with which kind it is. What static analysis sees is a **fact candidate**,
+   not a runtime fact; a "static difference" must not be written as a "behavior difference" — runtime confirmation goes to `rea-app-behavior-analysis`.
+3. **Summary first, page for detail**: for a large binary, first get the file header/section table/import-export summary,
+   then focus on functions/strings/byte ranges as needed; do not lay out the entire disassembly at once.
 
-## 工作流
+## Workflow
 
-### 1. 样本固定与格式路由（Triage）
+### 1. Sample fixation and format routing (Triage)
 
 ```bash
-sha256sum target.bin          # 先哈希 → save_evidence
-file target.bin               # magic 识别，不要只看后缀
-xxd target.bin | head -4      # 手看 magic：\x7fELF / MZ / CF FA ED FE(Mach-O) / 0xE9(ESP)
+sha256sum target.bin          # hash first → save_evidence
+file target.bin               # magic identification, do not look only at the extension
+xxd target.bin | head -4      # read the magic by eye: \x7fELF / MZ / CF FA ED FE(Mach-O) / 0xE9(ESP)
 ```
 
-| 格式 | 路由 |
+| Format | Routing |
 |---|---|
-| ELF | readelf/objdump；`.so` 重点：导出表、PLT/GOT、init_array |
-| PE | pefile 脚本或 `objdump -x`；重点：导入表、TLS 回调、覆盖层、Authenticode |
-| Mach-O / 通用二进制 | `lipo -thin` 后 `otool -l`；重点：`__text`/`__objc`、LC_* |
-| 固件/ESP | binwalk/uextract 分层解包；ESP 看 `0xE9` 头；解出再逐层递归 |
-| Go 二进制 | `go version -m target.bin` 或 readelf 找 `go.buildinfo`；符号表还原函数名 |
-| Rust | cargo-auditable 段（`readelf -S` 找 `.dep-v0`） |
-| .NET NativeAOT | 按原生 PE/ELF 走；元数据恢复见 `references/native-and-artifacts.zh.md` |
-| PyInstaller/Bun/Deno 单文件 | 先按容器拆（pyinstxtractor / bun 模块图 / deno vfs），再分析内层 |
-| IL2CPP | `global-metadata.dat` 配对二进制，恢复类/方法名（il2cppdumper 思路） |
-| 崩溃转储/core | gdb 载入回放栈；Apple `.ips` 用符号化工具 |
+| ELF | readelf/objdump; for `.so` focus on: the export table, PLT/GOT, init_array |
+| PE | a pefile script or `objdump -x`; focus on: the import table, TLS callbacks, overlays, Authenticode |
+| Mach-O / universal binary | `lipo -thin` then `otool -l`; focus on: `__text`/`__objc`, LC_* |
+| Firmware/ESP | binwalk/uextract layered unpacking; ESP looks at the `0xE9` header; unpack, then recurse layer by layer |
+| Go binary | `go version -m target.bin` or readelf to find `go.buildinfo`; the symbol table restores the function names |
+| Rust | the cargo-auditable section (`readelf -S` to find `.dep-v0`) |
+| .NET NativeAOT | go the native PE/ELF way; for metadata recovery see `references/native-and-artifacts.zh.md` |
+| PyInstaller/Bun/Deno single file | unpack by container first (pyinstxtractor / bun module graph / deno vfs), then analyze the inner layer |
+| IL2CPP | `global-metadata.dat` paired with the binary, recover the class/method names (the il2cppdumper way of thinking) |
+| Crash dump/core | load it in gdb and replay the stack; for Apple `.ips` use a symbolication tool |
 
-### 2. 加固与元数据检查（先扫面）
+### 2. Hardening and metadata check (scan the surface first)
 
 ```bash
-checksec --file=target.bin            # PIE/NX/RELRO/canary 摘要
-readelf -hW target.bin                # 头与类型
-readelf -SW target.bin | grep -E '\.(text|rodata|data|bss|init_array)'   # 段布局
-objdump -T target.bin | grep -iE 'exec|system|socket|crypt|mmap'          # 危险导入
-readelf -Ws target.bin | grep -iE 'key|secret|pass|token|sign|verify|decrypt'  # 敏感符号
+checksec --file=target.bin            # PIE/NX/RELRO/canary summary
+readelf -hW target.bin                # header and type
+readelf -SW target.bin | grep -E '\.(text|rodata|data|bss|init_array)'   # section layout
+objdump -T target.bin | grep -iE 'exec|system|socket|crypt|mmap'          # dangerous imports
+readelf -Ws target.bin | grep -iE 'key|secret|pass|token|sign|verify|decrypt'  # sensitive symbols
 strings -n8 target.bin | grep -iE 'https?://|api[_-]?key|secret|BEGIN |password' 
 ```
 
-产出：**加固面清单**（哪些缓解开着/关着）、**危险导入表**、**敏感符号与字符串集**。
-全部落 fact，URL/密钥全文保留（报告里掩码）。
+Outputs: a **hardening surface list** (which mitigations are on/off), a **dangerous import table**, a **set of sensitive symbols and strings**.
+Everything goes into facts; keep URLs/secrets in full (mask them in the report).
 
-### 3. 反汇编 / 反编译（按问题聚焦，不整包摊开）
+### 3. Disassembly / decompilation (focus on the question, do not lay out the whole package)
 
-- **只回答当前问题**：拿函数列表 → 定位入口/回调 → xrefs → 伪代码，逐层聚焦；
-  不为了「全面」而反编译每个函数。
-- 宿主工具链（按需装）：`radare2`（`r2 -A target.bin` → `afl`/`axt`/`pdf @ main`）、
-  `ghidra`（headless：`analyzeHeadless <proj> <name> -import target.bin -postScript ...`）、
-  `objdump -d -M intel`（无工具时的兜底）。
-- 目标函数类型速查：密码学函数（AES 展开轮常量）、签名/校验分支（`verify` 前紧邻
-  `strcmp`/`memcmp`）、协议封包（`send`/`recv` 前的长度字段）、反调试（`ptrace`/`IsDebuggerPresent`）。
+- **Answer only the current question**: get the function list → locate the entry/callback → xrefs → pseudocode, focusing layer by layer;
+  do not decompile every function just for the sake of being "comprehensive".
+- Host toolchain (install as needed): `radare2` (`r2 -A target.bin` → `afl`/`axt`/`pdf @ main`),
+  `ghidra` (headless: `analyzeHeadless <proj> <name> -import target.bin -postScript ...`),
+  `objdump -d -M intel` (the fallback when there is no tool).
+- Quick lookup of target function types: cryptographic functions (AES round constants), signature/check branches (a `strcmp`/`memcmp` right before `verify`),
+  protocol framing (the length field before `send`/`recv`), anti-debugging (`ptrace`/`IsDebuggerPresent`).
 
-### 4. 结论与证据
+### 4. Conclusions and evidence
 
-- 每条结论写清：**观察（字节/汇编事实）→ 推断（语义）→ 未知（还差什么）**；
-- 密钥/算法/可疑路径 → `record_fact` + 落进 `rea-vuln-verification` 的验证队列；
-- 加固缺陷（如 NX 关闭、无签名校验）→ `report_finding`（带 checksec/readelf 原始输出证据）；
-- 静态结论里发现「需要运行时确认」的 → 派/转 `rea-app-behavior-analysis`，不要猜。
+- Every conclusion states clearly: **observation (byte/assembly fact) → inference (meaning) → unknown (what is still missing)**;
+- Secrets/algorithms/suspicious paths → `record_fact` + into the verification queue of `rea-vuln-verification`;
+- Hardening defects (e.g. NX disabled, no signature verification) → `report_finding` (with the raw checksec/readelf output as evidence);
+- When a static conclusion says "needs runtime confirmation" → dispatch/switch to `rea-app-behavior-analysis`, do not guess.
 
-## 工具链映射（rea bridge → 平台现有能力）
+## Toolchain mapping (rea bridge → existing platform capability)
 
-| rea 能力（bridge/MCP 工具） | 平台落地方式 | 决策 |
+| rea capability (bridge/MCP tool) | Platform implementation | Decision |
 |---|---|---|
-| `inspect_binary_hardening` | Bash `checksec` / `readelf -lW` | 直接映射，不封装 |
-| `inspect_pe_imports/certificates/load_config` | `objdump -x` / pefile Python 一行脚本 | 直接映射 |
-| `inspect_native_exports` / `inspect_elf_*` | `readelf` / `objdump -T` | 直接映射 |
-| `inspect_go_binary` / `inspect_rust_binary` | `go version -m` / readelf 段解析 | 直接映射 |
-| `open_binary` + Ghidra/IDA/Cutter provider | 宿主工具（r2/ghidra headless/objdump），`hosttools` 按需装 | 复用宿主，不做 Go 封装（理由见 docs/rea技能集成.md） |
-| `inspect_il2cpp_metadata` / `inspect_python_pyc` / 各打包格式 | Bash + 现成开源小工具（il2cppdumper/pycdc 等，宿主按需装） | 复用宿主 |
-| `extract_firmware`（binwalk/unblob） | Bash `binwalk -e` / `unblob` | 直接映射 |
-| `inspect_yara_matches` | Bash `yara`（宿主） | 直接映射 |
+| `inspect_binary_hardening` | Bash `checksec` / `readelf -lW` | Direct mapping, no wrapper |
+| `inspect_pe_imports/certificates/load_config` | `objdump -x` / a one-line pefile Python script | Direct mapping |
+| `inspect_native_exports` / `inspect_elf_*` | `readelf` / `objdump -T` | Direct mapping |
+| `inspect_go_binary` / `inspect_rust_binary` | `go version -m` / readelf section parsing | Direct mapping |
+| `open_binary` + Ghidra/IDA/Cutter provider | Host tools (r2/ghidra headless/objdump), `hosttools` installed as needed | Reuse the host, no Go wrapper (reason in docs/rea-skill-integration.md) |
+| `inspect_il2cpp_metadata` / `inspect_python_pyc` / the packaged formats | Bash + ready-made open-source small tools (il2cppdumper/pycdc etc., installed on the host as needed) | Reuse the host |
+| `extract_firmware` (binwalk/unblob) | Bash `binwalk -e` / `unblob` | Direct mapping |
+| `inspect_yara_matches` | Bash `yara` (host) | Direct mapping |
 
-## 输出规范
+## Output specification
 
-- fact 必带：样本 sha256、来源文件、字节/符号证据原文、置信度（观察/推断/未知）；
-- finding 必带：checksec/readelf/objdump 原始输出（存 evidence）、影响面（对谁可利用）；
-- 不宣称静态分析看到了运行行为；不确定就写「未运行时确认，需动态观察」；
-- 收尾：`references/native-and-artifacts.zh.md` 有各格式的深挖速查，按需展开。
+- Every fact must carry: the sample sha256, the source file, the raw byte/symbol evidence, the confidence (observation/inference/unknown);
+- Every finding must carry: the raw checksec/readelf/objdump output (stored as evidence), the impact surface (who can exploit it);
+- Do not claim that static analysis saw runtime behavior; when unsure write "not confirmed at runtime, dynamic observation required";
+- Wrap-up: `references/native-and-artifacts.zh.md` has the deep-dive quick reference for each format, expand it as needed.

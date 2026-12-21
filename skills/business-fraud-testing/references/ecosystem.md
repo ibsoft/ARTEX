@@ -1,102 +1,102 @@
-# 黑灰产资源与变现生态（识别视角）
+# Black/gray industry resources and monetization ecosystem (identification view)
 
-> 本文件写“黑灰产由哪些角色/资源构成、对业务测试意味着什么”。
-> **不提供购买渠道、联系方法、工具下载、账号/号码/代理/证件获取方式**。
-> 公开资料只作线索，具体事实以委托方证据与执法材料为准。
+> This file describes "which roles / resources the black/gray industry consists of, and what that means for business testing".
+> **It does not provide purchase channels, contact methods, tool downloads, or ways to obtain accounts / numbers / proxies / ID documents**.
+> Public material is a lead only; concrete facts follow the client's evidence and law-enforcement material.
 
-## 1. 七段链路
+## 1. Seven-stage chain
 
 ```
-情报/踩点 → 资源准备 → 身份/账号 → 入口 → 规避 → 滥用 → 变现
+Intelligence / recon → Resource preparation → Identity / account → Entry point → Evasion → Abuse → Monetization
 ```
 
-- **情报/踩点**：活动规则、接口、风控触发条件、结算周期、客服话术。
-- **资源准备**：手机号/接码、设备/云手机、代理/住宅 IP、账号、支付工具、数据料。
-- **身份/账号**：批量注册、养号、实名资源、账号交易。
-- **入口**：注册、领券、下单、评价、提现、客服/售后。
-- **规避**：设备指纹、验证码识别、IP 信誉、行为检测、人工审核。
-- **滥用**：套利、刷量、虚假交易、恶意退款、伪造材料、代下。
-- **变现**：权益转卖、代下、跑分/水房、拒付、提现、广告/联盟结算。
+- **Intelligence / recon**: campaign rules, interfaces, risk-control trigger conditions, settlement cycles, customer service scripts.
+- **Resource preparation**: phone numbers / SMS receiving, devices / cloud phones, proxies / residential IPs, accounts, payment instruments, data materials.
+- **Identity / account**: bulk registration, account farming, real-name resources, account trading.
+- **Entry points**: registration, coupon claim, order placement, review, withdrawal, customer service / after-sales.
+- **Evasion**: device fingerprint, captcha solving, IP reputation, behavior detection, manual review.
+- **Abuse**: arbitrage, order brushing, fake transactions, malicious refunds, forged materials, proxy ordering.
+- **Monetization**: entitlement resale, proxy ordering, money running / water rooms, chargebacks, withdrawals, advertising / affiliate settlement.
 
-测试价值：**找到“哪一段的控制缺失”**，而不是复现整个犯罪链条。
+Test value: **find "which stage has the missing control"**, instead of reproducing the whole criminal chain.
 
-## 2. 角色与资源（商品化程度）
+## 2. Roles and resources (degree of commoditization)
 
-| 角色/资源 | 作用 | 对测试的含义 |
+| Role / resource | Function | Meaning for the test |
 |---|---|---|
-| 卡源/卡商 | 提供手机卡（物联网卡、实名卡、境外卡） | 号码号段、归属、复用率是注册风控的输入 |
-| 猫池/接码平台 | 批量收发短信验证码 | 验证码一次性、号码—项目绑定、频控是否可被批量注册击穿 |
-| 号商/账号农场 | 注册、养号、实名、出售账号 | 账号生命周期与行为轨迹；设备/支付/地址关联比单账号画像更有效 |
-| 代理/住宅 IP 供应商 | 机房、住宅、移动、秒拨 IP | IP 信誉只能做弱信号；要结合账号/设备/支付 |
-| 打码/验证码识别 | 图形、滑块、点选、短信验证码 | 验证码强度、行为验证、失败重试与人工审核 |
-| 群控/云控/云手机 | 批量操控设备、脚本下发 | 设备指纹、传感器/环境一致性、协议指纹 |
-| 数据料/料商 | 个人信息、企业数据、快递/电商料 | 注册/找回/客服场景的身份校验；测试只用合成数据 |
-| 支付通道/码商 | 收款码、代收代付、跑分 | 资金归集图谱、商户号/收款账户/订单关联 |
-| 流量/广告资源 | 点击农场、联盟流量、假量 | 曝光/点击/转化异常、归因劫持、结算欺诈 |
-| 内容/水军资源 | 刷评、刷榜、引流、品牌拉踩 | 评价与订单绑定、内容去重、账号图谱 |
+| Card source / card dealer | Supplies phone SIMs (IoT cards, registered cards, overseas cards) | Number prefix, attribution and reuse rate are inputs to registration risk control |
+| Cat pool / SMS receiving platform | Bulk sending and receiving of SMS verification codes | One-time use of codes, number-to-project binding, whether rate limiting can be broken by bulk registration |
+| Number dealer / account farm | Registers, farms, real-names and sells accounts | Account lifecycle and behavior traces; device / payment / address linkage is more effective than a single-account profile |
+| Proxy / residential IP supplier | Datacenter, residential, mobile and instant-switch IPs | IP reputation is only a weak signal; combine it with account / device / payment |
+| Captcha solving | Graphic, slider, click-to-select and SMS codes | Code strength, behavior verification, failed retries and manual review |
+| Device group control / cloud control / cloud phones | Bulk device control, script deployment | Device fingerprint, sensor / environment consistency, protocol fingerprint |
+| Data materials / material dealer | Personal information, enterprise data, express / e-commerce data | Identity checks in registration / recovery / customer service scenarios; use synthetic data only in tests |
+| Payment channel / code dealer | Collection codes, collecting and paying on behalf, money running | Fund aggregation graph, merchant id / collection account / order linkage |
+| Traffic / advertising resources | Click farms, affiliate traffic, fake volume | Impression / click / conversion anomalies, attribution hijacking, settlement fraud |
+| Content / bot resources | Review brushing, leaderboard brushing, traffic driving, brand attacks | Review-to-order binding, content deduplication, account graph |
 
-**商品化趋势**：资源从“个人兼职”转向“平台/API/SaaS 化”，按次计费、按成功率结算、
-支持 API 对接自动化。测试时不要假设“单账号/单 IP 就能代表黑灰产”，要看**资源复用与关联**。
+**Commoditization trend**: resources are shifting from "individual part-time work" to "platform / API / SaaS form", billed per use, settled by success rate,
+and supporting API integration for automation. Do not assume in testing that "a single account / single IP represents the black/gray industry"; look at **resource reuse and linkage**.
 
-## 3. 机器作弊 vs 真人众包
+## 3. Machine cheating vs real-person crowdsourcing
 
-| 维度 | 机器作弊 | 真人众包 |
+| Dimension | Machine cheating | Real-person crowdsourcing |
 |---|---|---|
-| 执行者 | 脚本、协议、模拟器、云手机、群控 | 真实用户/真实设备，按任务领佣金 |
-| 单账号特征 | 行为规整、速度快、环境异常 | 单账号看起来正常，难靠单请求识别 |
-| 识别重点 | 设备/协议指纹、频控、幂等、验证码 | 关联图谱（设备/地址/支付/社交）、任务聚集、资金流向 |
-| 测试重点 | 批量接口、并发、环境伪造检测 | 邀请/评价/刷单任务链、佣金结算、团伙聚集 |
+| Actor | Scripts, protocols, emulators, cloud phones, device group control | Real users / real devices, paid per task |
+| Single-account characteristics | Regular behavior, high speed, abnormal environment | A single account looks normal, hard to identify from a single request |
+| Identification focus | Device / protocol fingerprint, rate limiting, idempotency, captcha | Linkage graph (device / address / payment / social), task clustering, fund flows |
+| Test focus | Bulk interfaces, concurrency, environment forgery detection | Invitation / review / order-brushing task chains, commission settlement, gang clustering |
 
-**真人众包**是近年增长点：平台化任务、即时结算、低门槛兼职；单账号可能是真人，
-但**任务发布者、收款账户、设备/地址聚集**会暴露团伙。测试要覆盖“单账号正常但群体异常”。
+**Real-person crowdsourcing** is a growth point in recent years: platform-based tasks, instant settlement, low-barrier part-time work; a single account may be a real person,
+but the **task publisher, collection accounts and device / address clustering** expose the gang. Testing must cover "a normal single account but an abnormal group".
 
-## 4. 变现方式与测试映射
+## 4. Monetization methods and test mapping
 
-| 变现 | 业务入口 | 测试关注 |
+| Monetization | Business entry point | Test focus |
 |---|---|---|
-| 新人/优惠套利 | 注册、领券、首单、邀请 | 资格唯一性、退款回收、关联维度 |
-| 代下/转卖 | 会员权益、储值、优惠券 | 权益是否可转移、账号交付、设备/支付绑定 |
-| 刷单/刷评/刷榜 | 评价、评分、榜单、直播 | 订单绑定、内容去重、行为频控、图谱 |
-| 恶意退款/拒付 | 售后、退款、先用后付 | 证据审核、退款分摊、拒付聚集、额度回收 |
-| 跑分/水房 | 收款、提现、分账 | 多级收款、快进快出、商户/账户关联（只读） |
-| 流量/广告欺诈 | 广告、联盟、推荐 | 曝光/点击/转化异常、归因、结算规则 |
-| 账号交易 | 注册、实名、社交 | 账号生命周期、设备/实名复用、登录地跳变 |
-| KYC/身份欺诈 | 实名、提现、开户 | 证件唯一性、活体、材料复用、合成身份 |
+| Newcomer / discount arbitrage | Registration, coupon claim, first order, invitation | Uniqueness of eligibility, refund recovery, linkage dimensions |
+| Proxy ordering / resale | Membership entitlements, stored value, coupons | Whether entitlements are transferable, account delivery, device / payment binding |
+| Order / review / leaderboard brushing | Reviews, ratings, leaderboards, live streaming | Order binding, content deduplication, behavior rate limiting, graph |
+| Malicious refunds / chargebacks | After-sales, refunds, pay-later | Evidence review, refund allocation, chargeback clustering, limit recovery |
+| Money running / water rooms | Collection, withdrawal, split settlement | Multi-level collection, fast in / fast out, merchant / account linkage (read-only) |
+| Traffic / advertising fraud | Advertising, affiliate, recommendation | Impression / click / conversion anomalies, attribution, settlement rules |
+| Account trading | Registration, real-name, social | Account lifecycle, device / real-name reuse, login location jumps |
+| KYC / identity fraud | Real-name, withdrawal, account opening | Uniqueness of documents, liveness, material reuse, synthetic identity |
 
-## 5. 2025–2026 趋势（对测试的影响）
+## 5. 2025–2026 trends (impact on testing)
 
-1. **接码私域化/链接化**：从共享号码池转向“一号一项目一链接”，降低号码被截用与溯源；
-   测试上表现为号码复用率下降，但**项目绑定/设备关联**仍可识别。
-2. **真人众包接码/刷单**：真实手机号+真人操作，单账号更像正常用户；需要图谱与任务链分析。
-3. **AI 伪造材料**：AI 生成商品瑕疵图、证件/流水/合同、客服话术，用于退款/赔付/KYC；
-   测试重点从“文本规则”转向“材料一致性/多模态核验/人工复核”。
-4. **AI Agent 自动化**：智能体可完成浏览、加购、下单、支付流程；风控需要覆盖
-   “自动化但非传统脚本”的行为序列与权限边界。
-5. **营销权益账号化**：优惠券/积分/会员权益被打包进“带权益账号”交易；
-   测试要验证权益与账号/设备/支付/实名的绑定，以及转卖后的风控。
-6. **内容/舆情服务化**：水军、品牌拉踩、恶意举报按任务结算；
-   测试要覆盖举报频控、内容去重、账号图谱与申诉复核。
-7. **资金链服务化**：跑分/代收代付/多级收款；测试只做只读关联与取证，不做资金操作。
+1. **SMS receiving goes private / link-based**: shifting from a shared number pool to "one number, one project, one link", which lowers number interception and traceability;
+   in testing the number reuse rate drops, but **project binding / device linkage** is still identifiable.
+2. **Real-person crowdsourcing for SMS receiving / order brushing**: real phone numbers + real human operation, a single account looks more like a normal user; graph and task-chain analysis is required.
+3. **AI-fabricated materials**: AI generates product-defect photos, ID documents / statements / contracts and customer service scripts, used for refunds / compensation / KYC;
+   the testing focus shifts from "text rules" to "material consistency / multimodal verification / manual review".
+4. **AI Agent automation**: agents can complete browsing, add-to-cart, ordering and payment flows; risk control has to cover
+   the behavior sequences and permission boundaries of "automated but not a traditional script".
+5. **Marketing entitlements become accountized**: coupons / points / membership entitlements are packaged into "accounts with entitlements" transactions;
+   testing must verify the binding of entitlements to account / device / payment / real name, and the risk control after resale.
+6. **Content / public opinion becomes a service**: bots, brand attacks and malicious reports are settled per task;
+   testing must cover report rate limiting, content deduplication, the account graph and appeal re-review.
+7. **The fund chain becomes a service**: money running / collecting and paying on behalf / multi-level collection; testing only performs read-only linkage and forensics, never fund operations.
 
-## 6. 对测试策略的四条结论
+## 6. Four conclusions for the test strategy
 
-1. **不要只测单点**：黑灰产的收益来自“资源复用 × 规则缺口 × 规模化”，
-   单账号一次成功要评估可复制性。
-2. **关联维度优先**：账号、设备、手机号、支付工具、地址、证件、IP 的交叉关联，
-   往往比单请求特征更能解释“为什么拦不住”。
-3. **控制点思维**：每个场景问“平台在哪一步可以观测/拦截/提额/人工复核”，
-   测试就是验证这些控制点是否存在、是否可绕过。
-4. **成本视角**：报告写清“缺失控制让攻击成本降到多低”，比堆砌请求更有说服力。
+1. **Do not test only a single point**: the black/gray industry's profit comes from "resource reuse × rule gaps × scale",
+   so one success on a single account has to be assessed for replicability.
+2. **Linkage dimensions first**: cross-linkage of account, device, phone number, payment instrument, address, ID document and IP
+   often explains "why it cannot be blocked" better than single-request characteristics.
+3. **Control-point thinking**: for every scenario ask "at which step can the platform observe / block / raise limits / request manual review";
+   testing means verifying whether these control points exist and whether they can be bypassed.
+4. **Cost view**: stating in the report "how low the missing control pushes the attack cost" is more convincing than piling up requests.
 
-## 7. 来源
+## 7. Sources
 
-- MITRE CTID Fraud Matrix：https://ctid.mitre.org/fraud （阶段/技术分类框架，自写摘要）
-- FraudFlow（Apache-2.0）：https://github.com/riskflow-labs/FraudFLow（行业/场景/链路/信号建模，结构借鉴）
-- risk-hub：https://github.com/zhengpeitao/risk-hub （风控业务范畴索引，只链接）
-- awesome-risk-control：https://github.com/yangliang1415/awesome-risk-control （风控架构/规则引擎索引，只链接）
-- AI4Risk/awesome-fraud-detection：https://github.com/AI4Risk/awesome-fraud-detection （论文/数据集索引，只链接）
-- 威胁猎人黑灰产研究报告：https://www.threathunter.cn/research/topics/black-grey-industry （公开报告，事实/趋势引用）
-- 中国金融黑灰产治理研究报告（2025）：公开 PDF，事实/分类引用
-- FeeiCN/security-engineering：https://github.com/FeeiCN/security-engineering （逻辑缺陷与业务滥用索引，只链接）
+- MITRE CTID Fraud Matrix: https://ctid.mitre.org/fraud (stage / technique classification framework, own summary)
+- FraudFlow (Apache-2.0): https://github.com/riskflow-labs/FraudFLow (industry / scenario / chain / signal modelling, structure borrowed)
+- risk-hub: https://github.com/zhengpeitao/risk-hub (risk-control business scope index, link only)
+- awesome-risk-control: https://github.com/yangliang1415/awesome-risk-control (risk-control architecture / rule engine index, link only)
+- AI4Risk/awesome-fraud-detection: https://github.com/AI4Risk/awesome-fraud-detection (paper / dataset index, link only)
+- Threat Hunter black/gray industry research report: https://www.threathunter.cn/research/topics/black-grey-industry (public report, facts / trends cited)
+- China financial black/gray industry governance research report (2025): public PDF, facts / classification cited
+- FeeiCN/security-engineering: https://github.com/FeeiCN/security-engineering (logic defect and business abuse index, link only)
 
-以上只作研究线索；不复制正文、不提供可操作的黑产资源获取方式。
+The above is research lead material only; no body text is copied and no actionable way to obtain black-market resources is provided.

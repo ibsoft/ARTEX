@@ -1,3 +1,3 @@
-# xslt-injection-test（几乎不交）
+# xslt-injection-test (almost never reported)
 
-> XSLT 注入没入口 N/A。有模板/转换口按现场 SSTI/XXE 打，走 `injection-test.md` / `xxe-test.md`。
+> XSLT injection with no entry point is N/A. If there is a template / transformation endpoint, test it on the spot as SSTI/XXE, go through `injection-test.md` / `xxe-test.md`.

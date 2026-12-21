@@ -13,7 +13,7 @@ Subdomain takeover occurs when:
 4. The attacker now controls content served under `sub.target.com`
 
 **Impact**: cookie theft (parent domain cookies), OAuth token interception, phishing under trusted domain, CSP bypass via whitelisted subdomain.  
-（历史文案里的 CORS bypass：仅作危害链理解；**SRC 不单独挖/写 CORS**。）
+(CORS bypass in the legacy text: understood only as part of the impact chain; **SRC does not hunt or write up CORS separately**.)
 
 ---
 
@@ -44,7 +44,7 @@ Subdomain takeover occurs when:
 | Tool | Purpose |
 |---|---|
 | `subjack` | Automated CNAME takeover checking |
-| `nuclei -t takeovers/ ${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}` | Nuclei takeover detection templates（配置出口代理时必须带 `-proxy`） |
+| `nuclei -t takeovers/ ${EGRESS_PROXY:+-proxy "$EGRESS_PROXY"}` | Nuclei takeover detection templates (when an egress proxy is configured, `-proxy` is mandatory) |
 | `can-i-take-over-xyz` (GitHub) | Reference for which services are vulnerable |
 | `dnsreaper` | Multi-provider takeover scanner |
 | `subzy` | Fast subdomain takeover verification |
@@ -198,7 +198,7 @@ Subdomain discovered (sub.target.com)?
 │
 └── Post-takeover impact assessment
     ├── Shared cookies with parent domain? → Session hijacking
-    ├── （勿单独报 CORS）子域 XSS / 接管后的敏感读/写 → 写主业务洞
+    ├── (do not report CORS separately) subdomain XSS / sensitive read or write after the takeover → report the main business vulnerability
     ├── CSP whitelists *.target.com? → XSS via taken-over subdomain
     ├── OAuth redirect_uri allows sub.target.com? → Token theft
     └── Can issue TLS cert for sub.target.com? → Full MITM

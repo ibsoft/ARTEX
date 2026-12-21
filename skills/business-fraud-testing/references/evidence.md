@@ -1,50 +1,50 @@
-# 业务欺诈证据与报告
+# Business fraud evidence and reporting
 
-## 1. 每条结论的结构
+## 1. Structure of each conclusion
 
 ```text
-标题：<业务> + <控制缺失> + <可复制影响>
-前置：账号等级/地区/活动期/实名或支付条件
-baseline：正常用户请求/响应 + 业务结果（余额、订单状态、权益数）
-proof：复用/篡改/并发后的请求/响应 + 业务结果（成功次数、余额、订单状态）
-影响：可获利规模、复制成本、是否影响真实用户
-证据：traffic id / 截图 / 附件 / 数据集 sha256
-修复：资格唯一性 / 服务端重算 / 幂等 / 频控 / 图谱关联 / 人工审核
+Title: <business> + <missing control> + <replicable impact>
+Preconditions: account tier / region / campaign period / real-name or payment conditions
+baseline: normal user request / response + business outcome (balance, order status, entitlement count)
+proof: request / response after reuse / tampering / concurrency + business outcome (success count, balance, order status)
+Impact: size of the profit, replication cost, whether real users are affected
+Evidence: traffic id / screenshot / attachment / dataset sha256
+Remediation: eligibility uniqueness / server-side recomputation / idempotency / rate limiting / graph linkage / manual review
 ```
 
-## 2. 必留原始值
+## 2. Original values that must be kept
 
-- 请求行、Host、Cookie/Authorization、请求体、响应状态与正文；
-- 账号标识、设备指纹、IP 类型、时间（UTC+8）；
-- 金额、订单号、权益余额、成功/失败次数；
-- 并发脚本、参数、时间戳、最终状态。
+- Request line, Host, Cookie / Authorization, request body, response status and body;
+- Account identifier, device fingerprint, IP type, time (UTC+8);
+- Amount, order number, entitlement balance, success / failure counts;
+- Concurrency script, parameters, timestamp, final state.
 
-## 3. 数据集
+## 3. Datasets
 
-- 列表/导出类：记录总数、字段清单、时间覆盖、样本（原值）、文件 sha256；
-- 大数据集用 `save_evidence` 落盘，报告给“总数 + 字段 + 代表性样本”；
-- 账号/设备/支付工具矩阵：每个维度一行，标出“服务端是否关联”。
+- List / export class: record the total count, the field list, the time coverage, samples (original values) and the file sha256;
+- Persist large datasets with `save_evidence`, and report "total count + fields + representative samples";
+- Account / device / payment instrument matrix: one row per dimension, marking "whether the server links them".
 
-## 4. 影响定级
+## 4. Impact grading
 
-| 等级 | 判据 |
+| Level | Criteria |
 |---|---|
-| critical | 可批量复制、直接造成资金/权益损失，或可接管高权账号 |
-| high | 稳定可复制，单次收益明确；需要少量前置（测试账号/普通用户） |
-| medium | 需要额外条件（真实支付工具、内部权限、人工审核绕过） |
-| low | 仅前端展示/单账号一次性/被风控稳定拦截 |
+| critical | Bulk replicable, direct fund / entitlement loss, or takeover of a high-privilege account |
+| high | Stably replicable, clear single-run profit; needs little precondition (test account / ordinary user) |
+| medium | Needs extra conditions (a real payment instrument, internal permissions, bypassing manual review) |
+| low | Frontend display only / one-off for a single account / reliably blocked by risk control |
 
-## 5. 误报对照
+## 5. False-positive cross-checks
 
-- 前端显示可改价，服务端下单重算 → 不是漏洞；
-- 单账号多次领取但活动规则允许 → 看规则/公告；
-- 并发成功但余额被冲正/风控回滚 → 记录“有拦截”；
-- 人工审核拦住批量提现 → 降级并写清审核条件；
-- 同 IP/同设备不等于同一人（NAT/家庭/公司网络）。
+- The frontend shows the price as changeable but the server recomputes on order placement → not a vulnerability;
+- A single account claims multiple times but the campaign rules allow it → check the rules / announcement;
+- Concurrency succeeded but the balance was reversed / rolled back by risk control → record "there is a block";
+- Manual review stops bulk withdrawals → downgrade and state the review conditions clearly;
+- Same IP / same device does not mean the same person (NAT / household / company network).
 
-## 6. 报告措辞
+## 6. Report wording
 
-- 写“控制缺失 + 可复制路径 + 实测结果”，不写“黑灰产可以……”的推测；
-- 区分“已验证”“部分验证”“未验证”；
-- 复现步骤给可执行请求/脚本与预期输出；
-- 修复建议落到具体校验点（唯一约束、服务端重算、幂等键、频控维度、图谱规则）。
+- Write "missing control + replicable path + measured result", not speculation of the form "the black/gray industry can ...";
+- Distinguish "verified", "partially verified" and "unverified";
+- Give executable requests / scripts and the expected output in the reproduction steps;
+- Bring the remediation advice down to concrete validation points (unique constraint, server-side recomputation, idempotency key, rate-limiting dimension, graph rule).

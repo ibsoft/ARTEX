@@ -1,3 +1,3 @@
-# csv-formula-injection-test（几乎不交）
+# csv-formula-injection-test (almost never reported)
 
-> CSV 公式注入没打到他人数据/能执行默认不写。导出越权走 `idor-test.md`。
+> CSV formula injection that does not hit other people's data or execute anything is not written up by default. Export unauthorized access goes through `idor-test.md`.

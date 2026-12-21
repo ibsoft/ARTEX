@@ -1,4 +1,4 @@
-> 短表「Nginx alias 缺斜杠」在 §22 下，用标题搜即可。站上已有 `/static` `/assets` `/img` 就可以打 `/static../`，不必先看见配置缺斜杠。没有这类前缀，走普通 `file=` 穿越，不要为了勾表空打。
+> The short table row "Nginx alias missing slash" is under §22, you can search by title. If the site already has `/static` `/assets` `/img`, you can fire `/static../`, you do not have to first see the config missing the slash. Without such a prefix, use the ordinary `file=` traversal, do not fire empty shots just to tick the table.
 
 # path-traversal-lfi
 
@@ -665,19 +665,19 @@ GET /%252e%252e/%252e%252e/etc/passwd
 
 ## 22. NGINX ALIAS MISCONFIGURATION
 
-### Nginx alias 缺斜杠（短表有指针）
+### Nginx alias missing slash (the short table has a pointer)
 
-认：站上已有 `/static`、`/assets`、`/img`、`/files` 这类前缀（黑盒看不见 nginx 配置，有前缀就打）；或 Caddy 模板吃用户输入。
+Recognise: the site already has prefixes like `/static`, `/assets`, `/img`, `/files` (in black box you cannot see the nginx config, if there is a prefix, fire it); or a Caddy template takes user input.
 
-打：
+Attack:
 
 1. `GET /static../etc/passwd`、`GET /static../etc/nginx/nginx.conf`、`GET /assets..%2f..%2fetc%2fpasswd`。
-2. 对照：`/static/../etc/passwd` 常被规范化挡掉，**缺斜杠那一枪**才是 alias 替换前缀。
-3. Caddy 模板面：输入里试 `{{readFile "/etc/passwd"}}`、`{{.Req.Host}}`。读到文件才算，只反射 Host 不算本条。
+2. Control: `/static/../etc/passwd` is often blocked by normalisation, **the shot with the missing slash** is the one where alias replaces the prefix.
+3. Caddy template surface: try `{{readFile "/etc/passwd"}}`, `{{.Req.Host}}` in the input. Only reading the file counts, only reflecting the Host does not count for this entry.
 
-算成：读到 web 根以外的配置 / 密钥 / `nginx.conf`。只能列静态目录里本来就有的 css/图 → 没成。
+Counts as: reading a config / key / `nginx.conf` outside the web root. Only listing the css/images that were already in the static directory → does not count.
 
-假点：404；alias 两边都有斜杠，规范化后出不去；Caddy 模板不执行用户输入。单站没中不删短表这行。有静态前缀就打，不必先看见 nginx 配置。普通 `file=` 穿越仍走上面通用段，两枪不互相替代。
+False positives: 404; both sides of the alias have a slash so normalisation keeps you inside; the Caddy template does not execute user input. A miss on a single site does not remove this line from the short table. If there is a static prefix, fire it, you do not have to first see the nginx config. Ordinary `file=` traversal still goes through the general section above, the two shots do not replace each other.
 
 ### The trailing-slash trap
 
@@ -756,35 +756,35 @@ const parsed = new URL(userInput, 'http://localhost');
 
 Apps mixing `url.parse()` and `path.join()` may allow traversal that `new URL()` would have normalized.
 
-### 仓库根当静态（koa-static / express.static 指到 cwd）
+### Repository root served as static (koa-static / express.static pointing at cwd)
 
-认：页面或 `/package.json` 能直接 GET 到 Node 工程文件（`package.json`、`routes/`、`index.js`），说明静态中间件指的是仓库根，不是 `public/`。
+Recognise: the page or `/package.json` can directly GET Node project files (`package.json`, `routes/`, `index.js`), which means the static middleware points at the repository root, not at `public/`.
 
-打：不登录。顺着 node-config 环境名打 `/config/online.yml` `/config/default.yml` `/config/production.yml` `/config/pre.yml` `/config/dev.yml`，以及 `.env`。不必先打 `../`。
+Attack: without logging in. Follow the node-config environment names: `/config/online.yml` `/config/default.yml` `/config/production.yml` `/config/pre.yml` `/config/dev.yml`, plus `.env`. You do not have to fire `../` first.
 
-算成：yml/json 里是**完整库账密或云密钥实值**。只有 README / 无钥源码 / 只有端口的空模板 → 没成（信息级不报）。
+Counts as: the yml/json contains **complete database credentials or real cloud key values**. Only README / keyless source code / an empty template with only a port → does not count (information level is not reported).
 
-假点：静态根只出 `public`；`package.json` 200 但 config 404；yml 没有账密。单站没中不删这套认法。
+False positives: the static root only serves `public`; `package.json` returns 200 but config 404s; the yml has no credentials. A miss on a single site does not remove this recognition method.
 
-### 静态桶上的 .NET 发布物（aspx 还能 GET）
+### .NET build artifacts on a static bucket (aspx can still be GET)
 
-认：对象存储 / 静态桶（MSS `product-fe-*` 一类）上挂着旧 .NET 发布物。aspx 源码还能 GET，不是编译后才吐。同目录 `web.config` 常被 WAF 拦。不是 Node 仓库根（那枪见上一节）。
+Recognise: old .NET build artifacts are mounted on object storage / a static bucket (MSS `product-fe-*` style). The aspx source can still be GETted, it is not only served after compilation. `web.config` in the same directory is often blocked by the WAF. This is not the Node repository root (that shot is in the previous section).
 
-打：不登录。`web.config` 456 别停，打同目录 `App.config`、`Web.Release.config`、`*.exe.config`、`bin/*.dll.config`。有 bin 再扫 `*.pdb` 看有没有连配置。
+Attack: without logging in. Do not stop at a 456 on `web.config`, fire `App.config`, `Web.Release.config`, `*.exe.config`, `bin/*.dll.config` in the same directory. If there is a bin, also scan `*.pdb` to see whether it links to the config.
 
-算成：完整账密或 DeveloperToken，不是 `ENTER_YOUR_*` 占位。
+Counts as: complete credentials or a DeveloperToken, not an `ENTER_YOUR_*` placeholder.
 
-假点：aspx 200 但 config 404；只有源码没有钥；占位符口令。密钥实值不进库。单站没中不删这套认法。
+False positives: aspx 200 but config 404; only source code without keys; placeholder passwords. Real key values do not go into the database. A miss on a single site does not remove this recognition method.
 
-### 公网 VS Code 系读进程环境
+### Public VS Code family reading the process environment
 
-认：公网 code-server；打开 `/login` 直接进编辑器（无登录墙）。
+Recognise: a public code-server; opening `/login` drops you straight into the editor (no login wall).
 
-打：不登录 `GET /remote-resource?path=/proc/self/status` 看 Uid，再 `path=/proc/self/environ`。公网 VS Code 系、页面/`_static` 里 `AuthType.None` 是常见皮，没有这个字仍打。不要停在 README。environ 里若有 SSH 私钥（常是 Base64 PEM）：**解开后假钥对照** 连环境里的 Git 主机，真钥 Hello 用户名、假钥 Permission denied。只抄到字符串不算认钥。
+Attack: without logging in, `GET /remote-resource?path=/proc/self/status` to see the Uid, then `path=/proc/self/environ`. The public VS Code family and `AuthType.None` in the page / `_static` are common skins, fire anyway even when that word is absent. Do not stop at the README. If the environ holds an SSH private key (often a Base64 PEM): **decode it and compare the real key against the fake one** against the Git host in the environment, the real key gives Hello plus the username, the fake key gives Permission denied. Copying the string out is not recognising the key.
 
-算成：environ 里是**他人**邮箱和完整 SSH 私钥，且真钥能问出 Git 用户名。只有安装脚本 / 公开模板 → 没成。
+Counts as: the environ holds **another person's** email and a complete SSH private key, and the real key can ask out the Git username. Only install scripts / public templates → does not count.
 
-假点：path 要登录；只读到 README；真假钥同一句 Permission denied。认证枚举名不是 None 不算假点。单站没中不删短表这行。密钥实值不进库。
+False positives: path requires login; only the README was read; the real and fake keys both give Permission denied. An authentication enum name that is not None is not a false positive. A miss on a single site does not remove this line from the short table. Real key values do not go into the database.
 
 ---
 

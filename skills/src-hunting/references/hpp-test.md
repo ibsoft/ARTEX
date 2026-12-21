@@ -1,3 +1,3 @@
-# hpp-test（几乎不交）
+# hpp-test (almost never reported)
 
-> HTTP 参数污染本身不交。污染导致越权/注入按那个洞写，走 `idor-test.md` / `injection-test.md`。
+> HTTP parameter pollution itself is not reported. If the pollution leads to unauthorized access / injection, write it up as that vulnerability, go through `idor-test.md` / `injection-test.md`.

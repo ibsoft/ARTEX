@@ -1,9 +1,9 @@
 {
   "id": "kb-ad-windows",
-  "name": "AD/Windows 内网实战条目",
+  "name": "AD/Windows internal network practical entries",
   "version": "1.0.2",
   "schema": 1,
-  "license": "CC0-1.0（自写条目；参考来源仅链接）",
+  "license": "CC0-1.0 (self-written entries; reference sources are links only)",
   "review_status": "approved",
   "sources": [
     "https://attack.mitre.org/",

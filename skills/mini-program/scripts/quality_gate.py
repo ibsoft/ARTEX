@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""quality_gate.py — 小程序反编译产物质量门禁。
+"""quality_gate.py — quality gate for the decompiled artifacts of a mini program.
 
-输入一个还原后的源码目录，输出可机器判定的质量分与状态：
-  ok      >=70 分：结构与内容基本完整，可作为主审计产物
-  partial 35-69：可用但存在缺口（如新模板、分包占位、WXML 绑定丢失）
-  failed  <35  ：不可用（缺 app.json/pages、几乎无内容）
+Takes a restored source directory and outputs a machine-decidable quality score and status:
+  ok      >=70 points: the structure and the content are basically complete, usable as the main audit artifact
+  partial 35-69: usable but with gaps (e.g. a new template, subpackage placeholders, lost WXML bindings)
+  failed  <35  : unusable (missing app.json / pages, almost no content)
 
-用法：python3 quality_gate.py --dir <source_dir> [--json-out <file>]
-退出码：0 = ok/partial；1 = failed。
+Usage: python3 quality_gate.py --dir <source_dir> [--json-out <file>]
+Exit code: 0 = ok / partial; 1 = failed.
 """
 import argparse
 import json
@@ -39,7 +39,7 @@ def find_config(root):
             found.append(p)
     if not found:
         return None
-    # 优先 app.json，其次浅层路径
+    # app.json first, then the shallowest path
     found.sort(key=lambda p: (os.path.basename(p) != "app.json", p.count(os.sep), p))
     return found[0]
 
@@ -69,12 +69,12 @@ def main():
     args = ap.parse_args()
     root = os.path.abspath(args.dir)
     if not os.path.isdir(root):
-        print(json.dumps({"ok": False, "status": "failed", "error": "目录不存在"}, ensure_ascii=False))
+        print(json.dumps({"ok": False, "status": "failed", "error": "directory does not exist"}, ensure_ascii=False))
         sys.exit(1)
 
     cfg_path = find_config(root)
     cfg = None
-    cfg_err = "未找到 app.json/app-config.json"
+    cfg_err = "app.json/app-config.json not found"
     if cfg_path:
         cfg, cfg_err = load_config(cfg_path)
 
@@ -97,7 +97,7 @@ def main():
     if cfg:
         metrics["pages"], metrics["subpackage_pages"] = count_routes(cfg)
     else:
-        warnings.append("配置解析失败: %s" % cfg_err)
+        warnings.append("config parsing failed: %s" % cfg_err)
 
     wxml_total = wxml_nonempty = wxml_bind = wxml_ph = 0
     js_total = js_nonempty = js_ph = js_bytes = 0
@@ -163,22 +163,22 @@ def main():
         score += 10 * (js_nonempty / js_total)
     if template_hit:
         score -= 20
-        warnings.append("检测到 __wxCodeSpace__/batchAddCompiledTemplate 新模板，WXML 可能不完整")
+        warnings.append("a __wxCodeSpace__/batchAddCompiledTemplate new template was detected, the WXML may be incomplete")
     if wxml_total and wxml_bind == 0:
         score -= 10
-        warnings.append("WXML 全部没有 {{}} 绑定，可能还原丢失（优先 wedecode/unveilr）")
+        warnings.append("no WXML has any {{}} binding, the restoration may have lost them (prefer wedecode/unveilr)")
     if wxml_ph:
-        warnings.append("WXML 存在反编译占位文件 %d 个" % wxml_ph)
+        warnings.append("there are %d decompilation placeholder WXML files" % wxml_ph)
     if js_ph and js_total:
         ratio = js_ph / js_total
         if ratio > 0.3:
-            warnings.append("JS 占位页比例较高（%.0f%%），分包代码可能未下载" % (ratio * 100))
+            warnings.append("a high ratio of placeholder JS pages (%.0f%%), the subpackage code may not have been downloaded" % (ratio * 100))
     if not metrics["config_ok"]:
-        warnings.append("缺少可解析的 app.json/app-config.json")
+        warnings.append("no parsable app.json/app-config.json")
     if metrics["pages"] == 0:
-        warnings.append("pages 为空")
+        warnings.append("pages is empty")
     if wxml_total == 0:
-        warnings.append("没有任何 WXML 文件（可能只做了原始提取）")
+        warnings.append("there is no WXML file at all (maybe only the raw extraction was done)")
 
     score = max(0.0, min(100.0, round(score, 1)))
     status = "ok" if score >= 70 else ("partial" if score >= 35 else "failed")

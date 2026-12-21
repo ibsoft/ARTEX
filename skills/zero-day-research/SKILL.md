@@ -1,56 +1,56 @@
 ---
 name: zero-day-research
-description: 要做补丁差分、堆栈/错误分析、协议 fuzz 或从行为异常推到 0day 时调用——假设驱动的研究路径、补丁比对方法、最小复现与影响面扩大。
+description: Call this skill when doing patch diffing, stack/error analysis, protocol fuzzing or pushing a behavioural anomaly to a 0day — a hypothesis-driven research path, patch comparison methods, minimal reproduction and impact-surface expansion.
 tags:
   cwe: [CWE-20, CWE-787, CWE-125, CWE-416]
   attack: [T1203, T1211]
   class: [0day, patch-diff, fuzzing, research]
 ---
 
-# 0day 研究路径（授权范围内）
+# 0day Research Path (within the authorized scope)
 
-## 研究循环
+## Research loop
 
 ```
-观察异常 → 形成假设 → 最小验证 → 判影响面 → 记录/再迭代
+Observe the anomaly → form a hypothesis → minimal verification → judge the impact surface → record / iterate again
 ```
 
-- 每条假设写成一句话（「参数 X 未校验长度 → 堆溢出 → 崩溃」），验证后判真假；
-- 失败也写 fact（假设、方法、结果），避免重复研究。
+- Write each hypothesis as one sentence ("parameter X does not validate its length → heap overflow → crash"), and judge it true or false after verification;
+- Record a fact for failures as well (hypothesis, method, result), to avoid repeating the research.
 
-## 补丁差分（最快出洞路径）
+## Patch diffing (the fastest path to a finding)
 
-1. 找到旧版/新版二进制或源码（官网历史版本、Docker 镜像层、发行版补丁）；
-2. 比对：
-   - 源码：`git log --oneline v1.0..v1.1`、`git diff v1.0 v1.1 -- <关键目录>`；
-   - 二进制：`bindiff`/`radiff2 -C`、函数签名与字符串差异；
-3. 看补丁改了什么校验（边界/权限/签名）→ 反向构造未校验输入；
-4. 本地起旧版验证崩溃/绕过，再在授权目标上做最小验证。
+1. Find the old/new binaries or source code (the historical versions on the official site, Docker image layers, distribution patches);
+2. Compare:
+   - Source: `git log --oneline v1.0..v1.1`, `git diff v1.0 v1.1 -- <key directory>`;
+   - Binary: `bindiff`/`radiff2 -C`, differences in function signatures and strings;
+3. Look at what validation the patch changed (boundary/permission/signature) → construct the unvalidated input in reverse;
+4. Start the old version locally to verify the crash/bypass, then do the minimal verification on the authorized target.
 
-## 行为异常线索
+## Behavioural anomaly clues
 
-- 错误信息泄露内部路径/参数名（说明后端直接拼接）；
-- 同一参数不同编码返回不同结果（解析差异）；
-- 状态机跳步（跳过验证步骤仍成功）；
-- 时间差（越界/大对象处理慢）；
-- 响应长度差异（截断/吞字节 → 解析器边界问题）。
+- An error message leaks internal paths / parameter names (meaning the backend concatenates directly);
+- The same parameter with different encodings returns different results (parser difference);
+- A state machine skips a step (skipping the verification step still succeeds);
+- A timing difference (out-of-bounds / large object processing is slow);
+- A response length difference (truncation / swallowed bytes → parser boundary issue).
 
-## Fuzz 最小化
+## Fuzz minimization
 
-- 抓真实请求为种子（HTTP/协议/文件格式）；
-- 轻量优先：`ffuf -w payloads.txt -u <url> -mc 500 -fs <正常长度>` 先筛异常；
-- 崩溃/异常样本立即保存（`save_evidence`）并记录环境；
-- 不跑大并发（生产目标要求最小请求数），单线程小字典足够定位方向。
+- Capture real requests as seeds (HTTP/protocol/file format);
+- Lightweight first: `ffuf -w payloads.txt -u <url> -mc 500 -fs <normal length>` to filter the anomalies first;
+- Save crash/anomaly samples immediately (`save_evidence`) and record the environment;
+- Do not run high concurrency (production targets require the minimum number of requests), a single thread with a small wordlist is enough to locate the direction.
 
-## 影响面判定
+## Impact surface determination
 
-- 能崩 → 可能 DoS（低价值，谨慎）；
-- 能读越界数据/绕过鉴权 → 高危；
-- 能执行代码 → critical；
-- 无法证明影响的异常 → 只写研究 fact，不报漏洞。
+- It crashes → possibly DoS (low value, be careful);
+- It can read out-of-bounds data / bypass authorization → high severity;
+- It can execute code → critical;
+- An anomaly whose impact cannot be proven → only write a research fact, do not report a vulnerability.
 
-## 报告口径
+## Reporting wording
 
-- 0day 类发现附：触发条件、最小 PoC、受影响版本、根因分析（代码/反汇编片段）；
-- 明确「未在真实业务数据上扩大验证」的边界；
-- 复现步骤要让第三方能独立验证。
+- Attach to a 0day class finding: the trigger conditions, the minimal PoC, the affected versions, the root cause analysis (code / disassembly fragment);
+- State explicitly the boundary of "not verified on real business data";
+- The reproduction steps must let a third party verify independently.

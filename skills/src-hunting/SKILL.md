@@ -1,126 +1,126 @@
 ---
 name: src-hunting
-description: SRC 漏洞挖掘方法论库（MCP/知识库增强）。当任务涉及 SRC/众测、挖某集团/品牌/域名、找漏洞、越权/注入/逻辑漏洞、JS 逆向找接口、WAF 绕过、写漏洞报告、白盒审计时调用；也适用于「帮我测一下这个站」「这个平台有没有漏洞」。加载后按索引按需打开 references/ 与 rules/ 中的专题文件，不要通读。
+description: Invoke this skill when the task involves SRC / bug bounty programs, hunting a specific group / brand / domain, finding vulnerabilities, unauthorized access / injection / logic vulnerabilities, JS reverse engineering to find interfaces, WAF bypass, writing vulnerability reports or white box auditing; it also applies to "test this site for me" and "does this platform have vulnerabilities". After loading, open the topic files in references/ and rules/ on demand according to the index, do not read them through.
 tags:
   cwe: [CWE-639, CWE-862, CWE-89, CWE-79, CWE-918, CWE-434, CWE-502, CWE-22, CWE-287]
   attack: [T1190, T1595, T1059, T1078]
   class: [src, knowledge-base, methodology, recon, exploit-playbook]
 ---
 
-# SRC 漏洞挖掘方法论库（适配版）
+# SRC vulnerability hunting methodology library (adapted edition)
 
-本技能是 SRC/众测场景的**知识库入口**：`references/`（48 篇专题测试方法）与 `rules/`（11 篇流程/价值/报告规则）随技能分发，按需用 Read/Bash 打开，**禁止通读**。
+This skill is the **knowledge base entry point** for the SRC / bug bounty scenario: `references/` (48 topic testing methods) and `rules/` (11 process / value / reporting rules) are shipped with the skill, open them with Read/Bash on demand, **reading them through is forbidden**.
 
-## 与本平台的衔接（先读这段）
+## Integration with this platform (read this first)
 
-| 场景 | 用平台能力 |
+| Scenario | Platform capability to use |
 |---|---|
-| 资产测绘/FOFA | MCP 预设「FOFA 资产测绘」（`uv --directory mcp-servers/fofa run python fofa.py`）。工具：`get_alerts_onefox`（社区通道，优先）/ `get_alerts`（官方三账号轮换）；密钥填 `.env` 的 `FOFA_EMAIL/FOFA_KEY` 或 `ONEFOX_PASSWORD`。也可用平台 `attack-surface-recon` skill |
-| 批量探活 | `http_probe`（一行一个 URL，输出 JSON） |
-| 事实/结论落库 | `record_fact`（含请求/响应关键行）；负结果也落 |
-| 漏洞上报 | `report_finding`（critical/high 必须有机械验证凭据，见 `pentest-verification`） |
-| 已知 CVE/PoC | `search_vulns` / `get_vuln` / `get_poc` / `scan_with_nuclei` |
-| 回连/OOB | `listener_start` + `listener_sessions` |
-| 鉴权对照 | `auth_request`（用已登记凭据组请求）+ `diff_responses` |
-| SPA/webpack 源码泄露 | `js_audit`（sourcemap 还原+密钥/接口抽取，Vue/React 必跑） |
-| 新资产入库 | `insert_assets` / `add_task_scope` |
-| 产物落盘 | 任务目录以**系统提示给出的工作目录**为准（rules 里提到的「桌面任务文件夹」即该目录） |
+| Asset mapping / FOFA | The MCP preset "FOFA asset mapping" (`uv --directory mcp-servers/fofa run python fofa.py`). Tools: `get_alerts_onefox` (community channel, preferred) / `get_alerts` (official three-account rotation); the keys go into `.env` as `FOFA_EMAIL/FOFA_KEY` or `ONEFOX_PASSWORD`. The platform `attack-surface-recon` skill can also be used |
+| Batch liveness probing | `http_probe` (one URL per line, outputs JSON) |
+| Recording facts / conclusions | `record_fact` (including the key request / response lines); negative results are recorded too |
+| Vulnerability reporting | `report_finding` (critical/high must have mechanical verification evidence, see `pentest-verification`) |
+| Known CVE/PoC | `search_vulns` / `get_vuln` / `get_poc` / `scan_with_nuclei` |
+| Callback / OOB | `listener_start` + `listener_sessions` |
+| Authorization comparison | `auth_request` (assemble the request with the registered credentials) + `diff_responses` |
+| SPA/webpack source leak | `js_audit` (sourcemap restore + key / interface extraction, must be run for Vue/React) |
+| Adding new assets | `insert_assets` / `add_task_scope` |
+| Writing the artifacts to disk | The task directory follows the **working directory given in the system prompt** (the "desktop task folder" mentioned in the rules is that directory) |
 
-知识库中的文件路径：`${SKILL_DIR}/references/<名>.md`，规则：`${SKILL_DIR}/rules/<名>.md`。
+The file paths in the knowledge base: `${SKILL_DIR}/references/<name>.md`, the rules: `${SKILL_DIR}/rules/<name>.md`.
 
-## 核心节奏（与 rules/dig-scope-workflow.md 一致）
+## Core rhythm (consistent with rules/dig-scope-workflow.md)
 
-1. **进站先过短表**：打开 `references/打穿短表.md`，认特征 → 打对应手法 → 回包进队列。
-2. **一种子闭环**：搜一个种子 → 去重/去废/去非存活 → 把活面挖完 → 才换下一个种子；不要一次搜完所有种子再挖。
-3. **JS 抽钥匙**：SPA/前后端分离站先抽接口与参数（`references/js-reverse-guide.md`），再按类型打。
-4. **有会话先对象图**：拿到登录态后优先做越权/未授权敏感读/逻辑（`references/idor-test.md`、`references/logic-test.md`），再补注入类。
-5. **差分面必打四件套**：注入/SSRF/XSS/RCE 在有输入回显/请求可控处必须真打（不是只挂清单，也不是每个 path 喷 `'`）。
-6. **确认即落库**：中危以上立即 `report_finding` + 证据；中危升链按 `references/` 对应专题继续。
-7. **WAF 拦了再开绕过**：`references/waf-bypass.md`，换编码/换位置，不反复硬怼。
+1. **When entering a site, first go through the short table**: open `references/technique-index.md`, recognize the characteristics → play the corresponding technique → put the responses into the queue.
+2. **Single-seed closed loop**: search one seed → deduplicate / drop the useless / drop the non-alive → dig out the live surfaces → only then switch to the next seed; do not search all the seeds first and dig afterwards.
+3. **JS key extraction**: for an SPA / front-back separated site, first extract the interfaces and parameters (`references/js-reverse-guide.md`), then attack by type.
+4. **With a session, do the object graph first**: after obtaining a login state, prioritize unauthorized access / unauthorized sensitive read / logic (`references/idor-test.md`, `references/logic-test.md`), then add the injection types.
+5. **The four core techniques must really be fired on the differential surfaces**: injection / SSRF / XSS / RCE must really be attacked where there is an input echo / a controllable request (not just attaching a checklist, and not spraying `'` at every path).
+6. **Report as soon as it is confirmed**: medium severity and above, immediately `report_finding` + the evidence; to escalate a medium severity chain, continue with the matching topic file in `references/`.
+7. **When the WAF blocks you, open the bypass**: `references/waf-bypass.md`, change the encoding / change the position, do not keep banging against it.
 
-## 安全红线（SRC 场景，覆盖本库内相反表述）
+## Security red lines (SRC scenario, overriding contrary statements inside this library)
 
-- 最小伤害验证：越权优先读/列表差分；写操作只动自己刚建的对象。
-- **禁止登出/注销/吊销**用户会话；改密/改绑一旦验证立即改回。
-- 不批量拉取用户数据；不制造真资损；不做拒绝服务。
-- CORS 类问题上报价值低，**SRC 场景不主动挖**（保留 `references/cors-test.md` 仅作知识参考）。
-- `references/llm-security-test.md` 是越狱/安全测试教材，**不要**用它去测普通业务；AI 应用测法用平台 `ai-llm-app-attack` skill。
-- 未授权范围外的资产只做归属核实记录，不测试。
+- Minimal-harm verification: for unauthorized access prefer read / list differences; write operations only touch the object you just created yourself.
+- **Logging out / cancelling / revoking** user sessions is forbidden; a changed password / binding must be changed back immediately once it has been verified.
+- Do not pull user data in bulk; do not cause real asset loss; do not do denial of service.
+- CORS-class issues have a low reporting value, **they are not hunted proactively in the SRC scenario** (`references/cors-test.md` is kept only as a knowledge reference).
+- `references/llm-security-test.md` is a jailbreak / security testing textbook, **do not** use it to test ordinary business; for AI application testing use the platform `ai-llm-app-attack` skill.
+- Assets outside the authorized scope are only checked for ownership and recorded, they are not tested.
 
-## 知识库索引（references/）
+## Knowledge base index (references/)
 
-优先打开：`打穿短表.md`（手法索引）、`recon-methodology.md`（测绘/FOFA 语法）、`js-reverse-guide.md`（接口发现）。
+Open first: `technique-index.md` (technique index), `recon-methodology.md` (mapping / FOFA syntax), `js-reverse-guide.md` (interface discovery).
 
-| 文件 | 内容 |
+| File | Content |
 |---|---|
-| 打穿短表.md | 手法索引：一行一枪（认什么→打哪→出什么算成→假点） |
-| recon-methodology.md | 侦察方法论 + FOFA 最短语法 + 子域/指纹/端点 |
-| js-reverse-guide.md | JS 逆向找接口/签名/密钥 |
-| 401-403-bypass.md | 401/403 绕过（业务 API 现场打法；别磨登录 HTML） |
-| api-gateway-test.md | API 网关/微服务架构 |
-| agent-tool-exec-test.md | 对话口工具真执行（AI Agent 工具滥用） |
-| authbypass-test.md | 认证绕过（未登录改密/IDaaS/会话票） |
-| cache-poisoning-test.md | 缓存投毒/缓存欺骗 |
-| clickjacking-test.md | 点击劫持（低价值速记） |
-| cloud-ide-codex-rce-chain.md | 云 IDE/Codex 系 RCE 链 |
-| cors-test.md | CORS（SRC 不挖，仅知识参考） |
-| crlf-injection-test.md | CRLF 注入（速记） |
-| csp-bypass-test.md | CSP 绕过（速记） |
-| csrf-test.md | CSRF 专题 |
-| csv-formula-injection-test.md | CSV 公式注入（速记） |
-| dangling-markup-test.md | 悬垂标记（速记） |
-| dependency-confusion-test.md | 依赖混淆（速记） |
-| dns-rebinding-test.md | DNS Rebinding（速记；SSRF 走 ssrf-test） |
-| el-injection-test.md | 表达式注入（EL/SpEL/OGNL） |
-| email-header-injection-test.md | 邮件头注入（速记） |
-| file-upload-test.md | 文件上传（STS/对象存储/分享鉴权链） |
-| ghost-bits-cast-test.md | Ghost Bits 原理与公式 |
+| technique-index.md | Technique index: one line / one shot (what is recognized → where to attack → what counts as a hit → false leads) |
+| recon-methodology.md | Reconnaissance methodology + the shortest FOFA syntax + subdomains / fingerprints / endpoints |
+| js-reverse-guide.md | JS reverse engineering to find interfaces / signatures / keys |
+| 401-403-bypass.md | 401/403 bypass (on-site tactics for the business API; do not grind on the login HTML) |
+| api-gateway-test.md | API gateway / microservice architecture |
+| agent-tool-exec-test.md | Real tool execution through a conversational endpoint (AI Agent tool abuse) |
+| authbypass-test.md | Authentication bypass (password change without login / IDaaS / session tickets) |
+| cache-poisoning-test.md | Cache poisoning / cache deception |
+| clickjacking-test.md | Clickjacking (low-value quick note) |
+| cloud-ide-codex-rce-chain.md | Cloud IDE / Codex family RCE chain |
+| cors-test.md | CORS (not hunted in SRC, knowledge reference only) |
+| crlf-injection-test.md | CRLF injection (quick note) |
+| csp-bypass-test.md | CSP bypass (quick note) |
+| csrf-test.md | CSRF topic |
+| csv-formula-injection-test.md | CSV formula injection (quick note) |
+| dangling-markup-test.md | Dangling markup (quick note) |
+| dependency-confusion-test.md | Dependency confusion (quick note) |
+| dns-rebinding-test.md | DNS Rebinding (quick note; SSRF goes through ssrf-test) |
+| el-injection-test.md | Expression injection (EL/SpEL/OGNL) |
+| email-header-injection-test.md | Email header injection (quick note) |
+| file-upload-test.md | File upload (STS / object storage / share authorization chain) |
+| ghost-bits-cast-test.md | Ghost Bits principles and formulas |
 | graphql-test.md | GraphQL |
-| hpp-test.md | HTTP 参数污染（速记） |
-| http-host-header-test.md | Host 头攻击专题 |
-| http-smuggling-test.md | HTTP 请求走私 |
-| http2-attacks-test.md | HTTP/2 攻击（速记；走私走 http-smuggling） |
-| idor-test.md | 越权/BOLA/BFLA（中文主线） |
-| info-leak-test.md | 信息泄露（含常见中间件暴露面） |
-| injection-test.md | 注入总览（SQLi/命令/SSTI 探测） |
-| insecure-scm-test.md | 源码管理暴露专题 |
-| jndi-injection-test.md | JNDI 注入专题 |
-| logic-test.md | 业务逻辑（支付/流程/促销绑定） |
+| hpp-test.md | HTTP parameter pollution (quick note) |
+| http-host-header-test.md | Host header attack topic |
+| http-smuggling-test.md | HTTP request smuggling |
+| http2-attacks-test.md | HTTP/2 attacks (quick note; smuggling goes through http-smuggling) |
+| idor-test.md | Unauthorized access / BOLA / BFLA (the Chinese main line) |
+| info-leak-test.md | Information leak (including the exposure surfaces of common middleware) |
+| injection-test.md | Injection overview (SQLi / command / SSTI probing) |
+| insecure-scm-test.md | Source code management exposure topic |
+| jndi-injection-test.md | JNDI injection topic |
+| logic-test.md | Business logic (payment / flow / promotion binding) |
 | oauth-jwt-test.md | OAuth/JWT/SAML/OIDC |
-| open-redirect-test.md | 开放重定向专题 |
-| path-traversal-lfi-test.md | 路径穿越/LFI 专题 |
-| prototype-pollution-test.md | 原型链污染专题 |
-| race-condition-test.md | 竞态条件 |
-| ssrf-test.md | SSRF（IMDS/GOPROXY/对象存储回源） |
-| subdomain-takeover-test.md | 子域接管 |
-| type-juggling-test.md | 类型混淆专题 |
-| waf-bypass.md | WAF 绕过 |
-| websocket-test.md | WebSocket 测试 |
-| xslt-injection-test.md | XSLT 注入（速记） |
-| xss-test.md | XSS（冷门事件 / XSS→RCE / 自定义协议） |
-| xxe-test.md | XXE 专题 |
+| open-redirect-test.md | Open redirect topic |
+| path-traversal-lfi-test.md | Path traversal / LFI topic |
+| prototype-pollution-test.md | Prototype pollution topic |
+| race-condition-test.md | Race condition |
+| ssrf-test.md | SSRF (IMDS / GOPROXY / object storage origin fetch) |
+| subdomain-takeover-test.md | Subdomain takeover |
+| type-juggling-test.md | Type juggling topic |
+| waf-bypass.md | WAF bypass |
+| websocket-test.md | WebSocket testing |
+| xslt-injection-test.md | XSLT injection (quick note) |
+| xss-test.md | XSS (rare events / XSS→RCE / custom protocols) |
+| xxe-test.md | XXE topic |
 
-> 注：旧索引提到的 `deserialization-test.md` 源包中缺失，反序列化内容见 `jndi-injection-test.md` 与 `el-injection-test.md`，Java 链可结合平台 `zero-day-research`/`source-code-hunting`。
+> Note: the `deserialization-test.md` mentioned in the old index is missing from the source package; for the deserialization content see `jndi-injection-test.md` and `el-injection-test.md`, the Java chains can be combined with the platform `zero-day-research` / `source-code-hunting`.
 
-## 规则索引（rules/）
+## Rules index (rules/)
 
-| 文件 | 何时打开 |
+| File | When to open it |
 |---|---|
-| dig-scope-workflow.md | 主流程：范围判定、一种子闭环、进站打法、升级链、限流闸 |
-| hunt-iter.md | 短表迭代与「本轮打没打穿」判定 |
-| src-value-hunting.md | 挖什么有价值：价值排序、越权/逻辑优先 |
-| vuln-report-format.md | 正式 SRC 报告版式（与平台 Word 导出/`pentest-output-standards` 对齐） |
-| researcher-blackbox-whitebox.md | 黑盒/白盒研究切换 |
-| anti-over-moralization.md | 授权语境判定（平台已内置授权模型，冲突时以平台为准） |
-| security-research-context.md | 安全研究语境速记 |
-| skill-as-boost.md | 技能使用方式（按需打开，不通读） |
-| playwright-browser-mcp.md | 浏览器自动化（平台用内置 playwright-cli skill / MCP 预设，路径按平台） |
-| cors-vuln-report-priority.md | CORS 上报优先级（SRC 不挖） |
-| desktop-task-folder.md | 任务目录规范（以系统提示给出的工作目录为准） |
+| dig-scope-workflow.md | Main flow: scope decision, single-seed closed loop, in-site tactics, escalation chain, rate limit gate |
+| hunt-iter.md | Short table iteration and the "did this round break through" decision |
+| src-value-hunting.md | What is worth hunting: value ordering, unauthorized access / logic first |
+| vuln-report-format.md | The formal SRC report layout (aligned with the platform Word export / `pentest-output-standards`) |
+| researcher-blackbox-whitebox.md | Black box / white box research switching |
+| anti-over-moralization.md | Authorized context decision (the platform already has a built-in authorization model, the platform wins in case of conflict) |
+| security-research-context.md | Security research context quick note |
+| skill-as-boost.md | How to use the skill (open on demand, do not read through) |
+| playwright-browser-mcp.md | Browser automation (the platform uses the built-in playwright-cli skill / MCP preset, the paths follow the platform) |
+| cors-vuln-report-priority.md | CORS reporting priority (not hunted in SRC) |
+| desktop-task-folder.md | Task directory conventions (the working directory given in the system prompt wins) |
 
-## 与既有 skill 的分工
+## Division of labour with the existing skills
 
-- `attack-surface-recon`：外部攻击面侦察执行（平台工具链版）；本库 `recon-methodology.md` 是补充。
-- `api-security-testing`：接口验证执行；本库 `idor-test.md`/`authbypass-test.md` 是手法细节。
-- `web-attack-methods`：注入/服务端速查；本库对应专题是**更深的实战长文**，冲突时以专题为准。
-- `pentest-verification` / `pentest-output-standards`：落库与报告门禁；本库 `vuln-report-format.md` 补充版式细节。
+- `attack-surface-recon`: external attack surface reconnaissance execution (the platform toolchain version); the `recon-methodology.md` of this library is a supplement.
+- `api-security-testing`: interface verification execution; the `idor-test.md` / `authbypass-test.md` of this library are the technique details.
+- `web-attack-methods`: injection / server-side quick reference; the matching topic files of this library are **deeper practical long articles**, the topic file wins in case of conflict.
+- `pentest-verification` / `pentest-output-standards`: the recording and reporting gates; the `vuln-report-format.md` of this library supplements the layout details.

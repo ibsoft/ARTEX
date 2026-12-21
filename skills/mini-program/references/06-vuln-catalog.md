@@ -1,273 +1,273 @@
-# 06 · 漏洞类型全清单
+# 06 · Full catalog of vulnerability types
 
-> 每条给出：触发条件 / 测试步骤 / 所需证据 / 常见误报。按类别分组。
+> Each entry gives: trigger condition / test steps / required evidence / common false positives. Grouped by category.
 
-## 认证与授权
+## Authentication and authorization
 
-### 1 未授权访问
-- 触发：接口无鉴权或鉴权可绕过；公开业务未做登录校验。
-- 测试：删/空 token、改参数名、换方法、换 Content-Type、直接访问路由。
-- 证据：无凭证请求返回敏感数据；与登录态响应对比。
-- 误报：401/403；公开商品/公告；返回空数据。
+### 1 Unauthorized access
+- Trigger: the interface has no authorization or the authorization can be bypassed; a public business flow does no login check.
+- Test: remove / empty the token, rename the parameter, change the method, change the Content-Type, access the route directly.
+- Evidence: a request without credentials returns sensitive data; compare with the response of an authenticated session.
+- False positive: 401/403; public products / announcements; the response returns empty data.
 
-### 2 水平越权（IDOR）
-- 触发：对象 ID 可预测/可替换；后端只按 ID 查询不校验归属。
-- 测试：A/B 双账号；`id±1`、UUID 替换、批量接口、导出/下载、GraphQL `node(id:)`。
-- 证据：A 的 token 读到 B 的姓名/手机号/订单；最小样本。
-- 误报：403；数据属于同一用户；ID 不可猜且无枚举。
+### 2 Horizontal unauthorized access (IDOR)
+- Trigger: the object ID is predictable / replaceable; the backend only queries by ID and does not check the ownership.
+- Test: A/B two accounts; `id±1`, UUID replacement, bulk interfaces, export / download, GraphQL `node(id:)`.
+- Evidence: A's token reads B's name / phone number / order; take the smallest sample.
+- False positive: 403; the data belongs to the same user; the ID is not guessable and there is no enumeration.
 
-### 3 垂直越权
-- 触发：角色/权限校验缺失；管理接口暴露。
-- 测试：普通账号访问管理员路由；改 `role/isAdmin`；换菜单隐藏接口。
-- 证据：普通账号成功调用管理接口/看到管理数据。
-- 误报：接口本就公开；管理数据非敏感。
+### 3 Vertical unauthorized access
+- Trigger: the role / permission check is missing; an admin interface is exposed.
+- Test: an ordinary account accesses an admin route; change `role/isAdmin`; use a hidden interface of another menu.
+- Evidence: an ordinary account successfully calls the admin interface / sees the admin data.
+- False positive: the interface is public by design; the admin data is not sensitive.
 
-### 4 任意用户登录/账号接管
-- 触发：`session_key` 泄露；手机号绑定只信客户端；验证码可绕过；换绑无旧验证。
-- 测试：抓 `encryptedData/iv/sessionKey`；解密改手机号再加密重放；用自己两个账号验证；改绑定请求手机号。
-- 证据：用 A 的会话登录成 B；`watermark.appid` 一致；录屏。
-- 误报：只改本地展示；服务端拒绝；session_key 已失效。
+### 4 Arbitrary user login / account takeover
+- Trigger: `session_key` leaks; the phone number binding trusts only the client; the verification code can be bypassed; rebinding without verification of the old one.
+- Test: capture `encryptedData/iv/sessionKey`; decrypt, change the phone number, encrypt again and replay; verify with your own two accounts; change the phone number in the binding request.
+- Evidence: logging in as B with A's session; `watermark.appid` matches; a screen recording.
+- False positive: only the local display changed; the server rejects it; the session_key is already invalid.
 
-### 5 任意密码重置
-- 触发：验证码回显/可爆破/可删除；响应包改 `code=0`；用户枚举；Host 头注入。
-- 测试：自己的两个账号；删验证码参数；改响应；重放；换手机号。
-- 证据：重置后成功登录自己的测试账号 B；请求/响应。
-- 误报：前端提示成功但后端未改；验证码仍校验。
+### 5 Arbitrary password reset
+- Trigger: the verification code is echoed back / can be brute forced / can be removed; the response packet is changed to `code=0`; user enumeration; Host header injection.
+- Test: your own two accounts; remove the verification code parameter; modify the response; replay; swap the phone number.
+- Evidence: after the reset you can log in with your own test account B; the request / response.
+- False positive: the frontend reports success but the backend did not change anything; the verification code is still validated.
 
-### 6 JWT 问题
-- 触发：`alg:none`、弱 HMAC 密钥、`kid` 注入、`jku/x5u`、未校验 `exp/aud/iss`、token 在 URL。
-- 测试：解码 JWT；改 alg/claims；hashcat 弱密钥；换 `kid`；重放过期 token。
-- 证据：伪造 token 被服务端接受；访问到他人数据。
-- 误报：前端只 decode；服务端验签正确；短 TTL 且无敏感操作。
+### 6 JWT problems
+- Trigger: `alg:none`, a weak HMAC key, `kid` injection, `jku/x5u`, `exp/aud/iss` not validated, the token in the URL.
+- Test: decode the JWT; change the alg / claims; hashcat the weak key; swap the `kid`; replay an expired token.
+- Evidence: the forged token is accepted by the server; someone else's data is reached.
+- False positive: the frontend only decodes; the server verifies the signature correctly; a short TTL and no sensitive operation.
 
-### 7 会话管理
-- 触发：退出不失效、token 可预测、会话固定、多端不互踢、token 无过期。
-- 测试：退出后重放；并发登录；旧 token 访问；token 熵分析。
-- 证据：退出后旧 token 仍可访问；多端同时有效。
-- 误报：短 TTL；服务端有黑名单；仅展示接口。
+### 7 Session management
+- Trigger: logout does not invalidate, the token is predictable, session fixation, several devices do not kick each other out, the token never expires.
+- Test: replay after logout; log in concurrently; access with an old token; token entropy analysis.
+- Evidence: the old token still works after logout; several devices are valid at the same time.
+- False positive: a short TTL; the server has a blacklist; a display-only interface.
 
-### 8 短信/邮件轰炸
-- 触发：无图形验证码/频控/人机校验；参数可删除；按手机号/UID 双维度未限制。
-- 测试：只用自己的手机号；少量0 条；观察响应码；测删除参数、改 `scene`、改 `mobile`。
-- 证据：连续发送成功计数、响应时间。
-- 误报：有频控但只按 IP；有图形验证码；仅测试环境。
+### 8 SMS / email bombing
+- Trigger: no graphic captcha / rate limiting / human check; the parameters can be removed; no limit on both the phone number and the UID dimensions.
+- Test: only your own phone number; a small number, or 0 messages; observe the response codes; test removing the parameter, changing `scene`, changing `mobile`.
+- Evidence: the count of successful consecutive sends, the response time.
+- False positive: there is rate limiting but only per IP; there is a graphic captcha; test environment only.
 
-### 9 用户枚举
-- 触发：登录/注册/找回密码响应差异；时序差异。
-- 测试：已知/未知手机号对比状态码、文案、长度、时间。
-- 证据：稳定差异；
-- 误报：统一文案；WAF 干扰；时序噪声。
+### 9 User enumeration
+- Trigger: the login / registration / password recovery responses differ; the timing differs.
+- Test: compare the status code, the wording, the length and the time for a known / unknown phone number.
+- Evidence: a stable difference;
+- False positive: uniform wording; WAF interference; timing noise.
 
-## 数据与信息
+## Data and information
 
-### 10 硬编码密钥
-- 触发：AppSecret、AK/SK、商户密钥、短信 key、地图 key、JWT secret、AES key、私钥。
-- 测试：反编译全局搜索；熵检测；确认是否有效（最小化、只读）。
-- 证据：文件/行号、密钥掩码、上下文；有效性证明。
-- 误报：占位符/测试 key；已轮换；公钥；公开的 appId。
+### 10 Hardcoded secrets
+- Trigger: the AppSecret, AK/SK, merchant keys, the SMS key, the map key, the JWT secret, the AES key, private keys.
+- Test: a global search over the decompiled code; entropy detection; confirm whether it is valid (minimal, read-only).
+- Evidence: the file / line number, the masked secret, the context; proof of validity.
+- False positive: a placeholder / test key; already rotated; a public key; a public appId.
 
-### 11 信息泄露（sourceMap/调试/错误）
-- 触发：sourceMap 可访问、`vConsole` 未关、`wx.setEnableDebug`、错误堆栈、Swagger、`.git`、测试环境。
-- 测试：请求 `*.map`、`/debug`、`/swagger`、`/.git/config`；看错误回显。
-- 证据：URL、响应、源码/配置截图。
-- 误报：仅压缩代码；无敏感信息；公开文档。
+### 11 Information leak (sourceMap / debug / errors)
+- Trigger: the sourceMap is accessible, `vConsole` is not disabled, `wx.setEnableDebug`, error stack traces, Swagger, `.git`, the test environment.
+- Test: request `*.map`, `/debug`, `/swagger`, `/.git/config`; look at the error echo.
+- Evidence: the URL, the response, screenshots of the source / configuration.
+- False positive: only minified code; no sensitive information; public documentation.
 
-### 12 本地存储明文
-- 触发：`wx.setStorageSync` 存 token/手机号/身份证/银行卡。
-- 测试：开发者工具/真机查看 storage；退出后是否清理。
-- 证据：键值截图（脱敏）。
-- 误报：仅存非敏感缓存；已加密；短期。
+### 12 Plaintext in local storage
+- Trigger: `wx.setStorageSync` stores the token / phone number / ID number / bank card.
+- Test: inspect the storage in the developer tools / on a real device; whether it is cleared after logout.
+- Evidence: a screenshot of the key / value pairs (masked).
+- False positive: only non-sensitive cache is stored; it is encrypted; short-lived.
 
-### 13 日志泄露
-- 触发：`console.log` 打印 token/PII；实时日志上报。
-- 测试：vConsole/开发者工具看 console；搜索日志代码。
-- 证据：日志截图；代码位置。
-- 误报：仅 debug 构建；无敏感字段。
+### 13 Log leak
+- Trigger: `console.log` prints the token / PII; real-time log reporting.
+- Test: look at the console with vConsole / the developer tools; search for the logging code.
+- Evidence: a log screenshot; the code location.
+- False positive: debug builds only; no sensitive fields.
 
-### 14 爬虫遍历
-- 触发：自增 ID、无频控、无登录/人机校验。
-- 测试：连续 5 个 ID；观察是否返回不同用户数据。
-- 证据：连续请求与响应差异。
-- 误报：公开数据；有频控；ID 不可预测。
+### 14 Crawler enumeration
+- Trigger: auto-incrementing IDs, no rate limiting, no login / human check.
+- Test: 5 consecutive IDs; observe whether the data of different users is returned.
+- Evidence: the difference between the consecutive requests and responses.
+- False positive: public data; rate limiting exists; the ID is not predictable.
 
-### 15 文件下载/IDOR
-- 触发：`fileId`/`path` 可替换；下载接口无归属校验。
-- 测试：换自己的另一个文件 ID；换他人 ID（少量）；路径遍历。
-- 证据：下载内容、文件元数据。
-- 误报：签名 URL；公开文件；无敏感内容。
+### 15 File download / IDOR
+- Trigger: `fileId`/`path` is replaceable; the download interface has no ownership check.
+- Test: swap in your own other file ID; swap in someone else's ID (a few); path traversal.
+- Evidence: the downloaded content, the file metadata.
+- False positive: a signed URL; a public file; no sensitive content.
 
-## 业务逻辑
+## Business logic
 
-### 16 支付金额/数量篡改
-- 触发：服务端用客户端价格/数量；负数/小数/0；优惠券计算在前端。
-- 测试：改 `amount/price/total_fee/quantity`；用 0.01 元/沙箱；用沙箱/测试商户链路。
-- 证据：订单金额与商品原价对比；下单请求/响应。
-- 误报：服务端重算；支付页显示正确；沙箱。
+### 16 Payment amount / quantity tampering
+- Trigger: the server uses the client-side price / quantity; negative / decimal / 0; the coupon is computed on the frontend.
+- Test: change `amount/price/total_fee/quantity`; use 0.01 yuan / the sandbox; use the sandbox / test merchant flow.
+- Evidence: the comparison of the order amount with the original product price; the order request / response.
+- False positive: the server recomputes; the payment page shows the correct value; the sandbox.
 
-### 17 支付回调伪造/重放
-- 触发：未验签、只验 `return_code`、未校验金额/商户号/订单号、无幂等。
-- 测试：沙箱/测试商户；构造回调；重放同一回调；改金额/订单号。
-- 证据：订单状态被改；回调请求/响应；验签日志。
-- 误报：验签正确；沙箱不生效；无真实资金。
+### 17 Payment callback forgery / replay
+- Trigger: no signature verification, only `return_code` is checked, the amount / merchant number / order number are not validated, no idempotency.
+- Test: the sandbox / test merchant; craft a callback; replay the same callback; change the amount / order number.
+- Evidence: the order status is changed; the callback request / response; the signature verification logs.
+- False positive: the signature verification is correct; the sandbox does not take effect; no real money.
 
-### 18 退款逻辑
-- 触发：退款金额 > 实付；多次退款累计超额；退款给他人；退款无权限。
-- 测试：自己的测试订单；小额；测累计；测并发。
-- 证据：退款记录、余额变化（测试账户）。
-- 误报：退款被拒；有累计校验；测试环境。
+### 18 Refund logic
+- Trigger: the refund amount > the amount paid; several refunds accumulate over the amount paid; refunding someone else; the refund has no permission.
+- Test: your own test order; a small amount; test the accumulation; test the concurrency.
+- Evidence: the refund records, the balance change (test account).
+- False positive: the refund is rejected; there is a cumulative check; test environment.
 
-### 19 优惠券/积分/会员
-- 触发：并发领取、负数、叠加、无限领、IDOR、客户端判断 VIP。
-- 测试：并发 5-10 次；改 `couponId/userId/count`；改本地 VIP 标记。
-- 证据：多次成功记录；VIP 内容被未付费账号读取。
-- 误报：幂等/锁；仅前端展示；风控拦截。
+### 19 Coupons / points / membership
+- Trigger: concurrent claiming, negative values, stacking, unlimited claiming, IDOR, the client decides the VIP state.
+- Test: 5-10 concurrent attempts; change `couponId/userId/count`; change the local VIP flag.
+- Evidence: the records of several successes; the VIP content read by an account that did not pay.
+- False positive: idempotency / a lock; frontend display only; blocked by risk control.
 
-### 20 条件竞争
-- 触发：领取/兑换/抽奖/提现无锁。
-- 测试：并发 5-10 请求；观察成功次数。
-- 证据：多次成功；库存/余额异常（测试账户）。
-- 误报：幂等键；队列；只成功一次。
+### 20 Race condition
+- Trigger: claiming / redemption / lottery / withdrawal without a lock.
+- Test: 5-10 concurrent requests; observe the number of successes.
+- Evidence: several successes; abnormal stock / balance (test account).
+- False positive: an idempotency key; a queue; only one success.
 
-### 21 步骤跳过/状态篡改
-- 触发：多步流程可跳步；状态由客户端传。
-- 测试：直接调用后置接口；改 `status/step`；删前置参数。
-- 证据：后置接口成功；订单状态异常。
-- 误报：后端状态机校验；仅展示。
+### 21 Step skipping / state tampering
+- Trigger: a multi-step flow can skip steps; the state is passed by the client.
+- Test: call the later interface directly; change `status/step`; remove the preceding parameters.
+- Evidence: the later interface succeeds; an abnormal order state.
+- False positive: the backend validates the state machine; display only.
 
-### 22 响应包篡改/前端绕过
-- 触发：前端根据响应 `code/status/isAdmin` 判断；后端未复验。
-- 测试：改响应 `code=0`、`false→true`；改本地缓存；刷新。
-- 证据：进入后台/看到数据；但需证明后端也接受了后续请求。
-- 误报：仅前端页面变化，后端接口 403；无实际数据。
+### 22 Response packet tampering / frontend bypass
+- Trigger: the frontend decides based on the response `code/status/isAdmin`; the backend does not re-verify.
+- Test: change the response to `code=0`, `false→true`; change the local cache; refresh.
+- Evidence: entering the admin / seeing the data; but you must also prove that the backend accepted the subsequent requests.
+- False positive: only the frontend page changed and the backend interface returns 403; no actual data.
 
-## 注入与执行
+## Injection and execution
 
-### 23 SQL 注入
-- 触发：拼接 SQL；`order by`/`like`/`in` 拼参。
-- 测试：单引号/布尔/时间盲注；只读证明；不拖库。
-- 证据：报错/布尔差异/延时；只读 1 条。
-- 误报：WAF 拦截；参数化查询；错误页统一。
+### 23 SQL injection
+- Trigger: SQL concatenation; parameters concatenated into `order by`/`like`/`in`.
+- Test: single quote / boolean / time-based blind injection; prove it read-only; do not dump the database.
+- Evidence: an error / boolean difference / delay; read one record only.
+- False positive: blocked by the WAF; parameterized queries; a uniform error page.
 
-### 24 NoSQL 注入
-- 触发：Mongo/云数据库查询直接传对象；`$ne/$gt/$where/$regex`。
-- 测试：`{"$ne":null}`、`{"$gt":""}`、数组/对象类型混淆。
-- 证据：绕过登录/返回更多数据。
-- 误报：类型校验；白名单；仅影响排序。
+### 24 NoSQL injection
+- Trigger: the Mongo / cloud database query takes the object directly; `$ne/$gt/$where/$regex`.
+- Test: `{"$ne":null}`, `{"$gt":""}`, array / object type confusion.
+- Evidence: the login is bypassed / more data is returned.
+- False positive: type validation; an allowlist; only the sorting is affected.
 
-### 25 命令注入
-- 触发：`child_process.exec`、`system`、`popen` 拼接用户输入（云函数/后台）。
-- 测试：无害 `; echo test`、`| echo test`；不执行破坏命令。
-- 证据：命令输出/延时；文本证明。
-- 误报：参数化调用；白名单；无回显。
+### 25 Command injection
+- Trigger: `child_process.exec`, `system`, `popen` concatenate user input (cloud functions / admin backend).
+- Test: the harmless `; echo test`, `| echo test`; do not run destructive commands.
+- Evidence: the command output / delay; a textual proof.
+- False positive: a parameterized call; an allowlist; no output.
 
 ### 26 SSRF
-- 触发：图片代理、URL 预览、webhook、云函数 `axios(userUrl)`。
-- 测试：自己的 collaborator 域名；内网地址；云元数据；`file://`。
-- 证据：DNS/HTTP 回连；响应差异。
-- 误报：出网被封；白名单；仅返回图片。
+- Trigger: the image proxy, the URL preview, the webhook, the cloud function `axios(userUrl)`.
+- Test: your own collaborator domain; internal addresses; cloud metadata; `file://`.
+- Evidence: the DNS / HTTP callback; the response difference.
+- False positive: the egress is blocked; an allowlist; only an image is returned.
 
-### 27 文件上传
-- 触发：类型/后缀/MIME 校验缺失；云存储公开写；SVG/HTML；路径穿越；覆盖。
-- 测试：无害 `.txt`/SVG；改 `Content-Type`；改文件名 `../`；大文件。
-- 证据：上传成功、可访问 URL、内容类型。
-- 误报：存储但不可执行；独立域；有 AV 扫描。
+### 27 File upload
+- Trigger: the type / extension / MIME validation is missing; the cloud storage is publicly writable; SVG/HTML; path traversal; overwrite.
+- Test: a harmless `.txt` / SVG; change the `Content-Type`; change the file name to contain `../`; a large file.
+- Evidence: the successful upload, the reachable URL, the content type.
+- False positive: stored but not executable; a separate domain; there is an AV scan.
 
-### 28 路径遍历
-- 触发：`path/file` 参数拼接；下载/读取接口。
-- 测试：`../`、编码、双写；只读自己的测试文件。
-- 证据：读到预期外文件（非敏感）；响应差异。
-- 误报：规范化；白名单；无文件内容。
+### 28 Path traversal
+- Trigger: the `path/file` parameter is concatenated; the download / read interfaces.
+- Test: `../`, encoding, double writing; only read your own test files.
+- Evidence: reading a file outside the expectation (not sensitive); the response difference.
+- False positive: normalization; an allowlist; no file content.
 
-### 29 XSS（web-view/H5）
-- 触发：H5 反射/存储 XSS；`web-view` 加载业务域名；JSSDK。
-- 测试：自己的账号；`console.log`/弹窗；存储型插入后删除。
-- 证据：截图/录屏；执行上下文；影响（cookie/JSSDK）。
-- 误报：self-XSS；微信拦截；仅前端无敏感数据。
+### 29 XSS (web-view / H5)
+- Trigger: reflected / stored XSS in the H5; the `web-view` loads a business domain; the JSSDK.
+- Test: your own account; `console.log` / a pop-up; insert a stored payload and then remove it.
+- Evidence: a screenshot / screen recording; the execution context; the impact (cookie / JSSDK).
+- False positive: self-XSS; WeChat blocks it; frontend only with no sensitive data.
 
-### 30 开放重定向
-- 触发：`redirect_url/returnUrl/url` 未白名单；H5 跳转。
-- 测试：`https://trusted.com/redirect?url=https://evil.com`；`//evil.com`；编码绕过。
-- 证据：跳转到外部域；落地页截图。
-- 误报：白名单；同域；微信拦截。
+### 30 Open redirect
+- Trigger: `redirect_url/returnUrl/url` is not on an allowlist; the H5 redirect.
+- Test: `https://trusted.com/redirect?url=https://evil.com`; `//evil.com`; encoding bypass.
+- Evidence: the redirect to an external domain; a screenshot of the landing page.
+- False positive: an allowlist; the same domain; WeChat blocks it.
 
-### 31 CSRF/CPRF
-- 触发：小程序请求依赖本地 token/openid；分享页参数可控；无 CSRF token。
-- 测试：构造分享路径/小程序码；受害者打开后状态变更；用自己两个账号。
-- 证据：受害者账号状态变化；请求日志。
-- 误报：需用户确认；无状态变更；token 校验。
+### 31 CSRF / CPRF
+- Trigger: the mini-program request relies on the local token / openid; the share page parameters are controllable; there is no CSRF token.
+- Test: craft a share path / mini-program code; the state changes after the victim opens it; use your own two accounts.
+- Evidence: the victim's account state changes; the request logs.
+- False positive: a user confirmation is required; no state change; the token is validated.
 
-## 云开发/开放能力
+## Cloud development / open capabilities
 
-### 32 云函数未授权/越权
-- 触发：`invoke:true`、默认只校验登录、函数内无角色/归属校验。
-- 测试：自己的账号调用每个函数；空参/换 ID/加 `openid`；A/B 对照。
-- 证据：函数返回他人数据/执行管理操作；envId+函数名。
-- 误报：函数只返回公开配置；内部有校验；403。
+### 32 Unauthorized access / unauthorized access in cloud functions
+- Trigger: `invoke:true`, the default only checks the login, no role / ownership check inside the function.
+- Test: call every function with your own account; empty parameters / swap the ID / add an `openid`; compare A and B.
+- Evidence: the function returns someone else's data / performs an admin operation; the envId + function name.
+- False positive: the function only returns public configuration; there is an internal check; 403.
 
-### 33 云数据库规则错误
-- 触发：`read:true`、`write:true`、规则只校验登录、`doc` 查询绕过、`get()` 遍历。
-- 测试：客户端 SDK 直查；`where`/`doc`/`aggregate`/`watch`；A/B。
-- 证据：集合名、查询、返回他人数据。
-- 误报：公开商品；规则正确；只返回自己的数据。
+### 33 Cloud database rule mistakes
+- Trigger: `read:true`, `write:true`, the rule only checks the login, the `doc` query is bypassed, `get()` traversal.
+- Test: query directly with the client SDK; `where`/`doc`/`aggregate`/`watch`; A/B.
+- Evidence: the collection name, the query, the returned data of someone else.
+- False positive: public products; the rule is correct; only your own data is returned.
 
-### 34 云存储未授权
-- 触发：`read:true`、`write:true`、fileID 可枚举、临时 URL 长期有效。
-- 测试：下载他人 fileID；上传任意文件；覆盖；删除；列目录。
-- 证据：文件内容/URL/上传结果。
-- 误报：公开资源；签名 URL；无敏感内容。
+### 34 Unauthorized cloud storage
+- Trigger: `read:true`, `write:true`, the fileID is enumerable, the temporary URL stays valid for a long time.
+- Test: download someone else's fileID; upload any file; overwrite; delete; list the directory.
+- Evidence: the file content / URL / upload result.
+- False positive: a public resource; a signed URL; no sensitive content.
 
-### 35 小程序码/URL Link 参数注入
-- 触发：`scene/page/query` 拼 SQL/URL/模板；`check_path:false`；`env_version` 可控。
-- 测试：构造恶意 `scene`/`query`；打开测试版；观察落地页。
-- 证据：生成的码/链接、落地页、注入结果。
-- 误报：参数转义；页面无敏感数据；仅内部。
+### 35 Mini-program code / URL Link parameter injection
+- Trigger: `scene/page/query` concatenates SQL / URL / template; `check_path:false`; `env_version` is controllable.
+- Test: craft a malicious `scene`/`query`; open the test version; observe the landing page.
+- Evidence: the generated code / link, the landing page, the injection result.
+- False positive: the parameters are escaped; the page has no sensitive data; internal only.
 
-### 36 订阅消息/客服消息滥用
-- 触发：`touser/page` 可控；无频控；模板数据未转义。
-- 测试：给自己两个账号发；改 `touser` 为另一个自己的账号；改 `page`。
-- 证据：收到消息截图、请求。
-- 误报：只能发自己；模板已审核；有频控。
+### 36 Subscription message / customer service message abuse
+- Trigger: `touser/page` is controllable; no rate limiting; the template data is not escaped.
+- Test: send to your own two accounts; change `touser` to your other account; change `page`.
+- Evidence: a screenshot of the received message, the request.
+- False positive: it can only be sent to yourself; the template is reviewed; there is rate limiting.
 
-### 37 支付回调伪造
-- 触发：未验签/验签可绕过；未校验金额/商户号；无幂等。
-- 测试：沙箱/测试商户；伪造/重放；改金额。
-- 证据：订单状态变化；回调请求/响应。
-- 误报：验签正确；沙箱；无资金损失。
+### 37 Payment callback forgery
+- Trigger: no signature verification / the verification can be bypassed; the amount / merchant number are not validated; no idempotency.
+- Test: the sandbox / test merchant; forge / replay; change the amount.
+- Evidence: the order status changes; the callback request / response.
+- False positive: the signature verification is correct; the sandbox; no fund loss.
 
-## 客户端与供应链
+## Client and supply chain
 
-### 38 签名算法可逆/绕过
-- 触发：签名密钥硬编码；签名不覆盖全部参数；时间戳不校验；签名可删除；MD5/HMAC 弱。
-- 测试：删 `sign`；改 body 不重算；重放旧 `sign+timestamp`；逆向前端算法复现。
-- 证据：两次不同 body 同一 sign 被接受；重放成功。
-- 误报：服务端还有 token/风控；签名不是唯一控制。
+### 38 Reversible / bypassable signature algorithm
+- Trigger: the signing key is hardcoded; the signature does not cover all parameters; the timestamp is not validated; the signature can be removed; MD5/HMAC is weak.
+- Test: remove the `sign`; change the body without recomputing; replay an old `sign+timestamp`; reverse the frontend algorithm and reproduce it.
+- Evidence: two different bodies with the same sign are accepted; the replay succeeds.
+- False positive: the server still has a token / risk control; the signature is not the only control.
 
-### 39 插件/第三方 SDK 供应链
-- 触发：第三方插件、npm 包、统计 SDK、支付 SDK 引入恶意/漏洞代码。
-- 测试：梳理 `plugin.json`、`requirePlugin`、`usingComponents`、SDK 版本；查 CVE；看权限。
-- 证据：插件 AppID/版本、代码位置、权限清单。
-- 误报：官方插件；无敏感权限；已修复版本。
+### 39 Plugin / third-party SDK supply chain
+- Trigger: a third-party plugin, an npm package, an analytics SDK or a payment SDK pulls in malicious / vulnerable code.
+- Test: walk `plugin.json`, `requirePlugin`, `usingComponents` and the SDK versions; look up the CVEs; check the permissions.
+- Evidence: the plugin AppID / version, the code location, the permission list.
+- False positive: an official plugin; no sensitive permissions; a patched version.
 
-### 40 调试模式/sourceMap
-- 触发：生产包 `wx.setEnableDebug`、vConsole、sourceMap 公开。
-- 测试：打开调试；请求 `.map`；看 console。
-- 证据：调试面板截图、sourceMap URL。
-- 误报：仅开发版；无敏感信息。
+### 40 Debug mode / sourceMap
+- Trigger: the production package calls `wx.setEnableDebug`, vConsole, a public sourceMap.
+- Test: turn on the debug mode; request a `.map`; look at the console.
+- Evidence: a screenshot of the debug panel, the sourceMap URL.
+- False positive: the development build only; no sensitive information.
 
-### 41 隐私合规
-- 触发：未同意先收集；过度收集；明文传输/存储 PII；无注销/撤回；SDK 未披露。
-- 测试：抓包看 PII；看隐私政策；看权限弹窗；看本地存储；对比实际收集。
-- 证据：请求/响应、隐私政策截图、权限弹窗录屏。
-- 误报：必要信息；已同意；脱敏；法律要求。
+### 41 Privacy compliance
+- Trigger: collecting before consent; excessive collection; PII transmitted / stored in plaintext; no cancellation / withdrawal; undisclosed SDKs.
+- Test: capture the traffic and look at the PII; read the privacy policy; look at the permission pop-ups; look at the local storage; compare with what is actually collected.
+- Evidence: the request / response, a screenshot of the privacy policy, a screen recording of the permission pop-up.
+- False positive: necessary information; consent was given; masked; required by law.
 
-### 42 传输安全
-- 触发：HTTP；字段明文；Base64 当加密；PII 放 URL/Header。
-- 测试：抓包看 scheme/字段；正则/Luhn；看日志。
-- 证据：请求明文、字段截图。
-- 误报：HTTPS 且字段加密；仅内部；脱敏。
+### 42 Transport security
+- Trigger: HTTP; plaintext fields; Base64 treated as encryption; the PII is placed in the URL / Header.
+- Test: capture the traffic and look at the scheme / the fields; a regex / Luhn check; look at the logs.
+- Evidence: the plaintext of the request, a screenshot of the fields.
+- False positive: HTTPS and the fields are encrypted; internal only; masked.
 
-### 43 接口签名逆向
-- 触发：签名算法在前端；参数排序/拼接可复现；密钥硬编码。
-- 测试：减法确定参与参数；反编译定位 HMAC/MD5；Python/Node 复现；改包重放。
-- 证据：重算后的请求被接受；两次不同 body 不同 sign。
-- 误报：服务端还有时间戳/随机数/风控；签名不是唯一控制。
+### 43 Interface signature reverse engineering
+- Trigger: the signature algorithm is on the frontend; the parameter sorting / concatenation is reproducible; the key is hardcoded.
+- Test: determine the participating parameters by subtraction; locate the HMAC/MD5 in the decompiled code; reproduce it in Python/Node; modify the packet and replay.
+- Evidence: the recomputed request is accepted; two different bodies give a different sign.
+- False positive: the server still has a timestamp / random number / risk control; the signature is not the only control.

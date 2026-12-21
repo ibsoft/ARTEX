@@ -1,59 +1,59 @@
-# 11 · 报告写法
+# 11 · How to write the report
 
-## 结构
+## Structure
 
-1. **基本信息**：小程序名称、AppID、主体、版本、基础库、微信版本、设备/系统、入口路径/小程序码、云环境 ID。
-2. **漏洞概述**：类型、CWE/OWASP 映射、等级、影响范围。
-3. **复现环境与账号**：账号 A/B、时间、IP、授权依据、测试数据量。
-4. **复现步骤**：编号步骤、页面路径、请求/响应原文、A/B 对比、关键参数高亮。
-5. **影响与证据**：可读字段、记录数（≤5）、业务影响；截图/录屏；证据哈希。
-6. **根因分析**：前端信任、后端缺鉴权、云规则错误、签名/加密缺陷、支付状态机。
-7. **修复建议**：后端鉴权、云函数校验、DB/存储规则、服务端算价、密钥轮换、隐私整改。
-8. **证据附件**：Burp XML/项目、截图、录屏、请求 ID、时间戳。
+1. **Basic information**: mini-program name, AppID, owner, version, base library, WeChat version, device / OS, entry path / mini-program code, cloud environment ID.
+2. **Vulnerability overview**: the type, the CWE / OWASP mapping, the severity, the impact scope.
+3. **Reproduction environment and accounts**: the accounts A / B, the time, the IP, the authorization basis, the amount of test data.
+4. **Reproduction steps**: numbered steps, the page path, the verbatim request / response, the A / B comparison, the key parameters highlighted.
+5. **Impact and evidence**: the readable fields, the record count (≤5), the business impact; screenshots / screen recordings; the evidence hash.
+6. **Root cause analysis**: frontend trust, a missing authorization on the backend, a wrong cloud rule, a signing / encryption defect, the payment state machine.
+7. **Remediation advice**: backend authorization, cloud function validation, DB / storage rules, server-side price calculation, secret rotation, privacy rectification.
+8. **Evidence attachments**: the Burp XML / project, screenshots, screen recordings, the request ids, the timestamps.
 
-## 与 Web 报告的差异
+## Differences from a Web report
 
-- 目标定位：**AppID + 页面路径 + 云环境/函数/集合**，不是 URL。
-- 登录态：`code→openid→token`；写清账号、openid（脱敏）、token 获取方式。
-- 请求可能被签名/加密；说明如何解密/重签。
-- 云开发无传统 URL；写 envId、函数名、集合名、规则配置。
-- 证据必须含小程序名称/页面路径截图或录屏。
-- 记录版本/基础库/微信版本。
-- 客户端-only “成功”不算；必须证明后端状态/数据变化。
+- Target identification: **AppID + page path + cloud environment / function / collection**, not a URL.
+- Session state: `code→openid→token`; state the account, the openid (masked) and how the token was obtained.
+- The requests may be signed / encrypted; explain how to decrypt / re-sign.
+- Cloud development has no traditional URL; write the envId, the function names, the collection names, the rule configuration.
+- The evidence must contain a screenshot or screen recording of the mini-program name / page path.
+- Record the version / base library / WeChat version.
+- A client-only "success" does not count; you must prove a change in the backend state / data.
 
-## 定级参考
+## Grading reference
 
-| 类型 | 常见定级 |
+| Type | Common grading |
 |---|---|
-| 未授权访问敏感数据/管理接口 | high/critical |
-| 水平越权读取大量用户敏感数据 | high |
-| 普通越权（少量、非敏感） | medium |
-| 垂直越权到管理后台 | high |
-| 支付金额篡改/0 元购 | critical/high |
-| 云函数未授权执行管理操作 | high/critical |
-| 云数据库/存储开放读全量 | high |
-| 硬编码 AppSecret/AKSK（有效） | high/critical |
-| 仅源码泄露/可反编译无敏感信息 | low/info（常被驳回） |
-| 隐私合规问题 | 按监管口径，通常中高危 |
+| Unauthorized access to sensitive data / admin interfaces | high/critical |
+| Horizontal unauthorized access reading a large amount of sensitive user data | high |
+| Ordinary unauthorized access (a small amount, not sensitive) | medium |
+| Vertical unauthorized access to the admin backend | high |
+| Payment amount tampering / zero-price purchase | critical/high |
+| A cloud function performing an admin operation without authorization | high/critical |
+| An open cloud database / storage read of the full data | high |
+| A hardcoded AppSecret/AKSK (valid) | high/critical |
+| Only a source leak / decompilable with no sensitive information | low/info (often rejected) |
+| Privacy compliance issues | According to the regulatory reading, usually medium or high severity |
 
-## 常见驳回原因
+## Common rejection reasons
 
-- 只改前端/响应包，后端未接受；无实际数据。
-- 读取公开信息/商品数据；无敏感性。
-- 批量读取/拖库。
-- 使用他人真实账号/手机号；证据不可用。
-- 无法复现；缺请求/响应/页面路径。
-- 与已知/重复漏洞重复。
-- 测试了非授权资产/第三方。
-- 支付漏洞仅理论推测/沙箱不生效。
-- 仅“能反编译/没加固/源码泄露”但无敏感信息。
+- Only the frontend / the response packet was changed and the backend did not accept it; no actual data.
+- Reading public information / product data; nothing sensitive.
+- Bulk reading / dumping the database.
+- Using someone else's real account / phone number; the evidence is unusable.
+- Not reproducible; the request / response / page path is missing.
+- A duplicate of a known / repeated vulnerability.
+- An asset / third party that is not authorized was tested.
+- The payment vulnerability is only a theoretical guess / the sandbox does not take effect.
+- Only "it can be decompiled / it is not hardened / the source leaks" but no sensitive information.
 
-## 证据要求
+## Evidence requirements
 
-- 请求/响应原文（或平台 traffic ID）。
-- 页面路径/小程序码截图。
-- A/B 账号对照（脱敏）。
-- 源码文件:行（解包产物路径）。
-- 包 SHA-256、工具版本、质量分。
-- 复现命令（curl/Python/平台 http_request 参数）。
-- 修复建议可执行（具体到接口/规则/配置）。
+- The verbatim request / response (or the platform traffic id).
+- A screenshot of the page path / mini-program code.
+- The A / B account comparison (masked).
+- Source file:line (the path of the unpacked artifact).
+- The package SHA-256, the tool version, the quality score.
+- The reproduction command (curl / Python / the platform http_request parameters).
+- The remediation advice is actionable (down to the interface / rule / configuration).

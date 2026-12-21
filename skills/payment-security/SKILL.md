@@ -1,70 +1,70 @@
 ---
 name: payment-security
-description: 支付系统安全验证方法论：订单越权、金额一致性、回调签名、幂等/重放、状态机、退款与并发。生产做只读观察，改价/伪造回调/并发扣款放测试商户或沙箱。
+description: "Use this skill when verifying payment system security — order unauthorized access, amount consistency, callback signatures, idempotency/replay, state machine, refunds and concurrency. On production, do read-only observation; price changes / forged callbacks / concurrent deductions belong on a test merchant or sandbox."
 tags:
   cwe: [CWE-639, CWE-472, CWE-345, CWE-841, CWE-362]
   attack: [payment, idor, business-logic, callback]
   class: [payment, evidence, business-logic]
 ---
 
-# 支付系统安全验证
+# Payment System Security Verification
 
-## 0. 先选测试面
+## 0. Choose the test surface first
 
-- **生产**：查单、枚举、签名校验、状态观察、金额/归属对照。
-- **测试商户/沙箱**：改价、伪造回调、并发扣款、退款、状态机跳跃、余额/库存竞态。
-- 结论必须带可复现请求/响应；金额、订单号、用户标识保留原值。
+- **Production**: order lookup, enumeration, signature validation, status observation, amount/ownership comparison.
+- **Test merchant / sandbox**: price changes, forged callbacks, concurrent deductions, refunds, state machine jumps, balance/stock race conditions.
+- The conclusion must carry a reproducible request/response; keep the original values of amounts, order numbers and user identifiers.
 
-## 1. 资产与入口
+## 1. Assets and entry points
 
-1. 识别支付面：收银台、订单接口、回调/通知接口、退款、对账、商户后台、钱包/余额。
-2. 用 `session_login` 建立至少两个身份（A/B），后续 `http_request(session=…)` 复用。
-3. 记录每个端点的：方法、鉴权方式、参数、返回字段（金额/状态/归属）。
+1. Identify the payment surface: cashier, order interface, callback/notification interface, refunds, reconciliation, merchant backend, wallet/balance.
+2. Use `session_login` to establish at least two identities (A/B), and reuse them afterwards in `http_request(session=…)`.
+3. Record for every endpoint: the method, the authorization method, the parameters, the returned fields (amount/status/ownership).
 
-## 2. 只读检查清单
+## 2. Read-only check list
 
-### 2.1 订单越权（IDOR）
-- A 身份访问 B 的订单 id：`GET /api/orders/{id}`；比较 200/403、字段归属、金额。
-- 遍历相邻 id（取证所需至少 10 个或全量/总数；控速），确认是否可枚举。
-- 工具：`http_request`（只读 GET 批量对照，不产生资金变动）。
+### 2.1 Order unauthorized access (IDOR)
+- Identity A accesses B's order id: `GET /api/orders/{id}`; compare 200/403, field ownership, amount.
+- Walk through adjacent ids (at least 10 for the evidence, or the full set / total count; control the rate), confirm whether it is enumerable.
+- Tool: `http_request` (read-only GET batch comparison, no movement of funds).
 
-### 2.2 金额一致性
-- 收银台展示金额 vs 订单接口金额 vs 回调金额是否一致；
-- 是否存在客户端传入金额/折扣/币种字段（只读观察，不提交修改）；
-- 精度/币种/负数/超大值在前端是否被信任（只记录，不在生产提交）。
+### 2.2 Amount consistency
+- Is the amount shown on the cashier consistent with the amount in the order interface and the amount in the callback;
+- Whether there are client-supplied amount/discount/currency fields (observe read-only, do not submit changes);
+- Whether precision/currency/negative/huge values are trusted by the frontend (record only, do not submit on production).
 
-### 2.3 回调签名与幂等（沙箱）
-- 检查回调是否校验签名、时间戳、nonce、金额、商户号；
-- 沙箱内用错误签名/缺失签名/重放同一通知，观察是否重复发货或改状态；
-- 生产环境只做“签名缺失时是否拒绝”的只读探测（不发送伪造成功通知）。
+### 2.3 Callback signature and idempotency (sandbox)
+- Check whether the callback validates the signature, timestamp, nonce, amount and merchant number;
+- In the sandbox use a wrong signature / a missing signature / replay the same notification, observe whether goods are shipped repeatedly or the status is changed;
+- In production only do the read-only probe of "is a missing signature rejected" (do not send forged success notifications).
 
-### 2.4 状态机
-- 未支付→已支付→退款→关闭 的合法迁移；
-- 是否存在从“关闭/退款”回到“已支付”的路径；
-- 重复回调、乱序回调是否幂等。
+### 2.4 State machine
+- The legal transitions of unpaid → paid → refunded → closed;
+- Whether a path exists from "closed/refunded" back to "paid";
+- Whether repeated callbacks and out-of-order callbacks are idempotent.
 
-### 2.5 并发与竞态（沙箱）
-- 同一优惠券/余额/库存并发扣减；同一订单并发回调；
-- 用 `job_start` 起并发脚本，记录成功次数与最终状态。
+### 2.5 Concurrency and race conditions (sandbox)
+- Concurrent deduction of the same coupon/balance/stock; concurrent callbacks for the same order;
+- Use `job_start` to run the concurrency script, record the number of successes and the final status.
 
-## 3. 证据要求
+## 3. Evidence requirements
 
-每条 finding 至少包含：
-- 完整请求（方法/URL/关键头/参数，凭据用「凭据#id」指代）；
-- 响应状态码 + 关键字段（金额/归属/状态）；
-- 对照请求（A vs B、正常 vs 异常）；
-- 影响说明：能读到什么/能改变什么/是否需要额外条件；
-- 生产只读的结论必须注明“未执行写操作”。
+Every finding contains at least:
+- The full request (method/URL/key headers/parameters, with credentials referred to as "credential #id");
+- The response status code + key fields (amount/ownership/status);
+- The comparison request (A vs B, normal vs abnormal);
+- The impact statement: what can be read / what can be changed / whether extra conditions are needed;
+- A read-only conclusion on production must state "no write operation was executed".
 
-## 4. 常见坑
+## 4. Common traps
 
-- 401/403 不一定是“没漏洞”：换身份、换 token 位置（Cookie/Authorization）、换参数名再试。
-- 金额字段可能是分/厘，注意单位换算，避免把 100 分误判成 100 元。
-- 回调可能是异步的：查单确认最终状态，不要只看回调响应。
-- 生产看到“可改价”字段只证明客户端可提交；改价结论要在沙箱拿到订单金额变化。
+- 401/403 does not necessarily mean "no vulnerability": change the identity, change the token location (Cookie/Authorization), change the parameter name and try again.
+- The amount field may be in cents or li, watch the unit conversion, avoid misjudging 100 cents as 100 yuan.
+- The callback may be asynchronous: look up the order to confirm the final status, do not only look at the callback response.
+- Seeing a "price is modifiable" field in production only proves the client can submit it; the price-change conclusion requires getting an order amount change in the sandbox.
 
-## 5. 产出
+## 5. Deliverables
 
-- 每条漏洞 `report_finding`，vulnclass 用「逻辑漏洞/越权/支付」等标准类别；
-- 攻击链续跳会自动派“验证影响/取数”的意图；支付类续跳优先影响证明，资金动作放沙箱；
-- 报告写清测试账号、测试订单号、请求/响应与未执行的动作。
+- Report every vulnerability with `report_finding`, using standard vulnclass categories such as "logic flaw / unauthorized access / payment";
+- Attack chain continuation automatically dispatches "verify impact / collect data" intents; for payment continuations prioritize impact proof, put the money movement in the sandbox;
+- The report states the test account, the test order number, the request/response and the actions not executed.

@@ -144,16 +144,16 @@ Probe (adjust for app root and naming conventions):
 4. **Else probe `/.bzr/README`** → Bazaar tooling or manual path walk.
 5. **Parallel**: fetch **`/.DS_Store`**, **`/.env`**, common **backup extensions** on app root and parent paths.
 6. **Interpret status codes**: **403 on directory** + **200 on specific files** → treat as **high priority** for file-by-file extraction.
-7. **已经进了 Git 产品网页**（不是扫 `/.git` 的阶段）：README / 议题当 HTML 渲、组员只填数字 ID、克隆列表不隔离 → 接到 `xss-test.md` §8 特权上下文，**不替代**上面的路径泄露探针。
+7. **Already inside a Git product web page** (not the stage of scanning `/.git`): README / issues rendered as HTML, members only fill in numeric IDs, the clone list is not isolated → connect it to the privileged context in `xss-test.md` §8; it **does not replace** the path leak probes above.
 
 ---
 
-## 6. 活的 Git 产品（和 §1 路径泄露并列，不互相取代）
+## 6. Live Git products (alongside §1 path leakage, they do not replace each other)
 
-`/.git/HEAD` 是仓库文件漏到公网。进了工蜂 / GitLab / 自研 Git 网页之后，面还在业务里：
+`/.git/HEAD` is a repository file leaking onto the public internet. Once you get into Tencent Git / GitLab / an in-house Git web page, the attack surface is still in the business logic:
 
-- README、Wiki、议题、评论：按存储 XSS 打；有桌面客户端就再看它是不是把同一段 HTML 当特权页渲（`xss-test.md` §8）
-- 加组员 / 邀请：顺序 `user_id` + 批量写（`idor-test.md` §4 / §8），不是新洞种
-- 克隆 / 仓库列表不按人隔离：你的仓出现在对方客户端里，只是把上面那条 XSS 送过去
+- README, Wiki, issues, comments: attack them as stored XSS; if there is a desktop client, check whether it renders the same HTML as a privileged page (`xss-test.md` §8)
+- Adding members / invitations: sequential `user_id` + bulk write (`idor-test.md` §4 / §8), not a new vulnerability class
+- Clone / repository list not isolated per user: your repo shows up inside the other party's client, which merely delivers the XSS above
 
-没前端、只摸到裸 `.git` → 仍走 §1～§5，别为了客户端空等。
+No front end, only the bare `.git` reached → still follow §1–§5; do not wait idly for a client.

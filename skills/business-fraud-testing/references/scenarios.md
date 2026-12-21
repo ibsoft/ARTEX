@@ -1,283 +1,283 @@
-# 业务欺诈场景测试清单
+# Business fraud scenario test checklist
 
-> 配合 `business-fraud-testing/SKILL.md` 使用。每条先建 baseline，再做单变量变化；
-> 只使用测试账号/沙箱/合成数据，不制造真实资金变动、不读取真实用户 PII。
+> Use together with `business-fraud-testing/SKILL.md`. For every item, build the baseline first, then apply a single-variable change;
+> use only test accounts / sandboxes / synthetic data, do not cause real fund movements and do not read real user PII.
 
-## 1. 注册 / 登录 / 邀请 / 账号
+## 1. Registration / login / invitation / account
 
-### 1.1 新人资格复用
+### 1.1 Reuse of newcomer eligibility
 
-**前置**：两个测试账号 A/B；同一测试手机号、设备、支付工具、收货地址可控。
+**Preconditions**: two test accounts A/B; the same test phone number, device, payment instrument and shipping address are controllable.
 
-**步骤**
+**Steps**
 
-1. A 领取新人礼/首单优惠，记录资格接口、券 ID、设备/手机号/支付工具。
-2. B 使用与 A 相同的手机号（换账号）、相同设备、相同支付工具、相同地址分别尝试领取。
-3. 再试“注销后重注册”“换绑手机号”“解绑再绑”“同设备多账号”。
-4. 观察资格判定依据：user_id / 手机号 / 设备 / 支付工具 / 实名 / 地址。
+1. A claims the newcomer gift / first-order discount; record the eligibility interface, the coupon ID and the device / phone number / payment instrument.
+2. B tries to claim with the same phone number as A (different account), the same device, the same payment instrument and the same address, one at a time.
+3. Then try "re-register after cancellation", "rebind the phone number", "unbind then rebind" and "multiple accounts on the same device".
+4. Observe what the eligibility decision is based on: user_id / phone number / device / payment instrument / real name / address.
 
-**判据**：服务端只按 user_id 判定，且换绑/注销可重置资格 → 可复用；
-所有维度都关联或有人工审核 → 控制有效。
+**Criteria**: the server decides only by user_id, and rebinding / cancellation can reset the eligibility → reusable;
+all dimensions are linked, or there is manual review → the control is effective.
 
-**证据**：A/B 的资格响应、券/权益余额、绑定关系、订单号；不要导出真实手机号。
+**Evidence**: the eligibility responses of A/B, the coupon / entitlement balances, the binding relations and the order numbers; do not export real phone numbers.
 
-**误报**：活动规则允许同设备家庭成员各领一次；风控在结算/提现时才拦。
+**False positive**: the campaign rules allow each family member on the same device to claim once; risk control only blocks at settlement / withdrawal.
 
-### 1.2 邀请自邀
+### 1.2 Self-invitation
 
-**步骤**
+**Steps**
 
-1. 用 A 生成邀请码/链接，B 接受邀请；记录邀请关系、奖励发放时点。
-2. 尝试 A 邀请 A（同账号/同设备/同支付工具/同地址/同手机号）。
-3. 尝试 A→B→A 闭环、批量小号互邀、邀请后立即退款/注销。
-4. 检查奖励是在“注册/首单/连续活跃/结算”哪个阶段发放。
+1. Use A to generate an invite code / link and have B accept the invitation; record the invitation relation and the reward grant time.
+2. Try A inviting A (same account / same device / same payment instrument / same address / same phone number).
+3. Try the A→B→A closed loop, bulk small accounts inviting each other, and refunding / cancelling right after the invitation.
+4. Check at which stage the reward is granted: "registration / first order / continuous activity / settlement".
 
-**判据**：同设备/同支付/同地址仍可互邀并提现 → 缺失关联控制；
-奖励只在真实活跃/结算后发放 → 控制较强。
+**Criteria**: mutual invitation and cashout still work on the same device / same payment / same address → the linkage control is missing;
+the reward is granted only after real activity / settlement → the control is strong.
 
-**误报**：邀请奖励本来就允许同家庭；奖励不可提现/仅抵用。
+**False positive**: the invitation reward always allowed the same household; the reward cannot be cashed out / can only offset purchases.
 
-### 1.3 注册验证码复用与并发
+### 1.3 Registration captcha reuse and concurrency
 
-**步骤**
+**Steps**
 
-1. 获取一次短信/邮箱验证码，记录有效期、绑定手机号/邮箱、用途。
-2. 同一验证码重复提交、跨账号提交、改手机号后提交、并发提交。
-3. 检查验证码是否一次性、是否绑定用途/场景、失败次数是否受限。
+1. Obtain one SMS / email verification code and record its validity period, the bound phone number / email and its purpose.
+2. Submit the same code repeatedly, submit it across accounts, submit it after changing the phone number, submit it concurrently.
+3. Check whether the code is one-time, whether it is bound to a purpose / scenario and whether the failure count is limited.
 
-**判据**：同一码可多次使用/跨账号使用 → 缺陷；并发只有一个成功 → 幂等有效。
+**Criteria**: the same code can be used several times / across accounts → defect; under concurrency only one succeeds → idempotency is effective.
 
-**误报**：验证码在服务端一次性消费但前端提示模糊；短信厂商侧拦截。
+**False positive**: the code is consumed once on the server but the frontend message is vague; the SMS vendor blocks on its side.
 
-### 1.4 找回密码 / 换绑手机状态机
+### 1.4 Password recovery / phone rebinding state machine
 
-**步骤**
+**Steps**
 
-1. 用测试账号走“找回密码/换绑手机/改邮箱/解绑第三方”流程，记录每一步 token/状态。
-2. 跳过验证步骤、重复使用重置 token、把 A 的 token 给 B、在未验证旧手机时换绑。
-3. 检查重置后旧 session 是否失效、是否通知原手机号/邮箱。
+1. With a test account walk the "password recovery / phone rebinding / email change / third-party unbind" flows and record the token / state of every step.
+2. Skip the verification step, reuse the reset token, give A's token to B, rebind while the old phone is unverified.
+3. Check whether the old session becomes invalid after the reset and whether the original phone number / email is notified.
 
-**判据**：可跳过验证或 token 跨账号使用 → 账号接管风险；
-重置后旧会话仍有效 → 会话管理缺陷。
+**Criteria**: the verification can be skipped, or the token works across accounts → account takeover risk;
+the old session is still valid after the reset → session management defect.
 
-**误报**：需要人工审核/视频核身；token 绑定 user_id + 一次性。
+**False positive**: it requires manual review / video identity verification; the token is bound to user_id and is one-time.
 
-### 1.5 账号农场行为信号（只读/观察）
+### 1.5 Account farm behavior signals (read-only / observation)
 
-- 注册时间聚集、同设备多账号、同 IP 段多账号、资料模板化、头像/昵称批量生成；
-- 登录时间/地点跳变、只领权益不消费、领完即转卖/退款；
-- 只用平台已有日志/管理端只读查询，不接触真实用户。
+- Clustering of registration times, multiple accounts on one device, multiple accounts in one IP range, templated profiles, batch-generated avatars / nicknames;
+- Jumps in login time / location, claiming entitlements without spending, reselling / refunding right after claiming;
+- Use only logs the platform already has / read-only admin queries, never touch real users.
 
-## 2. 营销 / 权益
+## 2. Marketing / entitlements
 
-### 2.1 优惠券叠加与互斥规则
+### 2.1 Coupon stacking and mutual-exclusion rules
 
-**步骤**
+**Steps**
 
-1. 记录活动规则：互斥/可叠加、门槛、有效期、适用商品/门店、是否可与其他优惠同享。
-2. 构造A+B 券、平台券+店铺券、满减+折扣+积分抵扣、跨店/拆单/合并支付。
-3. 修改券 ID/类型/面额/门槛/适用范围的客户端字段，观察服务端是否重算。
-4. 领券后取消订单/退款/部分退款，观察券是否退回、是否可再次使用。
+1. Record the campaign rules: mutual exclusion / stackable, the threshold, the validity period, the eligible products / stores and whether it can be combined with other discounts.
+2. Construct A+B coupons, platform coupon + store coupon, spend-threshold + discount + points deduction, cross-store / split orders / combined payment.
+3. Modify the client-side fields of the coupon ID / type / face value / threshold / applicable range and observe whether the server recomputes.
+4. After claiming the coupon, cancel the order / refund / partial refund and observe whether the coupon is returned and whether it can be used again.
 
-**判据**：服务端接受超出规则的叠加/抵扣，或退款后权益可重复使用 → 缺陷；
-所有组合由服务端规则引擎计算 → 控制有效。
+**Criteria**: the server accepts stacking / deduction beyond the rules, or the entitlement can be reused after a refund → defect;
+all combinations are computed by the server-side rule engine → the control is effective.
 
-**误报**：活动规则明确允许叠加；券退回但已过有效期。
+**False positive**: the campaign rules explicitly allow stacking; the coupon was returned but its validity period had already passed.
 
-### 2.2 满减门槛凑单后取消 / 部分退款
+### 2.2 Cancelling / partial refund after topping up to the spend threshold
 
-**步骤**
+**Steps**
 
-1. 凑单到门槛，使用满减/赠品/包邮，记录订单与优惠分摊。
-2. 取消不想要的商品/部分退款/拒收，观察优惠是否按比例回收。
-3. 尝试“先凑单再退到低于门槛”“退赠品留主品”“拆单分别退”。
+1. Top up the order to the threshold, use the spend-threshold discount / free gift / free shipping and record the order and the discount allocation.
+2. Cancel the unwanted item / partially refund / refuse delivery and observe whether the discount is recovered proportionally.
+3. Try "top up first, then refund down to below the threshold", "refund the free gift and keep the main item" and "split the order and refund separately".
 
-**判据**：退款后仍保留全额优惠/赠品 → 套利；按分摊比例回收 → 控制有效。
+**Criteria**: the full discount / free gift is still kept after the refund → arbitrage; it is recovered according to the allocation ratio → the control is effective.
 
-**误报**：平台规则允许退款不回收优惠；人工审核拦截提现。
+**False positive**: the platform rules allow the discount not to be recovered on refund; manual review blocks the cashout.
 
-### 2.3 积分 / 签到 / 任务脚本化刷取
+### 2.3 Scripted farming of points / check-in / task rewards
 
-**步骤**
+**Steps**
 
-1. 记录签到/任务/浏览/分享/邀请的发放规则、频控、有效期、提现门槛。
-2. 重复提交、并发提交、改时间/时区/设备、模拟任务完成回调。
-3. 检查积分是否可转赠/合并/提现，是否有每日/每月上限。
+1. Record the granting rules, rate limits, validity periods and cashout thresholds of check-in / tasks / browsing / sharing / invitation.
+2. Submit repeatedly, submit concurrently, change the time / time zone / device, simulate the task completion callback.
+3. Check whether points can be transferred / merged / cashed out and whether there is a daily / monthly cap.
 
-**判据**：同一任务可重复领、并发超发、客户端可伪造完成 → 缺陷；
-服务端按事件幂等 + 日上限 → 控制有效。
+**Criteria**: the same task can be claimed repeatedly, concurrency over-issues, the client can forge completion → defect;
+the server is idempotent per event + has a daily cap → the control is effective.
 
-**误报**：任务允许重复但每日上限内；积分不可提现。
+**False positive**: the task allows repetition but within the daily cap; the points cannot be cashed out.
 
-### 2.4 限购 / 秒杀 / 库存并发
+### 2.4 Purchase limits / flash sales / stock concurrency
 
-**步骤**
+**Steps**
 
-1. 记录限购维度（账号/手机号/设备/地址/支付工具/身份证）与库存扣减时点。
-2. 多账号/多设备并发下单，观察超卖、重复购买、锁库存不释放。
-3. 尝试取消订单后库存/限购额度是否恢复、是否可立即再买。
+1. Record the purchase-limit dimensions (account / phone number / device / address / payment instrument / ID number) and the moment stock is deducted.
+2. Place orders concurrently from multiple accounts / devices and observe overselling, duplicate purchases and locked stock that is never released.
+3. Try whether the stock / purchase-limit quota is restored after cancelling an order and whether an immediate re-purchase is possible.
 
-**判据**：超过限购仍成功、库存为负、锁库存永不释放 → 缺陷；
-服务端原子扣减 + 幂等 + 限购维度关联 → 控制有效。
+**Criteria**: the purchase succeeds beyond the limit, the stock goes negative, locked stock is never released → defect;
+server-side atomic deduction + idempotency + linkage of the purchase-limit dimensions → the control is effective.
 
-**误报**：平台允许同人多单但总量受限；库存延迟释放。
+**False positive**: the platform allows the same person multiple orders but caps the total; stock is released with a delay.
 
-### 2.5 试用 / 订阅重复领取与按比例退款
+### 2.5 Repeated trial / subscription claims and prorated refunds
 
-**步骤**
+**Steps**
 
-1. 记录试用资格（新用户/新支付工具/新设备）、订阅周期、退款规则。
-2. 取消后重新订阅、换支付工具/账号/设备再试用、试用期最后一天退款。
-3. 检查按比例退款是否重复计算、取消后权益是否立即失效。
+1. Record the trial eligibility (new user / new payment instrument / new device), the subscription period and the refund rules.
+2. Resubscribe after cancelling, trial again with another payment instrument / account / device, and refund on the last day of the trial period.
+3. Check whether the prorated refund is computed twice and whether the entitlement expires immediately after cancellation.
 
-**判据**：可无限试用、退款后仍保留权益、退款金额大于实付 → 缺陷；
-资格与支付工具/实名绑定、退款按未使用天数计算 → 控制有效。
+**Criteria**: unlimited trials, the entitlement is kept after a refund, the refund amount exceeds the amount paid → defect;
+the eligibility is bound to the payment instrument / real name and the refund is computed on the unused days → the control is effective.
 
-## 3. 交易 / 退款
+## 3. Transaction / refund
 
-### 3.1 价格 / 数量 / 币种 / 精度参数篡改
+### 3.1 Price / quantity / currency / precision parameter tampering
 
-**步骤**
+**Steps**
 
-1. 记录正常下单请求的全部金额相关字段（单价、数量、折扣、运费、税费、币种、精度）。
-2. 逐项改：负数、0、小数、超大值、不同币种、分/元单位、四舍五入边界。
-3. 只提交测试订单，不支付；观察订单金额、应付金额、库存、优惠分摊是否一致。
+1. Record all amount-related fields of a normal order request (unit price, quantity, discount, shipping fee, tax, currency, precision).
+2. Change them one by one: negative numbers, 0, decimals, oversized values, a different currency, cent / yuan units, rounding boundaries.
+3. Submit test orders only, do not pay; observe whether the order amount, the payable amount, the stock and the discount allocation are consistent.
 
-**判据**：服务端接受客户端金额/币种/精度并生成低价订单 → 缺陷；
-服务端按商品/规则重算 → 控制有效。
+**Criteria**: the server accepts the client-side amount / currency / precision and generates a low-price order → defect;
+the server recomputes from the product / rules → the control is effective.
 
-**误报**：前端显示变化但服务端拒绝；测试环境未接支付。
+**False positive**: the frontend shows a change but the server rejects it; the test environment has no payment wired up.
 
-### 3.2 优惠分摊与退款金额不一致
+### 3.2 Discount allocation inconsistent with the refund amount
 
-**步骤**
+**Steps**
 
-1. 多商品订单使用优惠，记录每个商品的优惠分摊、实付、退款规则。
-2. 部分退款/多次退款/退赠品/退运费，累计退款金额是否超过实付。
-3. 检查优惠是否按商品分摊、退款后是否回收、积分/券是否退回。
+1. Use a discount on a multi-item order and record the discount allocation, the amount paid and the refund rules of each item.
+2. Partial refund / multiple refunds / refunding the free gift / refunding the shipping fee — does the cumulative refund exceed the amount paid.
+3. Check whether the discount is allocated per item, whether it is recovered after the refund and whether the points / coupons are returned.
 
-**判据**：累计退款 > 实付、退款后仍保留优惠、分摊为 0 的商品可全额退 → 缺陷。
+**Criteria**: cumulative refund > amount paid, the discount is still kept after the refund, an item with an allocation of 0 can be refunded in full → defect.
 
-### 3.3 支付回调重放与并发幂等
+### 3.3 Payment callback replay and concurrent idempotency
 
-**步骤**
+**Steps**
 
-1. 在沙箱/测试商户记录支付回调的签名、时间戳、nonce、订单号、金额、状态。
-2. 重放同一回调、并发同一回调、改金额/币种/订单号、缺签名/错签名。
-3. 观察订单状态、发货、权益发放、余额是否重复。
+1. In the sandbox / test merchant, record the payment callback's signature, timestamp, nonce, order number, amount and status.
+2. Replay the same callback, send the same callback concurrently, change the amount / currency / order number, and send it with a missing / wrong signature.
+3. Observe whether the order state, shipping, entitlement granting and balance are duplicated.
 
-**判据**：重复回调导致重复发货/加余额 → 缺陷；幂等键 + 签名 + 金额校验 → 控制有效。
+**Criteria**: a duplicate callback causes duplicate shipping / balance credit → defect; an idempotency key + signature + amount validation → the control is effective.
 
 
-### 3.4 储值 / 礼品卡余额并发双花
+### 3.4 Concurrent double spend of stored value / gift card balance
 
-**步骤**
+**Steps**
 
-1. 用测试储值/礼品卡记录余额、扣减接口、退款接口。
-2. 同一余额并发扣减/退款/转赠；观察是否出现负余额、重复使用、余额不一致。
-3. 检查余额变动是否有流水、是否可对账。
+1. With a test stored value / gift card, record the balance, the deduction interface and the refund interface.
+2. Concurrently deduct / refund / transfer the same balance; observe whether a negative balance, a double use or an inconsistent balance appears.
+3. Check whether balance changes have transaction records and can be reconciled.
 
-**判据**：并发扣减成功次数 > 余额允许次数、退款后余额未回滚 → 缺陷。
+**Criteria**: the number of successful concurrent deductions > the number the balance allows, the balance is not rolled back after a refund → defect.
 
-### 3.5 货到付款 / 先用后付 / 拒付聚集
+### 3.5 Cash on delivery / pay-later / chargeback clustering
 
-**步骤**
+**Steps**
 
-1. 记录开通条件、额度、收货地址/手机号/支付工具绑定、拒付后的处置。
-2. 用测试账号尝试多账号同地址/同设备/同支付工具开通，观察额度是否共享。
-3. 只读观察拒付/退款率异常聚集（同地址、同设备、同商品），不实际拒付。
+1. Record the activation conditions, the quota, the binding of the shipping address / phone number / payment instrument and the handling after a chargeback.
+2. With test accounts try to activate multiple accounts with the same address / same device / same payment instrument and observe whether the quota is shared.
+3. Read-only observe abnormal clustering of the chargeback / refund rate (same address, same device, same product); do not actually issue chargebacks.
 
-**判据**：同资源可多账号重复开通、拒付后仍可继续下单、无黑名单/额度回收 → 缺陷。
+**Criteria**: the same resource can be activated repeatedly across multiple accounts, orders continue after a chargeback, no blacklist / quota recovery → defect.
 
-## 4. 内容 / 评价 / 举报
+## 4. Content / review / report
 
-### 4.1 评价返利与 AI 生成晒单
+### 4.1 Review cashback and AI-generated order posts
 
-**步骤**
+**Steps**
 
-1. 记录评价返利/晒单返券规则：是否要求真实订单、是否审核、返利时点。
-2. 用测试订单提交模板化/重复/AI 生成图文，观察是否通过审核并返利。
-3. 退款后返利是否回收；同一图片/文本是否可跨账号复用。
+1. Record the rules of review cashback / order-post coupon returns: whether a real order is required, whether there is a review and the cashback time.
+2. Submit templated / duplicate / AI-generated text and images with a test order and observe whether they pass the review and get the cashback.
+3. Whether the cashback is recovered after a refund; whether the same image / text can be reused across accounts.
 
-**判据**：无真实订单/重复内容仍返利、退款后不回收 → 缺陷；
-订单绑定 + 内容去重 + 人工抽检 → 控制有效。
+**Criteria**: cashback is still paid without a real order / for duplicate content, or it is not recovered after a refund → defect;
+order binding + content deduplication + manual spot checks → the control is effective.
 
 
-### 4.2 评分 / 投票 / 榜单刷量
+### 4.2 Score / vote / leaderboard volume brushing
 
-**步骤**
+**Steps**
 
-1. 记录投票/评分/榜单的资格、频控、去重维度（账号/设备/IP/手机号）。
-2. 用测试账号重复投票、并发投票、换设备/IP 投票；观察计数与排名。
-3. 检查是否存在“只按 cookie/前端去重”“榜单权重可被小号放大”。
+1. Record the eligibility, rate limits and deduplication dimensions (account / device / IP / phone number) of voting / rating / leaderboards.
+2. With test accounts vote repeatedly, vote concurrently, vote from another device / IP; observe the counters and the ranking.
+3. Check whether there is "deduplication by cookie / frontend only" and whether "leaderboard weight can be amplified by small accounts".
 
-**判据**：单账号可重复计票、批量小号可操纵排名 → 缺陷；服务端去重 + 权重 → 控制有效。
+**Criteria**: a single account can vote repeatedly, bulk small accounts can manipulate the ranking → defect; server-side deduplication + weighting → the control is effective.
 
-### 4.3 恶意举报 / 投诉工单洪水
+### 4.3 Malicious reports / ticket flooding via complaints
 
-**步骤**
+**Steps**
 
-1. 记录举报/投诉入口的频控、去重、审核、对被举报方的影响。
-2. 用测试账号重复举报同一对象、批量举报、伪造证据（合成材料）。
-3. 观察是否触发自动下架/封禁、是否有申诉与人工复核。
+1. Record the rate limits, deduplication, review and the impact on the reported party of the report / complaint entry points.
+2. With test accounts report the same target repeatedly, report in bulk, forge evidence (synthetic materials).
+3. Observe whether automatic takedown / banning is triggered and whether there is an appeal and manual re-review.
 
-**判据**：少量账号即可自动下架正常内容、无频控/复核 → 滥用风险；
-举报需证据 + 人工复核 + 限额 → 控制有效。
+**Criteria**: a few accounts can trigger the automatic takedown of legitimate content, no rate limit / re-review → abuse risk;
+reports require evidence + manual re-review + a quota → the control is effective.
 
-## 5. KYC / 风控
+## 5. KYC / risk control
 
-### 5.1 证件材料复用 / 合成身份
+### 5.1 ID document reuse / synthetic identity
 
-**步骤**
+**Steps**
 
-1. 用客户提供的合成证件样本（非真实个人）走 KYC，记录通过条件与留存字段。
-2. 同一证件多账号、同账号换证件、证件号/姓名/有效期篡改、PS/拼接/重拍。
-3. 观察是否校验证件唯一性、活体、公安/三方核验、人工复核。
+1. Run KYC with the synthetic ID document samples provided by the client (not real individuals) and record the pass conditions and the stored fields.
+2. The same document on multiple accounts, a different document for the same account, tampering with the document number / name / validity period, and PS / splicing / re-photographed documents.
+3. Observe whether the uniqueness of the document, liveness, police / third-party verification and manual re-review are checked.
 
-**判据**：同一证件可绑定多账号、篡改可通过 → 缺陷；唯一性 + 三方核验 → 控制有效。
+**Criteria**: the same document can be bound to multiple accounts, tampering passes → defect; uniqueness + third-party verification → the control is effective.
 
 
-### 5.2 活体 / 人脸核验合成样本测试
+### 5.2 Liveness / face verification with synthetic samples
 
-**步骤**
+**Steps**
 
-1. 在厂商沙箱/测试环境使用合成人脸/重放/虚拟摄像头样本，记录拒绝原因。
-2. 测试照片活化、屏幕翻拍、深度伪造、面具等**检测覆盖**（只记录是否识别）。
-3. 检查核验结果是否与账号/证件/设备绑定、是否可重试无限次。
+1. In the vendor sandbox / test environment use synthetic face / replay / virtual camera samples and record the rejection reasons.
+2. Test the **detection coverage** for photo activation, screen re-photography, deepfakes and masks (only record whether it is detected).
+3. Check whether the verification result is bound to the account / document / device and whether it can be retried infinitely.
 
-**判据**：合成/重放样本可通过、核验结果可跨账号复用 → 缺陷；
-活体 + 设备风险 + 重试上限 → 控制有效。
+**Criteria**: synthetic / replay samples pass, the verification result can be reused across accounts → defect;
+liveness + device risk + a retry cap → the control is effective.
 
 
-### 5.3 设备指纹 / 代理 / 云手机识别覆盖
+### 5.3 Detection coverage for device fingerprints / proxies / cloud phones
 
-**步骤**
+**Steps**
 
-1. 用测试设备/模拟器/云手机/不同网络出口，观察注册、领券、下单时的风控响应。
-2. 记录设备 ID、指纹字段、IP 类型（机房/住宅/移动）、时区/语言/传感器一致性。
-3. 验证“换设备/换 IP 后是否重新获得新人资格/额度”，以及异常是否进入人工审核。
+1. Use test devices / emulators / cloud phones / different network egress and observe the risk-control response during registration, coupon claim and order placement.
+2. Record the device ID, the fingerprint fields, the IP type (datacenter / residential / mobile) and the consistency of time zone / language / sensors.
+3. Verify "whether after changing the device / IP the newcomer eligibility / quota is obtained again", and whether anomalies enter manual review.
 
-**判据**：换设备/换 IP 即可重置资格且无关联 → 缺陷；设备+账号+支付关联 → 控制有效。
+**Criteria**: changing the device / IP resets the eligibility with no linkage → defect; device + account + payment linkage → the control is effective.
 
 
-## 6. 团伙 / 变现（只读为主）
+## 6. Gangs / monetization (mostly read-only)
 
-### 6.1 跑分 / 水房资金归集识别
+### 6.1 Identification of money running / water room fund aggregation
 
-- 观察多级收款、快进快出、夜间集中、整数/拆分金额、同设备多账户；
-- 只读查询订单/流水/收款账户，按取证需要固定样本；**不做任何转账/提现/洗钱操作**；
-- 证据四要素：订单号、商户号、收款账户、时间/金额；链上只记录地址/TXID。
+- Observe multi-level collection, fast in / fast out, night-time concentration, round / split amounts and multiple accounts on one device;
+- Query orders / transaction records / collection accounts read-only and freeze the samples as the forensics require; **never perform any transfer / withdrawal / money-laundering operation**;
+- Four elements of evidence: order number, merchant id, collection account, time / amount; on-chain record only the address / TXID.
 
-### 6.2 流量欺诈 / 点击农场识别
+### 6.2 Identification of traffic fraud / click farms
 
-- 记录广告/联盟/推荐位的曝光、点击、转化、结算规则；
-- 观察同设备/同 IP/同时间段批量点击、转化率异常、归因劫持；
-- 只读分析日志/报表，不做真实广告投放或点击作弊。
+- Record the impression, click, conversion and settlement rules of the advertising / affiliate / recommendation slots;
+- Observe bulk clicking on the same device / same IP / in the same time window, abnormal conversion rates and attribution hijacking;
+- Analyze logs / reports read-only; never run real ad campaigns or click fraud.
 
-## 7. 通用误报与降级
+## 7. General false positives and downgrades
 
-- 前端展示变化 ≠ 服务端接受；必须有服务端业务结果。
-- 单次成功 ≠ 可规模化；要证明可复制/可批量。
-- 风控拦截（验证码/人工审核/限额）要写进影响，不要只写“成功”。
-- 第三方支付/KYC/短信厂商的行为要与平台自身控制分开。
-- 测试账号/沙箱与生产环境的差异要注明；生产只读结论必须标注“未执行写操作”。
+- A frontend display change ≠ server acceptance; there must be a server-side business outcome.
+- A single success ≠ scalability; you have to prove it is replicable / bulkable.
+- Risk-control blocks (captcha / manual review / limits) must be written into the impact, not just "success".
+- The behavior of third-party payment / KYC / SMS vendors must be separated from the platform's own controls.
+- Note the differences between the test accounts / sandbox and the production environment; read-only production conclusions must be marked "no write operation executed".

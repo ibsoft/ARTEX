@@ -1,9 +1,9 @@
 {
   "id": "kb-cn-oa",
-  "name": "国产 OA/中间件实战条目",
+  "name": "Domestic OA / middleware practical entries",
   "version": "1.0.1",
   "schema": 1,
-  "license": "CC0-1.0（自写条目；参考来源仅链接）",
+  "license": "CC0-1.0 (self-written entries; reference sources are links only)",
   "review_status": "approved",
   "sources": [
     "https://www.cnvd.org.cn/",

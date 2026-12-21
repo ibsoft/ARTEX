@@ -1,28 +1,28 @@
-# 01 · 信息收集与取包解包
+# 01 · Information gathering, package retrieval and unpacking
 
-## 取包路径
+## Package paths
 
-### Windows 微信 3.x
+### Windows WeChat 3.x
 ```
 C:\Users\<user>\Documents\WeChat Files\Applet\<appid>\<version>\
-  __APP__.wxapkg        # 主包
-  __FULL__.wxapkg       # 整包（部分缓存有）
-  __SUBCONTEXT__.wxapkg # 子上下文
-  _pages_xxx_.wxapkg    # 分包
-  plugin.wxapkg         # 插件
+  __APP__.wxapkg        # main package
+  __FULL__.wxapkg       # full package (present in some caches)
+  __SUBCONTEXT__.wxapkg # subcontext
+  _pages_xxx_.wxapkg    # subpackage
+  plugin.wxapkg         # plugin
 ```
-- 通常 `V1MMWX` 加密；文件夹名即 AppID。
-- `publicLib`/`publicTestLib` 是基础库，不是业务代码。
+- Usually `V1MMWX` encrypted; the folder name is the AppID.
+- `publicLib`/`publicTestLib` are base libraries, not business code.
 
-### Windows 微信 4.x（Radium）
+### Windows WeChat 4.x (Radium)
 ```
 C:\Users\<user>\AppData\Roaming\Tencent\xwechat\radium\users\<hash>\applet\packages\<appid>\<version>\
 C:\Users\<user>\AppData\Roaming\Tencent\xwechat\radium\Applet\packages\<appid>\<version>\
 C:\Users\<user>\AppData\Roaming\Tencent\WeChat\radium\Applet\packages\<appid>\<version>\
 ```
-- `xwechat_files` 是聊天文件目录，通常不含 wxapkg。
-- 仍普遍 `V1MMWX`；分包按需下载，**未进入过的页面不会落盘**——测试前先让用户遍历目标页面。
-- 两处 radium 路径都可能存在，需递归扫描。
+- `xwechat_files` is the chat file directory and usually contains no wxapkg.
+- Still mostly `V1MMWX`; subpackages are downloaded on demand, **pages never opened are not written to disk** — before testing, have the user walk the target pages.
+- Both radium paths may exist, a recursive scan is needed.
 
 ### macOS
 ```
@@ -30,7 +30,7 @@ C:\Users\<user>\AppData\Roaming\Tencent\WeChat\radium\Applet\packages\<appid>\<v
 ~/Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/radium/users/<hash>/applet/packages/<appid>/<version>/  # 4.x
 ~/Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/radium/Applet/packages/<appid>/<version>/
 ```
-- 3.8.0+ 多数明文；<3.8.0 为 AES-ECB + 尾部 `WAPkgEncryptedTagForMac`，需 Frida 提 key；4.x 看文件头。
+- 3.8.0+ is mostly plaintext; <3.8.0 is AES-ECB + the trailing `WAPkgEncryptedTagForMac`, the key must be extracted with Frida; for 4.x look at the file header.
 
 ### Android
 ```
@@ -38,37 +38,37 @@ C:\Users\<user>\AppData\Roaming\Tencent\WeChat\radium\Applet\packages\<appid>\<v
 /data/data/com.tencent.mm/MicroMsg/appbrand/pkg/general/*.wxapkg
 /data/user/999/com.tencent.mm/MicroMsg/<hash>/appbrand/pkg/
 ```
-- 需 root/root 模拟器；包名多为数字，不是 AppID；通常明文。
+- Root / rooted emulator required; the package name is mostly numeric, not the AppID; usually plaintext.
 
 ### iOS
 ```
 /var/mobile/Containers/Data/Application/<UUID>/Library/WechatPrivate/<hash>/WeApp/LocalCache/release/<appid>/<n>.wxapkg
 ```
-- 需越狱；文件夹名即 AppID；通常明文。
+- Jailbreak required; the folder name is the AppID; usually plaintext.
 
-### 开发者工具
-不存在“打开任意小程序就有明文 wxapkg”的稳定路径；`WeappFileSystem` 是运行时文件系统，`WeappVendor` 是框架代码。
+### Developer tools
+There is no stable path on which "opening any mini program gives you a plaintext wxapkg"; `WeappFileSystem` is the runtime file system and `WeappVendor` is the framework code.
 
 ## AppID
 
-- 格式 `wx` + 16 位小写十六进制。
-- PC/macOS/iOS：`packages/<appid>/<version>` 文件夹名。
-- Android：包名不是 AppID；用“更多资料”/抓包/配置关联确认。
-- **`wxid_...` 是微信账号，不是 AppID**；填错只出乱码。
+- Format: `wx` + 16 lowercase hex digits.
+- PC / macOS / iOS: the name of the `packages/<appid>/<version>` folder.
+- Android: the package name is not the AppID; confirm it with "more info" / traffic capture / configuration correlation.
+- **`wxid_...` is a WeChat account, not an AppID**; a wrong value only produces garbage.
 
-## 包格式（明文）
+## Package format (plaintext)
 
 ```
 0xBE + u32 info1 + u32 indexLen + u32 bodyLen + 0xED + u32 fileCount
 + entries(nameLen + name + offset + size) + data
 ```
-兼容：
-- `indexLen` 可能含/不含 4B fileCount → `14+indexLen+bodyLen` 或 `18+indexLen+bodyLen`。
-- offset 可能绝对或相对数据区；用首文件 offset 判断。
-- 数据区可能重叠；不要假设连续。
-- 文件名可能以 `/` 开头，含 `__plugin__/`、`plugin-private://`。
+Compatibility:
+- `indexLen` may or may not include the 4B fileCount → `14+indexLen+bodyLen` or `18+indexLen+bodyLen`.
+- The offset may be absolute or relative to the data area; decide with the offset of the first file.
+- The data area may overlap; do not assume it is contiguous.
+- File names may start with `/` and contain `__plugin__/`, `plugin-private://`.
 
-## V1MMWX 解密
+## V1MMWX decryption
 
 ```python
 key = PBKDF2-HMAC-SHA1(appid, b"saltiest", 1000, 32)
@@ -76,30 +76,30 @@ head = AES-256-CBC-decrypt(key, IV=b"the iv: 16 bytes", data[6:1030])[:1023]
 xor = ord(appid[-2])
 plain = head + bytes(b ^ xor for b in data[1030:])
 ```
-解密后校验 `plain[0]==0xBE`、`plain[13]==0xED`、长度自洽。
+After decryption, verify `plain[0]==0xBE`, `plain[13]==0xED` and a self-consistent length.
 
-## 解包工具阶梯
+## Unpacking tool ladder
 
-1. **自研安全提取**：`scripts/wxapkg_safe.py`——索引预校验、拒绝 `../`/绝对路径/UNC/NUL、安全提取。即使反编译失败，JS/JSON 仍可审计。
-2. **wedecode**（若安装）：4.x/分包支持最好，WXML 绑定保留。
-3. **unveilr**（若设置 `UNVEILR_DIR`）：WXML 质量交叉验证。
-4. **KillWxapkg**（兜底）：快、MIT；但 WXML 可能丢 `{{}}/wx:if/wx:for`，失败也可能 exit 0，必须看产物。
+1. **In-house safe extraction**: `scripts/wxapkg_safe.py` — index pre-validation, rejects `../` / absolute paths / UNC / NUL, safe extraction. Even if decompilation fails, JS/JSON can still be audited.
+2. **wedecode** (if installed): the best support for 4.x / subpackages, WXML bindings are preserved.
+3. **unveilr** (if `UNVEILR_DIR` is set): WXML quality cross-validation.
+4. **KillWxapkg** (fallback): fast, MIT; but the WXML may lose `{{}}/wx:if/wx:for`, and a failure may still exit 0, so you must look at the artifacts.
 
-## 质量门禁
+## Quality gate
 
-- `app.json/app-config.json` 可解析、`pages` 非空。
-- WXML 非空率、绑定率（`{{`）、占位符比例。
-- JS 非空率、`Page({data:{}})` 占位比例。
-- 检测 `batchAddCompiledTemplate`/`__wxCodeSpace__` → `partial`。
-- 质量 `partial` 时，WXML 逻辑可能缺失，优先动态验证补齐。
+- `app.json/app-config.json` is parsable and `pages` is not empty.
+- WXML non-empty rate, binding rate (`{{`), placeholder ratio.
+- JS non-empty rate, `Page({data:{}})` placeholder ratio.
+- Detecting `batchAddCompiledTemplate`/`__wxCodeSpace__` → `partial`.
+- When the quality is `partial`, the WXML logic may be missing, close the gaps with dynamic verification first.
 
-## 常见失败原因
+## Common failure causes
 
-| 现象 | 原因 |
+| Symptom | Cause |
 |---|---|
-| 解出乱码/首标记错误 | AppID 错（用了 wxid/大小写错） |
-| 未找到任何文件 | `-in` 传了 AppID 目录而非版本目录（KillWxapkg 不递归） |
-| 文件数为 0 | 索引长度变体/offset 基准不兼容 |
-| 路径穿越告警 | 包内文件名含 `../`（不可信包） |
-| WXML 空壳 | 新模板/工具还原能力不足/分包未下载 |
-| 插件配置丢失 | 部分工具会删 `plugins`，需从 `app-config.json` 或插件包恢复 |
+| Garbage output / wrong first marker | Wrong AppID (a wxid was used / wrong case) |
+| No file found at all | `-in` was given the AppID directory instead of the version directory (KillWxapkg does not recurse) |
+| File count is 0 | Incompatible index length variant / offset base |
+| Path traversal warning | A file name inside the package contains `../` (untrusted package) |
+| Empty WXML shells | New template / insufficient tool restore capability / subpackage not downloaded |
+| Plugin configuration lost | Some tools delete `plugins`, they must be restored from `app-config.json` or the plugin package |

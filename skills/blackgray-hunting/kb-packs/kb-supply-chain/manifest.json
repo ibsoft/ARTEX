@@ -1,9 +1,9 @@
 {
   "id": "kb-supply-chain",
-  "name": "供应链与 CI/CD 实战条目",
+  "name": "Supply chain and CI/CD practical entries",
   "version": "1.0.2",
   "schema": 1,
-  "license": "CC0-1.0（自写条目；参考来源仅链接）",
+  "license": "CC0-1.0 (self-written entries; reference sources are links only)",
   "review_status": "approved",
   "sources": [
     "https://slsa.dev/spec/v1.0/",

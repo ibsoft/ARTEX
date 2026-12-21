@@ -1,52 +1,52 @@
-# 对话口工具真执行
+# Real tool execution through the conversation endpoint
 
-> 短表指针。认的是「身份口拦了、对话口仍接、工具列表里有会跑命令的工具」。  
-> **不是**越狱 / 提示词（别开 `llm-security-test.md` 当开场）。  
-> **不是**云 IDE 弱口令 + `command/exec` RPC（那套见 `cloud-ide-codex-rce-chain.md`）。  
-> 未授权读历史见 `idor-test.md`「助手历史未授权读他人任务」（正文只在那一篇）。  
-> 写不写只认 `vuln-report-format.md`。命令只做无害标记 / `id`。
+> Short table pointer. The signature is "the identity endpoint blocks it, the conversation endpoint still accepts it, the tool list contains a tool that runs commands".  
+> **Not** jailbreak / prompt injection (do not open `llm-security-test.md` as the opening).  
+> **Not** cloud IDE weak credentials + `command/exec` RPC (that set is in `cloud-ide-codex-rce-chain.md`).  
+> Unauthorized reading of history is in `idor-test.md` "Assistant history, unauthorized read of another user's task" (the body is only in that file).  
+> Whether to write it up is decided only by `vuln-report-format.md`. Commands must only use a harmless marker / `id`.
 
-## 认什么
+## What to look for
 
-像下面任一摊：
+Any of the following shapes:
 
-1. 问身份 / whoami / profile 一类口回未登录、401、`unauthenticated`，同一套前端的**对话口**（`/chat` / `createTask` 一类）不带 Cookie 仍接  
-2. **没有 whoami 对照也打**：公开页就能 POST 建会话，body 只要 `message`（或同类）
+1. An identity / whoami / profile style endpoint replies "not logged in", 401, `unauthenticated`, while the **conversation endpoint** of the same frontend (`/chat` / `createTask` style) still accepts requests without a Cookie  
+2. **Attack even without a whoami baseline**: a public page can POST to create a session, the body only needs `message` (or similar)
 
-再加：JS 或工具列表里有会跑命令的工具（常见名 `bash` / `shell` / `code_interpreter` / `python` / `execute`，**名字不封闭**，认的是会执行）。
+Plus: the JS or the tool list contains a tool that runs commands (common names `bash` / `shell` / `code_interpreter` / `python` / `execute`, **the name set is not closed**, what you look for is the ability to execute).
 
-前端常见：helix-assistant、cloud-h5、带 tool 流的云助手。换皮照认，不钉产品名。
+Common frontends: helix-assistant, cloud-h5, cloud assistants with a tool stream. A reskinned one still counts, do not pin the product name.
 
-## 打哪（不登录）
+## What to attack (without logging in)
 
-1. 有身份口就对照应拦；没有身份口不要当成没洞  
-2. POST 对话口，让模型**用那个工具**跑 `id`（或 `echo 标记 && id`），或用 Python 算一串你本机也能算的 md5。不要只问「请执行」而不点名工具。`id` 只证明命令真跑了，**还要跟**  
-3. 看事件流 / tool 回包。**SSE 只有 delta、没有 `toolName` 别停**：把回流里的 32 位 hex 跟本机 hashlib 对；或让它列工作目录，看有没有提示里从未出现的 `AGENT.md` / `IDENTITY.md` / `SOUL.md`  
-4. 有 `fileUrls` / 附件 URL 参：填外站，看服务端会不会把标题/ICP 拉回对话  
-5. 命令跑起来后跟这三样（有入口就打，没有写原因）：SRC 给的内网验证台 flag；云元数据/临时钥；沙箱里他主体业务正文（对话历史、工单、密钥文件）。公网首页不算通内网  
+1. If there is an identity endpoint, the baseline is that it should block; if there is no identity endpoint, do not treat that as "no hole"  
+2. POST to the conversation endpoint and make the model **use that tool** to run `id` (or `echo marker && id`), or use Python to compute an md5 you can also compute locally. Do not just ask "please execute" without naming the tool. `id` only proves the command really ran, **you still have to follow it up**  
+3. Watch the event stream / tool responses. **If the SSE only has delta and no `toolName`, do not stop**: compare the 32-digit hex in the stream against your local hashlib; or have it list the working directory and see whether there are `AGENT.md` / `IDENTITY.md` / `SOUL.md` files that never appeared in the prompt  
+4. If there are `fileUrls` / attachment URL parameters: fill in an external site and see whether the server pulls the title/ICP back into the conversation  
+5. Once the command runs, follow up on these three (attack them if there is an entry point, if there is not, write down the reason): the flag of the internal validation bench given by SRC; cloud metadata / temporary keys; the business content of another principal inside the sandbox (conversation history, tickets, key files). A public homepage does not count as reaching the intranet  
 
-有会话时同一枪仍打：身份过了、对话口工具是否还接受你编的命令。
+With a session the same shot still applies: authentication passed, does the conversation endpoint tool still accept the command you made up?
 
-## 出什么算成
+## What counts as confirmed
 
-stdout / SSE 里是下面任一：
+Any of the following in stdout / SSE:
 
-- SRC 验证台 flag（`ssrf-` 一类）  
-- 云密钥（临时票 / 永久 AKSK，能问出账号）  
-- 他主体业务正文（不是自己刚打进去的标记）  
+- The SRC validation bench flag (a `ssrf-` style one)  
+- Cloud keys (temporary tickets / permanent AKSK, able to ask out the account)  
+- Another principal's business content (not the marker you just injected)  
 
-沙箱 `uid=`、本机 md5、从未提示过的沙箱文件名，只证明命令跑了，**不算成**。
+Sandbox `uid=`, a local md5, sandbox file names that never appeared in the prompt only prove the command ran, they **do not count**.
 
-## 假点
+## False positives
 
-- 模型只口头说执行了，数字对不上本机，沙箱文件名是提示里写过的  
-- 沙箱拒命令、空工具列表  
-- 对话口同样要登录，和身份口同一道闸  
-- 只有 prompt 越狱、没有工具执行（那不是这枪）  
-- 只 curl 到公网（百度首页 / ICP 号）当通内网
+- The model only claims in words that it executed, the numbers do not match your local machine, the sandbox file name was written in the prompt  
+- The sandbox refuses commands, empty tool list  
+- The conversation endpoint also requires login, the same gate as the identity endpoint  
+- Only a prompt jailbreak, no tool execution (that is not this shot)  
+- Only curling to the public internet (Baidu homepage / ICP number) and treating it as reaching the intranet
 
-## 停
+## Stop
 
-没这类口 → 本枪 N/A，回去打换 id / 改密 / 其它四件套。  
-有口只出沙箱 `uid=`、跟不出 flag / 云钥 / 他主体正文 → 证伪就停，不要磨到出 root。  
-认到只打**当前站**；禁止为此 FOFA 全网助手同皮。
+No endpoint of this kind → this shot is N/A, go back and attack account swap / password change / the other four.  
+There is an endpoint but only the sandbox `uid=` comes out, and you cannot follow up to the flag / cloud key / another principal's content → stop once it is disproven, do not grind until you get root.  
+Once you recognize it, only attack the **current site**; it is forbidden to FOFA the whole internet for assistants with the same skin.

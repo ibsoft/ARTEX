@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""wxapkg_fixture.py — 生成合成 wxapkg，用于单测/端到端。
+"""wxapkg_fixture.py — generates a synthetic wxapkg for unit tests / end-to-end runs.
 
-用法：
+Usage:
   python3 wxapkg_fixture.py --out /tmp/app.wxapkg --appid wx1234567890abcdef --sample
   python3 wxapkg_fixture.py --out /tmp/evil.wxapkg --evil
   python3 wxapkg_fixture.py --out /tmp/enc.wxapkg --appid wx... --encrypt
 
-包格式（大端）：
+Package format (big endian):
   0xBE + u32 info1 + u32 indexLen + u32 bodyLen + 0xED + u32 fileCount
   + entries(nameLen+name+offset+size) + data
 """
@@ -22,7 +22,7 @@ IV = b"the iv: 16 bytes"
 
 
 def build(files, pad=True):
-    """files: dict[name] = bytes. 返回明文包。"""
+    """files: dict[name] = bytes. Returns the plaintext package."""
     if pad:
         total = sum(len(v) for v in files.values())
         if total < 1200:
@@ -30,8 +30,8 @@ def build(files, pad=True):
             files["__padding__.bin"] = b"\x00" * (2048 - total)
     index = b""
     data = b""
-    offset = 14 + 4 + sum(4 + len(n.encode()) + 8 for n in files)  # 头部 14 + fileCount 4
-    # 先算 index_len（含 fileCount）
+    offset = 14 + 4 + sum(4 + len(n.encode()) + 8 for n in files)  # header 14 + fileCount 4
+    # Compute index_len first (it includes the fileCount)
     entries = []
     for name, body in files.items():
         nb = name.encode("utf-8")
@@ -61,7 +61,7 @@ def encrypt(plain, appid):
 def sample_files():
     app_json = {
         "pages": ["pages/index/index", "pages/user/user", "pages/order/order"],
-        "window": {"navigationBarTitleText": "演示小程序"},
+        "window": {"navigationBarTitleText": "Demo MiniProgram"},
         "subPackages": [{"root": "pkgA", "pages": ["pages/detail/detail"]}],
         "plugins": {"myPlugin": {"version": "1.0.0", "provider": "wx1234567890abcdef"}},
     }
@@ -119,7 +119,7 @@ def main():
     plain = build(files)
     if args.encrypt:
         if not args.appid:
-            raise SystemExit("--encrypt 需要 --appid")
+            raise SystemExit("--encrypt requires --appid")
         out = encrypt(plain, args.appid)
     else:
         out = plain

@@ -1,49 +1,49 @@
-# 05 · 微信开放能力滥用
+# 05 · WeChat open capability abuse
 
-| 能力 | 关键接口/参数 | 滥用方式 | 测试要点 | 证据 |
+| Capability | Key interface / parameters | Abuse method | Test focus | Evidence |
 |---|---|---|---|---|
-| 小程序码 | `wxacode.getUnlimited`：`scene`(≤32)、`page`、`check_path`、`env_version` | `scene/page` 注入 SQL/NoSQL/URL；`check_path:false` 打开未发布页；`env_version:develop/trial` 打开测试版 | 服务端是否拼用户输入；`page` 白名单；`env_version` 是否客户端可控 | 生成的码/请求、打开的页面 |
-| URL Link | `urllink.generate`：`path`、`query`、`expire_*`、`env_version` | 开放重定向、钓鱼、长期链接、配额滥用 | `query` 是否被目标页信任；任意 path；过期过长 | 链接、落地页、请求 |
-| URL Scheme | `generatescheme`：`jump_wxa.path/query`、`expire_*` | scheme 劫持、钓鱼、测试版入口 | `env_version` 是否可控；来源校验 | scheme、打开效果 |
-| Short Link | `shortlink.generate`：`page_url`、`is_permanent` | 永久短链钓鱼、绕过域名检测 | 任意 page_url；永久 | 短链、落地页 |
-| 订阅消息 | `subscribeMessage.send`：`touser`、`template_id`、`page`、`data` | 给任意 openid 发消息、`page` 钓鱼、模板数据注入、重复订阅 | `touser` 限当前用户；`page` 白名单；数据转义 | 发送请求、收到截图 |
-| 客服消息 | `customerServiceMessage.send`：`touser`、`msgtype`、`miniprogrampage.pagepath` | 冒充客服、钓鱼页、骚扰 | `touser` 可控；`pagepath` 可控；48h 窗口 | 发送请求、消息截图 |
-| 微信支付 | `requestPayment`、下单/回调/退款/发货 | 金额/数量篡改、回调伪造、重放、退款超额、0 元购 | 服务端按 DB 价重算；回调验签；退款累计校验；状态机 | 订单详情、支付参数、回调日志 |
-| 发货信息 | `uploadShippingInfo`、`notifyConfirmReceive`、`setMsgJumpPath` | 虚假发货、订单归属篡改、物流注入 | 订单归属；他人订单发货；物流单号 | 请求、订单状态 |
-| 内容安全 | `msgSecCheck`、`mediaCheckAsync` | 绕过检测、滥用配额 | 编码/分段/图片变体；仅前端调用 | 请求、检测结果 |
-| 分享/朋友圈 | `onShareAppMessage`、`onShareTimeline`、`shareTicket` | 参数注入、CPRF、群信息泄露 | `path` 参数是否被信任；`shareTicket` 解密过度收集 | 分享路径、受害者状态 |
-| 跨小程序跳转 | `navigateToMiniProgram`、`openEmbeddedMiniProgram`：`appId/path/extraData/envVersion` | 任意 appId/path 钓鱼、extraData 信任、测试版 | 用户可控 appId/path；envVersion；目标页信任 extraData | 跳转请求、落地页 |
-| 微信运动 | `wx.getWeRunData` | 步数伪造、隐私过度收集 | 服务端解密；watermark 校验 | 解密结果 |
-| 生物认证 | `wx.startSoterAuthentication` | challenge 重放、结果伪造 | challenge 一次性；服务端验签 | 请求、认证结果 |
+| Mini-program code | `wxacode.getUnlimited`: `scene`(≤32), `page`, `check_path`, `env_version` | Inject SQL/NoSQL/URL through `scene/page`; `check_path:false` opens an unpublished page; `env_version:develop/trial` opens the test version | Whether the server concatenates user input; a `page` allowlist; whether `env_version` is client-controllable | The generated code / request, the opened page |
+| URL Link | `urllink.generate`: `path`, `query`, `expire_*`, `env_version` | Open redirect, phishing, long-lived links, quota abuse | Whether the target page trusts the `query`; an arbitrary path; an overly long expiry | The link, the landing page, the request |
+| URL Scheme | `generatescheme`: `jump_wxa.path/query`, `expire_*` | Scheme hijacking, phishing, test-version entry | Whether `env_version` is controllable; source validation | The scheme, the opening effect |
+| Short Link | `shortlink.generate`: `page_url`, `is_permanent` | Permanent short-link phishing, bypassing domain detection | An arbitrary page_url; permanent | The short link, the landing page |
+| Subscription message | `subscribeMessage.send`: `touser`, `template_id`, `page`, `data` | Sending a message to any openid, `page` phishing, template data injection, repeated subscription | `touser` limited to the current user; a `page` allowlist; data escaping | The send request, the received screenshot |
+| Customer service message | `customerServiceMessage.send`: `touser`, `msgtype`, `miniprogrampage.pagepath` | Impersonating customer service, phishing pages, harassment | `touser` controllable; `pagepath` controllable; the 48h window | The send request, the message screenshot |
+| WeChat Pay | `requestPayment`, order placement / callback / refund / shipping | Amount / quantity tampering, callback forgery, replay, over-refunding, zero-price purchase | The server recomputes from the DB price; callback signature verification; cumulative refund validation; the state machine | The order details, the payment parameters, the callback logs |
+| Shipping information | `uploadShippingInfo`, `notifyConfirmReceive`, `setMsgJumpPath` | Fake shipping, order ownership tampering, logistics injection | Order ownership; shipping someone else's order; the logistics tracking number | The request, the order status |
+| Content security | `msgSecCheck`, `mediaCheckAsync` | Bypassing the check, abusing the quota | Encoding / segmentation / image variants; frontend-only invocation | The request, the check result |
+| Share / moments | `onShareAppMessage`, `onShareTimeline`, `shareTicket` | Parameter injection, CPRF, group information leak | Whether the `path` parameter is trusted; over-collection when decrypting `shareTicket` | The share path, the victim's state |
+| Cross mini-program navigation | `navigateToMiniProgram`, `openEmbeddedMiniProgram`: `appId/path/extraData/envVersion` | Phishing with an arbitrary appId/path, trusting extraData, the test version | User-controllable appId/path; envVersion; the target page trusting extraData | The navigation request, the landing page |
+| WeRun (WeChat Sports) | `wx.getWeRunData` | Step count forgery, excessive privacy collection | Server-side decryption; watermark validation | The decrypted result |
+| Biometric authentication | `wx.startSoterAuthentication` | Challenge replay, result forgery | The challenge is one-time; server-side signature verification | The request, the authentication result |
 
-## 小程序码/URL Link 签发链
+## Mini-program code / URL Link issuing chain
 
-1. 找到后端签发接口（`getUnlimited`/`urllink.generate` 的封装）。
-2. 观察 `page/path/query/scene` 是否来自用户输入。
-3. 构造自己的测试值（不注入真实 SQL；用无害标记如 `test123`）。
-4. 打开生成的码/链接，看落地页是否把参数当可信输入（跳转、查询、渲染）。
-5. 测 `check_path:false`、`env_version:develop/trial` 是否能打开未发布/测试版页面。
-6. 测 `expire_type/time` 是否可设为长期/永久。
+1. Find the backend issuing interface (the wrapper around `getUnlimited`/`urllink.generate`).
+2. Observe whether `page/path/query/scene` comes from user input.
+3. Construct your own test values (do not inject real SQL; use a harmless marker such as `test123`).
+4. Open the generated code / link and see whether the landing page treats the parameters as trusted input (redirect, query, rendering).
+5. Test whether `check_path:false` and `env_version:develop/trial` can open unpublished / test-version pages.
+6. Test whether `expire_type/time` can be set to long-term / permanent.
 
-## 支付检查清单
+## Payment checklist
 
-- [ ] 下单价格来自服务端数据库，不来自客户端。
-- [ ] 商品 ID/数量/价格/优惠券一致性。
-- [ ] 金额单位（分/元）、负数/0/小数/超大数、币种。
-- [ ] 订单归属 openid；不能支付他人订单；不能改 `out_trade_no`。
-- [ ] `prepay_id` 绑定 appid/mchid/openid；`requestPayment` 参数签名正确。
-- [ ] 回调验签（`Wechatpay-Signature` + 平台证书/公钥）、时间戳窗口、`Wechatpay-Serial`、APIv3 密钥解密。
-- [ ] 回调校验 `mchid/appid/out_trade_no/amount.total/payer.openid`。
-- [ ] 不接受 `return_code=SUCCESS` 作为唯一依据；不接受客户端“支付成功”。
-- [ ] 退款：权限、金额≤实付、累计≤实付、原路退回、回调验签、状态机、并发。
-- [ ] 发货：订单归属、物流单号、虚拟发货、`notifyConfirmReceive`。
-- [ ] 对账：日账单、异常订单、重复支付、掉单。
+- [ ] The order price comes from the server-side database, not from the client.
+- [ ] Consistency of the product ID / quantity / price / coupon.
+- [ ] The amount unit (cent / yuan), negative / 0 / decimal / oversized values, the currency.
+- [ ] The order belongs to the openid; you cannot pay someone else's order; you cannot change `out_trade_no`.
+- [ ] `prepay_id` is bound to appid/mchid/openid; the `requestPayment` parameters are signed correctly.
+- [ ] Callback signature verification (`Wechatpay-Signature` + platform certificate / public key), the timestamp window, `Wechatpay-Serial`, decryption with the APIv3 key.
+- [ ] The callback validates `mchid/appid/out_trade_no/amount.total/payer.openid`.
+- [ ] `return_code=SUCCESS` is not accepted as the only basis; a client-side "payment successful" is not accepted.
+- [ ] Refund: the permission, amount ≤ amount paid, cumulative ≤ amount paid, refund to the original route, callback signature verification, the state machine, concurrency.
+- [ ] Shipping: the order ownership, the logistics tracking number, virtual shipping, `notifyConfirmReceive`.
+- [ ] Reconciliation: the daily bill, abnormal orders, duplicate payments, dropped orders.
 
-## 订阅/客服消息检查
+## Subscription / customer service message checks
 
-- `touser` 是否只能是当前用户。
-- `page` 是否白名单。
-- 模板数据是否转义（防止钓鱼文案）。
-- 是否有频控/去重。
-- 客服消息 `pagepath` 是否可控（可指向外部/钓鱼页面）。
-- 48 小时窗口/会话状态是否被绕过。
+- Whether `touser` can only be the current user.
+- Whether `page` is on an allowlist.
+- Whether the template data is escaped (to prevent phishing copy).
+- Whether there is rate limiting / deduplication.
+- Whether the customer service message `pagepath` is controllable (it can point to an external / phishing page).
+- Whether the 48 hour window / session state is bypassed.

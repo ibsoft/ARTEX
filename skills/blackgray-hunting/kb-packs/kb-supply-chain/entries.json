@@ -1,8 +1,8 @@
 [
   {
-    "title": "依赖混淆验证（自有 registry 场景）",
-    "description": "在客户自有 npm/pip 私服场景，验证是否存在同名的公开包可被解析，导致构建拉取外部代码。",
-    "detail": "适用：使用私有 registry 且未固定 scope 的企业。步骤：1) 从 package.json/requirements.txt 提取内部包名；2) 查询公共源是否存在同名包（npm view / pip index versions）；3) 若存在且版本满足范围，说明解析顺序可能导致拉取公共包；4) 用测试 scope 验证解析优先级（不上传恶意包）。验证：仅当客户的 registry 配置确实优先公共源、且依赖范围可被同名包满足时才成立。误报：私有包带 scope（@corp/）且 registry 按 scope 路由、锁文件固定完整 URL。",
+    "title": "Dependency confusion verification (self-hosted registry scenario)",
+    "description": "In the customer's self-hosted npm/pip private registry scenario, verify whether a public package with the same name can be resolved, causing the build to pull external code.",
+    "detail": "Applicable: enterprises that use a private registry without pinning the scope. Steps: 1) Extract the internal package names from package.json/requirements.txt; 2) Query the public sources for a package with the same name (npm view / pip index versions); 3) If one exists and the version satisfies the range, the resolution order may cause the public package to be pulled; 4) Verify the resolution priority with a test scope (do not upload a malicious package). Verification: it only holds when the customer's registry configuration really gives priority to the public source and the dependency range can be satisfied by the same-named package. False positives: the private package carries a scope (@corp/) and the registry routes by scope, the lock file pins the full URL.",
     "commands": [
       "npm view {{PKG}} version 2>/dev/null || echo 'public package not found'",
       "pip index versions {{PKG}} 2>/dev/null | head -3",
@@ -19,9 +19,9 @@
     "source": "https://owasp.org/www-project-top-10-ci-cd-security-risks/"
   },
   {
-    "title": "npm 安装生命周期脚本核查",
-    "description": "检查依赖树中 preinstall/install/postinstall 脚本，判定构建期任意代码执行风险，而不只是看漏洞版本。",
-    "detail": "适用：Node.js 项目与被测前端制品。步骤：1) 在项目内 npm ls --all --json 或用 lock 文件列出依赖；2) 在 node_modules/<pkg>/package.json 中查找 scripts 的 preinstall/install/postinstall；3) 对命中项审查脚本内容（curl|bash、读环境变量、写文件）；4) 在有网络隔离的容器里安装，观察外连与文件变化。验证：脚本确实在安装时执行并产生可观测行为（OOB 请求/文件写入）。误报：仅 echo、husky prepare、patch-package 等正常构建脚本。",
+    "title": "npm install lifecycle script check",
+    "description": "Check the preinstall/install/postinstall scripts in the dependency tree to decide on the arbitrary code execution risk at build time, instead of only looking at vulnerable versions.",
+    "detail": "Applicable: Node.js projects and the front-end artifacts under test. Steps: 1) List the dependencies inside the project with npm ls --all --json or from the lock file; 2) Look for preinstall/install/postinstall in the scripts of node_modules/<pkg>/package.json; 3) Review the script content of each hit (curl|bash, reading environment variables, writing files); 4) Install in a network-isolated container and observe the outbound connections and file changes. Verification: the script really executes at install time and produces an observable behaviour (OOB request / file write). False positives: normal build scripts such as echo, husky prepare, patch-package.",
     "commands": [
       "grep -rl '\"postinstall\"\\|\"preinstall\"' node_modules/*/package.json 2>/dev/null | head -20",
       "npm ci --ignore-scripts --dry-run 2>&1 | tail -5"
@@ -37,9 +37,9 @@
     "source": "https://docs.npmjs.com/cli/v10/using-npm/scripts"
   },
   {
-    "title": "GitHub Actions 工作流注入",
-    "description": "审查 pull_request_target、脚本内插值 ${{ github.event.* }} 与自托管 runner，判定可被外部 PR 触发的命令执行。",
-    "detail": "适用：开源/多团队仓库。步骤：1) 列出 .github/workflows/*.yml；2) 标记 pull_request_target、workflow_run、issue_comment 触发器；3) 查找 run: 中直接插入 ${{ github.event.pull_request.title }} / head_ref / comment.body 的位置；4) 判断该 job 是否 checkout PR 代码或持有 secrets；5) 在自有 fork 仓库复现（不碰上游）。验证：外部可控字段进入 shell 且 job 有敏感权限/密钥。误报：使用 env 中转并正确引用、权限只读。",
+    "title": "GitHub Actions workflow injection",
+    "description": "Review pull_request_target, the ${{ github.event.* }} interpolation inside scripts and the self-hosted runners, to decide on command execution that an external PR can trigger.",
+    "detail": "Applicable: open source / multi-team repositories. Steps: 1) List .github/workflows/*.yml; 2) Mark the pull_request_target, workflow_run and issue_comment triggers; 3) Find the places in run: that directly interpolate ${{ github.event.pull_request.title }} / head_ref / comment.body; 4) Determine whether that job checks out the PR code or holds secrets; 5) Reproduce in your own fork repository (do not touch the upstream). Verification: an externally controllable field reaches the shell and the job has sensitive permissions/secrets. False positives: the value is passed through env and quoted correctly, the permissions are read-only.",
     "commands": [
       "grep -rn 'pull_request_target\\|workflow_run\\|issue_comment' .github/workflows/ | head -20",
       "grep -rn '\\${{ *github\\.event\\.' .github/workflows/ | head -30",
@@ -55,9 +55,9 @@
     "source": "https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions"
   },
   {
-    "title": "CI 令牌与缓存投毒面",
-    "description": "核查 GITHUB_TOKEN 权限、缓存键可预测性与制品上传下载，判定跨分支/跨 PR 的令牌与缓存滥用。",
-    "detail": "适用：Actions/GitLab CI/Jenkins 流水线。步骤：1) 查 workflow 的 permissions 是否 write-all 或未限制；2) 查 actions/cache 的 key 是否含可控输入（分支名/PR 号）且 restore-keys 过宽；3) 查 pull_request 流程是否能把缓存/制品带入受信任分支；4) 评估 secrets 是否在 PR 触发 job 中可用。验证：能证明低权限触发者可写入被高权限 job 使用的缓存或制品。误报：fork PR 默认无 secrets、缓存按分支隔离。",
+    "title": "CI token and cache poisoning surface",
+    "description": "Check the GITHUB_TOKEN permissions, the predictability of the cache key and the artifact upload/download, to decide on cross-branch / cross-PR token and cache abuse.",
+    "detail": "Applicable: Actions / GitLab CI / Jenkins pipelines. Steps: 1) Check whether the workflow permissions are write-all or unrestricted; 2) Check whether the actions/cache key contains controllable input (branch name / PR number) and whether the restore-keys are too broad; 3) Check whether the pull_request flow can bring caches/artifacts into a trusted branch; 4) Assess whether the secrets are available in the PR-triggered job. Verification: you can prove that a low-privilege trigger can write a cache or artifact that a high-privilege job uses. False positives: fork PRs have no secrets by default, the cache is isolated per branch.",
     "commands": [
       "grep -rn 'permissions:' -A 8 .github/workflows/*.yml | head -40",
       "grep -rn 'actions/cache' -A 6 .github/workflows/*.yml | head -40"
@@ -73,9 +73,9 @@
     "source": "https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions"
   },
   {
-    "title": "制品仓库匿名读写",
-    "description": "检查 Nexus/Artifactory/Harbor/私有 PyPI 是否允许匿名浏览、下载或上传，判定供应链投毒入口。",
-    "detail": "适用：企业内网制品库。步骤：1) 访问 /service/rest/v1/repositories（Nexus）、/artifactory/api/repositories（Artifactory）、/api/v2.0/projects（Harbor）判断匿名可读；2) 尝试匿名拉取一个已知包；3) 在测试仓库尝试匿名上传一个无害占位包，成功后立即删除；4) 检查是否与生产构建共用同一仓库。验证：匿名上传成功且该仓库被 CI 使用=高危投毒面。误报：只读匿名、测试仓库与生产隔离。",
+    "title": "Artifact repository anonymous read/write",
+    "description": "Check whether Nexus/Artifactory/Harbor/private PyPI allows anonymous browsing, downloading or uploading, to decide on the supply-chain poisoning entry point.",
+    "detail": "Applicable: the enterprise intranet artifact repository. Steps: 1) Access /service/rest/v1/repositories (Nexus), /artifactory/api/repositories (Artifactory), /api/v2.0/projects (Harbor) to judge whether it is anonymously readable; 2) Try to pull a known package anonymously; 3) Try an anonymous upload of a harmless placeholder package in a test repository and delete it immediately on success; 4) Check whether it is shared with the production build. Verification: an anonymous upload succeeds and that repository is used by CI = a high-severity poisoning surface. False positives: anonymous read-only, the test repository is isolated from production.",
     "commands": [
       "curl -sS 'https://{{REGISTRY}}/service/rest/v1/repositories' | head -c 500",
       "curl -sS -o /dev/null -w '%{http_code}\\n' 'https://{{REGISTRY}}/repository/{{REPO}}/{{PKG}}'"
@@ -90,9 +90,9 @@
     "source": "https://owasp.org/www-project-top-10-ci-cd-security-risks/"
   },
   {
-    "title": "容器镜像层与构建参数泄露",
-    "description": "从镜像 history/config 与层文件系统中提取构建期密钥、私有源地址与调试后门。",
-    "detail": "适用：拿到镜像 tar 或可拉取的 registry。步骤：1) docker history --no-trunc 看构建命令；2) docker inspect 看 Env/Args/Labels；3) 导出层（docker save）后 grep 密钥、.npmrc、.git、私钥、token；4) 检查是否残留构建工具与调试端口。验证：取出的凭据能访问对应系统才算；仅出现字符串属于风险。误报：多阶段构建已清理、只含公开配置。",
+    "title": "Container image layer and build argument leakage",
+    "description": "Extract build-time keys, private source addresses and debug backdoors from the image history/config and the layer file system.",
+    "detail": "Applicable: you have the image tar or can pull it from the registry. Steps: 1) docker history --no-trunc to see the build commands; 2) docker inspect to see Env/Args/Labels; 3) Export the layers (docker save) and grep for keys, .npmrc, .git, private keys and tokens; 4) Check whether build tools and debug ports remain. Verification: the extracted credentials can access the corresponding system; a string alone is only a risk. False positives: a multi-stage build already cleaned it, it only contains public configuration.",
     "commands": [
       "docker history --no-trunc {{IMAGE}} | head -30",
       "docker inspect {{IMAGE}} --format '{{json .Config.Env}}' | head -c 800",
@@ -108,9 +108,9 @@
     "source": "https://docs.docker.com/build/building/best-practices/"
   },
   {
-    "title": "镜像与制品签名缺失核查",
-    "description": "核查镜像/二进制是否签名、部署侧是否验证，判定可被替换的供应链风险。",
-    "detail": "适用：K8s/容器平台与自更新二进制。步骤：1) cosign verify / notation verify 目标镜像；2) 查 admission controller（Kyverno/Gatekeeper/OPA）是否有签名校验策略；3) 查部署清单 imagePullPolicy 与 tag 是否固定 digest；4) 对自更新程序检查下载是否校验签名/哈希。验证：无签名或部署侧不校验，且攻击者可写镜像仓库/更新源，才构成可利用链路。误报：内网隔离且仓库只读、已有 digest 固定。",
+    "title": "Missing image and artifact signature check",
+    "description": "Check whether images/binaries are signed and whether the deployment side verifies them, to decide on the replaceable supply-chain risk.",
+    "detail": "Applicable: K8s/container platforms and self-updating binaries. Steps: 1) cosign verify / notation verify the target image; 2) Check whether the admission controller (Kyverno/Gatekeeper/OPA) has a signature validation policy; 3) Check whether the deployment manifest pins the digest through imagePullPolicy and the tag; 4) For self-updating programs, check whether the download validates the signature/hash. Verification: no signature or no verification on the deployment side, and the attacker can write the image repository/update source, only then is there an exploitable chain. False positives: the intranet is isolated and the repository is read-only, the digest is already pinned.",
     "commands": [
       "cosign verify --key {{PUBKEY}} {{IMAGE}} 2>&1 | head -5",
       "kubectl get clusterpolicy 2>/dev/null | head -20",
@@ -126,9 +126,9 @@
     "source": "https://docs.sigstore.dev/cosign/overview/"
   },
   {
-    "title": "SBOM 与依赖漏洞核查",
-    "description": "用 syft/grype 生成并核对 SBOM，定位制品中真实存在的易受攻击组件，避免只按源码清单猜。",
-    "detail": "适用：容器镜像、二进制、源码仓库。步骤：1) syft 生成 SPDX/CycloneDX SBOM；2) grype 按 SBOM 匹配漏洞库；3) 对高危项回到制品确认版本与可达性（是否被加载/调用）；4) 记录组件、版本、CVE、证据路径。验证：制品内确实存在该版本文件（如 jar/so），且入口可达。误报：仅构建期依赖、版本被 shaded/重打包、不可达代码路径。",
+    "title": "SBOM and dependency vulnerability check",
+    "description": "Generate and cross-check the SBOM with syft/grype to locate the vulnerable components that really exist in the artifact, instead of guessing from the source manifest.",
+    "detail": "Applicable: container images, binaries, source repositories. Steps: 1) syft generates the SPDX/CycloneDX SBOM; 2) grype matches the vulnerability database against the SBOM; 3) For the high-severity items go back to the artifact to confirm the version and the reachability (whether it is loaded/called); 4) Record the component, the version, the CVE and the evidence path. Verification: the file of that version really exists in the artifact (e.g. jar/so) and the entry point is reachable. False positives: build-time-only dependencies, the version was shaded/repackaged, unreachable code paths.",
     "commands": [
       "syft {{IMAGE}} -o cyclonedx-json > sbom.json",
       "grype sbom:sbom.json -o table | head -30",
@@ -144,9 +144,9 @@
     "source": "https://github.com/anchore/syft"
   },
   {
-    "title": "更新器签名与下载校验",
-    "description": "核查客户端/服务端自更新链路的 HTTPS、签名、哈希与回滚保护，判定可被中间人替换的更新通道。",
-    "detail": "适用：桌面客户端、Agent、私有化部署程序。步骤：1) 抓取更新检查与下载请求，记录 URL、版本字段、签名头；2) 用自建测试更新源返回旧版/篡改包，观察客户端是否校验签名或哈希；3) 检查是否允许降级、是否固定域名、是否校验证书；4) 检查更新包解压路径是否可穿越。验证：客户端接受了未签名/哈希不符的包并执行，才算可利用。误报：仅检查版本号但下载仍强制签名、企业内网固定源。",
+    "title": "Updater signature and download verification",
+    "description": "Check the HTTPS, signature, hash and rollback protection of the client/server self-update chain, to decide on an update channel that a man in the middle can replace.",
+    "detail": "Applicable: desktop clients, agents, on-premise deployment programs. Steps: 1) Capture the update check and download requests, record the URL, the version field and the signature header; 2) With a self-built test update source return an old version / tampered package and observe whether the client validates the signature or hash; 3) Check whether downgrades are allowed, whether the domain is pinned and whether the certificate is verified; 4) Check whether the update package extraction path can be traversed. Verification: the client accepted an unsigned / hash-mismatched package and executed it, only then is it exploitable. False positives: only the version number is checked but the download still enforces the signature, a fixed source in the enterprise intranet.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/update/check' -H 'User-Agent: {{UA}}' | head -c 500",
       "strings {{BINARY}} | grep -iE 'update|sha256|signature|version' | head -30"
@@ -161,9 +161,9 @@
     "source": "https://slsa.dev/spec/v1.0/"
   },
   {
-    "title": "供应链证据链与报告边界",
-    "description": "规定供应链类漏洞的最小证据与停止条件，避免把配置缺失写成「可投毒」。",
-    "detail": "最小证据：1) 组件与版本（含哈希）；2) 解析/构建配置原文（registry、lock、workflow 片段）；3) 可复现的验证结果（匿名上传返回、缓存命中、签名校验失败）；4) 影响链路：谁能写→哪条流水线读→产出什么制品。判定纪律：配置缺失≠可利用，必须证明写入者与消费者之间存在信任传递。停止条件：证明一次写入/读取/替换即停，不污染生产制品、不长期驻留。报告口径：写清权限前提与影响范围，修复建议给具体配置（scope、permissions、cosign policy、digest 固定）。\n边界：沙箱/隔离环境验证写入与命中，生产制品与生产 registry 一律不写；验证结果截图或日志随证据归档。",
+    "title": "Supply-chain evidence chain and report boundary",
+    "description": "Define the minimal evidence and the stop conditions for supply-chain vulnerabilities, so that a missing configuration is not written up as poisonable.",
+    "detail": "Minimal evidence: 1) the component and the version (with the hash); 2) the raw resolution/build configuration (registry, lock, workflow fragment); 3) a reproducible verification result (an anonymous upload returning, a cache hit, a signature validation failure); 4) the impact chain: who can write -> which pipeline reads it -> what artifact is produced. Judgement discipline: a missing configuration is not the same as exploitable, you must prove that a trust transfer exists between the writer and the consumer. Stop condition: stop after proving one write/read/replace, do not pollute production artifacts, do not stay resident. Report wording: state the permission preconditions and the impact scope, and give concrete configuration in the fix (scope, permissions, cosign policy, digest pinning).\nBoundary: verify the write and the hit in a sandbox/isolated environment, never write to production artifacts or the production registry; screenshots or logs of the verification result are archived with the evidence.",
     "commands": [
       "sha256sum {{ARTIFACT}}",
       "git log -1 --format='%H %ad' --date=iso"
