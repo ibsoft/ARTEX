@@ -963,7 +963,7 @@ export default function TasksPage() {
                 )}
               </div>
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as TaskStatus | "all")}>
-                <SelectTrigger className="w-36">
+                <SelectTrigger className="min-w-36">
                   <SelectValue placeholder={translate("taskUI.status")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -978,7 +978,7 @@ export default function TasksPage() {
                 </SelectContent>
               </Select>
               <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger className="min-w-40">
                   <SelectValue placeholder={translate("taskUI.category")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -2222,7 +2222,7 @@ function TaskArchivesPanel({ onChanged }: { onChanged: () => void }) {
               setPage(1);
             }}
           >
-            <SelectTrigger className="w-36">
+            <SelectTrigger className="min-w-36">
               <SelectValue placeholder={translate("taskUI.processingState")} />
             </SelectTrigger>
             <SelectContent>

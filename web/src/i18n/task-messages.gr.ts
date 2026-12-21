@@ -109,7 +109,7 @@ export const taskMessagesGr = {
   "taskUI.cacheShort": "· Cache", // · Cache
   "taskUI.outputShort": "· Έξ", // · Out
   "taskUI.viewTask": "Προβολή λεπτομερειών εργασίας", // View task details
-  "taskUI.viewTaskHelp": "Προβολή της προόδου της εργασίας, του ιστορικού εξερεύνησης, των περιουσιακών στοιχείων δοκιμών και των ευρημάτων.", // View task progress, exploration history, test assets and findings.
+  "taskUI.viewTaskHelp": "Προβολή της προόδου της εργασίας, του ιστορικού εξερεύνησης, των πόρων δοκιμών και των ευρημάτων.", // View task progress, exploration history, test assets and findings.
   "taskUI.untitled": "Χωρίς τίτλο", // Untitled
   "taskUI.rename": "Μετονομασία εργασίας", // Rename task
   "taskUI.renameHelp": "Δώστε στην εργασία ένα όνομα που είναι εύκολο αναγνωρίσιμο και εύκολα εύρετο.", // Give the task a name that is easy to recognize and find.
@@ -119,7 +119,7 @@ export const taskMessagesGr = {
   "taskUI.pinHelp": "Κρατήστε αυτή την εργασία στην κορυφή της λίστας για γρήγορη πρόσβαση.", // Keep this task at the top of the list for quick access.
   "taskUI.on": "Ενεργό", // On
   "taskUI.off": "Ανεργό", // Off
-  "taskUI.shareHelp": "Ενεργοποιήστε την πρόσβαση στην καθολική βιβλιοθήκη περιουσιακών στοιχείων. Όταν είναι απενεργοποιημένη, χρησιμοποιούνται μόνο τα περιουσιακά στοιχεία που συνδέονται με αυτή την εργασία και με τις εργασίες που συνδέονται άμεσα με αυτήν.", // Enable access to the global asset library. When disabled, only assets linked to this task and its directly linked tasks are used.
+  "taskUI.shareHelp": "Ενεργοποιήστε την πρόσβαση στην καθολική βιβλιοθήκη πόρων. Όταν είναι απενεργοποιημένη, χρησιμοποιούνται μόνο τα πόροι που συνδέονται με αυτή την εργασία και με τις εργασίες που συνδέονται άμεσα με αυτήν.", // Enable access to the global asset library. When disabled, only assets linked to this task and its directly linked tasks are used.
   "taskUI.stopSharing": "Κάντε κλικ για να διακόψετε την κοινή χρήση", // Click to stop sharing
   "taskUI.startSharing": "Κάντε κλικ για να ξεκινήσει η κοινή χρήση", // Click to start sharing
   "taskUI.resumeTask": "Συνέχιση εργασίας", // Resume task
@@ -130,7 +130,7 @@ export const taskMessagesGr = {
   "taskUI.pauseQueuedFirst": "Θέστε πρώτα σε παύση τις εργασίες σε αναμονή", // Pause queued tasks first
   "taskUI.pauseActiveFirst": "Θέστε πρώτα σε παύση τις ενεργές ή τις ανοικτές εργασίες", // Pause active or unfinished tasks first
   "taskUI.archiveTask": "Αρχειοθέτηση εργασίας", // Archive task
-  "taskUI.archiveHelp": "Η αρχειοθέτηση σταματά τον προγραμματισμό της εργασίας και συμπιέζει το γράφημα, το ιστορικό LLM, τα αρχεία, τα αποκλειστικά περιουσιακά στοιχεία και την κίνηση σε τοπικό αποθηκευτικό χώρο. Αργότερα μπορείτε να επαναφέρετε την εργασία από τις Αρχειοθετημένες.", // Archiving stops task scheduling and compresses the graph, LLM history, files, exclusive assets and traffic into local storage. Restore the task later from Archived.
+  "taskUI.archiveHelp": "Η αρχειοθέτηση σταματά τον προγραμματισμό της εργασίας και συμπιέζει το γράφημα, το ιστορικό LLM, τα αρχεία, τα αποκλειστικά πόροι και την κίνηση σε τοπικό αποθηκευτικό χώρο. Αργότερα μπορείτε να επαναφέρετε την εργασία από τις Αρχειοθετημένες.", // Archiving stops task scheduling and compresses the graph, LLM history, files, exclusive assets and traffic into local storage. Restore the task later from Archived.
   "taskUI.confirmArchive": "Επιβεβαίωση αρχειοθέτησης", // Confirm archive
   "taskUI.cannotArchive": "Δεν είναι δυνατή ακόμη η αρχειοθέτηση", // Cannot archive yet
   "taskUI.archiveTooltip": "Συμπιέστε και αποθηκεύστε αυτή την εργασία και τα αρχεία της για μελλοντική επαναφορά από τις Αρχειοθετημένες. Απαιτείται επιβεβαίωση.", // Compress and save this task and its records for later restoration from Archived. Confirmation is required.
@@ -167,11 +167,11 @@ export const taskMessagesGr = {
   "taskUI.deleteArchiveHelp": "Οριστική διαγραφή αυτής της αρχειοθέτησης και των αποθηκευμένων δεδομένων της. Απαιτείται επιβεβαίωση.", // Permanently delete this archive and its stored data. Confirmation is required.
   "taskUI.cleanup": "Καθαρισμός και των συναφών δεδομένων", // Also clean up related data
   "taskUI.deleteAll": "Διαγραφή όλων", // Delete all
-  "taskUI.deleteAllHelp": "Επιλέξτε όλα τα συναφή δεδομένα παρακάτω, συμπεριλαμβανομένων περιουσιακών στοιχείων, κίνησης, αρχείων, ευρημάτων και αρχείων αιτήσεων/απαντήσεων LLM.", // Select all related data below, including assets, traffic, files, findings and LLM request/response records.
-  "taskUI.linkedAssets": "Συνδεδεμένα περιουσιακά στοιχεία", // Linked assets
-  "taskUI.deleteAssetsHelp": "Διαγράψτε τα περιουσιακά στοιχεία που ανήκουν αποκλειστικά σε αυτή την εργασία. Τα κοινά περιουσιακά στοιχεία αποσυνδέονται από αυτή την εργασία.", // Delete assets exclusive to this task. Shared assets are unlinked from this task.
+  "taskUI.deleteAllHelp": "Επιλέξτε όλα τα συναφή δεδομένα παρακάτω, συμπεριλαμβανομένων πόρων, κίνησης, αρχείων, ευρημάτων και αρχείων αιτήσεων/απαντήσεων LLM.", // Select all related data below, including assets, traffic, files, findings and LLM request/response records.
+  "taskUI.linkedAssets": "Συνδεδεμένα πόροι", // Linked assets
+  "taskUI.deleteAssetsHelp": "Διαγράψτε τα πόροι που ανήκουν αποκλειστικά σε αυτή την εργασία. Τα κοινά πόροι αποσυνδέονται από αυτή την εργασία.", // Delete assets exclusive to this task. Shared assets are unlinked from this task.
   "taskUI.linkedTraffic": "Συνδεδεμένη κίνηση", // Linked traffic
-  "taskUI.deleteTrafficHelp": "Διαγράψτε την κίνηση που αντιστοιχεί στα ακριβή hostnames των συνδεδεμένων περιουσιακών στοιχείων. Η κίνηση για host που χρησιμοποιούνται ακόμη από άλλες εργασίες διατηρείται.", // Delete traffic matching the exact hostnames of linked assets. Traffic for hosts still used by other tasks is retained.
+  "taskUI.deleteTrafficHelp": "Διαγράψτε την κίνηση που αντιστοιχεί στα ακριβή hostnames των συνδεδεμένων πόρων. Η κίνηση για host που χρησιμοποιούνται ακόμη από άλλες εργασίες διατηρείται.", // Delete traffic matching the exact hostnames of linked assets. Traffic for hosts still used by other tasks is retained.
   "taskUI.taskFiles": "Αρχεία εργασίας", // Task files
   "taskUI.deleteFilesHelp": "Διαγράψτε τα μεταφορτωμένα αρχεία, την έξοδο εντολών και άλλα τεχνουργήματα στον κατάλογο εργασίας αυτής της εργασίας.", // Delete uploaded files, command output and other artifacts in this task’s working directory.
   "taskUI.linkedFindings": "Συνδεδεμένα ευρήματα", // Linked findings
@@ -197,8 +197,8 @@ export const taskMessagesGr = {
   "taskUI.categorySearchHelp": "Πληκτρολογήστε ένα όνομα για να βρείτε ή να δημιουργήσετε μια κατηγορία", // Enter a name to find or create a category
   "taskUI.domain": "Τομέας", // Domain
   "taskUI.keyword": "Λέξη-κλειδί", // Keyword
-  "taskUI.noScope": "Δεν έχει ρυθμιστεί πεδίο περιουσιακών στοιχείων", // No asset scope configured
-  "taskUI.companySearch": "Αναζήτηση ονόματος εταιρείας ή πεδίου περιουσιακών στοιχείων", // Search company name or asset scope
+  "taskUI.noScope": "Δεν έχει ρυθμιστεί πεδίο πόρων", // No asset scope configured
+  "taskUI.companySearch": "Αναζήτηση ονόματος εταιρείας ή πεδίου πόρων", // Search company name or asset scope
   "taskUI.companyNoMatches": "Δεν βρέθηκαν εταιρείες που ταιριάζουν", // No matching companies
   "taskUI.dropToMove": "Αφήστε για μετακίνηση", // Release to move
   "taskUI.moveCategory": "Μετακίνηση εργασίας σε κατηγορία", // Move task to category
@@ -258,13 +258,13 @@ export const taskMessagesGr = {
   "taskUI.upload": "Μεταφόρτωση αρχείων", // Upload files
   "taskUI.uploadHelp": "Επιλέξτε πολλαπλά αρχεία. Οι απόλυτες διαδρομές τους προστίθενται στην περιγραφή ώστε ο Worker να μπορεί να τα ανοίξει με Read/Bash.", // Select multiple files. Their absolute paths are appended to the description so the Worker can open them with Read/Bash.
   "taskUI.goalExample": "Επιθυμητό αποτέλεσμα, για παράδειγμα: Αξιολόγηση της πρόσβασης στον πίνακα διαχείρισης ή στον διακομιστή", // Desired outcome, for example: Assess access to the admin panel or server
-  "taskUI.shareGlobal": "Κοινή χρήση καθολικών περιουσιακών στοιχείων", // Share global assets
-  "taskUI.shareGlobalHelp": "Απενεργοποιημένη από προεπιλογή. Χρησιμοποιούνται περιουσιακά στοιχεία από αυτή την εργασία και από εργασίες που έχουν συνδεθεί ρητά. Ενεργοποιήστε την για αναζήτηση στην καθολική βιβλιοθήκη περιουσιακών στοιχείων· η δοκιμή εξακολουθεί να ακολουθεί το εγκεκριμένο πεδίο εφαρμογής.", // Off by default. Use assets from this task and explicitly linked tasks. Enable to query the global asset library; testing still follows the authorized scope.
+  "taskUI.shareGlobal": "Κοινή χρήση καθολικών πόρων", // Share global assets
+  "taskUI.shareGlobalHelp": "Απενεργοποιημένη από προεπιλογή. Χρησιμοποιούνται πόροι από αυτή την εργασία και από εργασίες που έχουν συνδεθεί ρητά. Ενεργοποιήστε την για αναζήτηση στην καθολική βιβλιοθήκη πόρων· η δοκιμή εξακολουθεί να ακολουθεί το εγκεκριμένο πεδίο εφαρμογής.", // Off by default. Use assets from this task and explicitly linked tasks. Enable to query the global asset library; testing still follows the authorized scope.
   "taskUI.linkedTasks": "Συνδεδεμένες εργασίες", // Linked tasks
-  "taskUI.companyScope": "Σύνδεση πεδίου περιουσιακών στοιχείων εταιρείας", // Link company asset scope
-  "taskUI.companyScopeHelp": "Κατά τη δημιουργία της εργασίας, τα υπάρχοντα περιουσιακά στοιχεία των επιλεγμένων εταιρειών προστίθενται στα περιουσιακά στοιχεία δοκιμών. Οι λέξεις-κλειδιά τομέα, IP, CIDR, ICP και εταιρείας παρέχουν στον Agent το πλαίσιο του πεδίου εφαρμογής, χωρίς να δημιουργούν αυτόματα προθέσεις ή να αλλάζουν τον στόχο.", // When the task is created, existing assets of the selected companies are added to Test assets. Domain, IP, CIDR, ICP and company keywords provide scope context to the Agent without automatically creating intents or changing the goal.
-  "taskUI.interceptOptional": "Κανόνες αποκλεισμού / επιτύμιας περιουσιακών στοιχείων για την εργασία (προαιρετικοί)", // Task asset block / allow rules (optional)
-  "taskUI.interceptHelp": "Ισχύει μόνο για αυτή την εργασία. Οι κανόνες αποκλεισμού, συμπεριλαμβανομένων των καθολικών, ελέγχονται πρώτοι. Αν κανένας δεν ταιριάζει και υπάρχουν κανόνες επιτύμιας για την εργασία, ένα περιουσιακό στοιχείο πρέπει να ταιριάζει με κανόνα επιτύμιας πριν τη δοκιμή. Χωρίς κανόνες επιτύμιας δεν επιβάλλεται λίστα επιτύμιας.", // Applies only to this task. Block rules, including global rules, are checked first. If none match and task allow rules exist, an asset must match an allow rule before testing. Without allow rules, no allowlist is enforced.
+  "taskUI.companyScope": "Σύνδεση πεδίου πόρων εταιρείας", // Link company asset scope
+  "taskUI.companyScopeHelp": "Κατά τη δημιουργία της εργασίας, τα υπάρχοντα πόροι των επιλεγμένων εταιρειών προστίθενται στα πόροι δοκιμών. Οι λέξεις-κλειδιά τομέα, IP, CIDR, ICP και εταιρείας παρέχουν στον Agent το πλαίσιο του πεδίου εφαρμογής, χωρίς να δημιουργούν αυτόματα προθέσεις ή να αλλάζουν τον στόχο.", // When the task is created, existing assets of the selected companies are added to Test assets. Domain, IP, CIDR, ICP and company keywords provide scope context to the Agent without automatically creating intents or changing the goal.
+  "taskUI.interceptOptional": "Κανόνες αποκλεισμού / επιτύμιας πόρων για την εργασία (προαιρετικοί)", // Task asset block / allow rules (optional)
+  "taskUI.interceptHelp": "Ισχύει μόνο για αυτή την εργασία. Οι κανόνες αποκλεισμού, συμπεριλαμβανομένων των καθολικών, ελέγχονται πρώτοι. Αν κανένας δεν ταιριάζει και υπάρχουν κανόνες επιτύμιας για την εργασία, ένα πόρος πρέπει να ταιριάζει με κανόνα επιτύμιας πριν τη δοκιμή. Χωρίς κανόνες επιτύμιας δεν επιβάλλεται λίστα επιτύμιας.", // Applies only to this task. Block rules, including global rules, are checked first. If none match and task allow rules exist, an asset must match an allow rule before testing. Without allow rules, no allowlist is enforced.
   "taskUI.llmChain": "Αλυσίδα διαμορφώσεων LLM", // LLM configuration chain
   "taskUI.llmChainHelp": "Αντιμετατώπιση αστοχίας με τη σειρά της λίστας. Η πρώτη διαμόρφωση είναι η τρέχουσα· μεταβείτε στην επόμενη μόνο όταν επιβεβαιωθεί ότι η ποσόστωση δεν επαρκεί.", // Fail over in list order. The first configuration is current; switch to the next only when quota is confirmed insufficient.
   "taskUI.advanced": "Προηγμένες ρυθμίσεις", // Advanced settings
@@ -290,8 +290,8 @@ export const taskMessagesGr = {
   "taskUI.workerCountHelp": "Ορίστε τους ταυτόχρονους Worker για αυτή την εργασία. Αφήστε κενό ή εισαγάγετε 0 για να χρησιμοποιηθεί η καθολική ρύθμιση ταυτοχρονισμού Worker (προεπιλογή: 3). Μέγιστο: 50.", // Set concurrent Workers for this task. Leave empty or enter 0 to use the global Worker concurrency setting (default: 3). Maximum: 50.
   "taskUI.seedIntent": "Αποστολή της πρώτης πρόθεσης απευθείας (περιγραφή + στόχος)", // Send the first intent directly (description + goal)
   "taskUI.seedIntentHelp": "Στείλτε αμέσως την περιγραφή και τον στόχο ως πρώτη πρόθεση, ώστε ένας Worker να μπορεί να ξεκινήσει πριν τον πρώτο κύκλο σχεδιασμού. Ο Planner εξετάζει και συνεχίζει στη συνέχεια. Χρήσιμο για εργασίες CTF που συχνά χρειάζονται ένα μόνο εργαλείο εργασίας. Όταν είναι απενεργοποιημένο, ο σχεδιασμός εκτελείται πριν την εκτέλεση.", // Immediately send the description and goal as the first intent so a Worker can start before the first planning cycle. The Planner reviews and follows up afterward. Useful for CTF tasks that often need one work item. When disabled, planning runs before execution.
-  "taskUI.coverage": "Κάλυψη περιουσιακών στοιχείων", // Asset coverage
-  "taskUI.coverageHelp": "Ενεργοποιημένη από προεπιλογή. Υπολογίζει την κάλυψη, δείχνει την πρόοδο των δοκιμών στο γράφημα περιουσιακών στοιχείων και συσσωρεύει το πεδίο δοκιμών. Όταν είναι απενεργοποιημένη, το γράφημα δείχνει τα περιουσιακά στοιχεία χωρίς πρόοδο, η κάλυψη δεν υπολογίζεται και οι Agent δεν λαμβάνουν εργαλεία πεδίου. Τα συνδεδεμένα πεδία εταιρειών δεν επηρεάζονται.", // On by default. Calculate coverage, show test progress on the asset graph and accumulate test scope. When disabled, the graph shows assets without progress, coverage is not calculated and Agents do not receive scope tools. Linked company scopes are unaffected.
+  "taskUI.coverage": "Κάλυψη πόρων", // Asset coverage
+  "taskUI.coverageHelp": "Ενεργοποιημένη από προεπιλογή. Υπολογίζει την κάλυψη, δείχνει την πρόοδο των δοκιμών στο γράφημα πόρων και συσσωρεύει το πεδίο δοκιμών. Όταν είναι απενεργοποιημένη, το γράφημα δείχνει τα πόροι χωρίς πρόοδο, η κάλυψη δεν υπολογίζεται και οι Agent δεν λαμβάνουν εργαλεία πεδίου. Τα συνδεδεμένα πεδία εταιρειών δεν επηρεάζονται.", // On by default. Calculate coverage, show test progress on the asset graph and accumulate test scope. When disabled, the graph shows assets without progress, coverage is not calculated and Agents do not receive scope tools. Linked company scopes are unaffected.
   "taskUI.creating": "Δημιουργία", // Creating
   "taskUI.create": "Δημιουργία", // Create
   "taskUI.queueSuffix": ", σε αναμονή", // , queued
@@ -310,8 +310,8 @@ export const taskMessagesGr = {
   "taskUI.distinctFindings": "Μοναδικά ευρήματα", // Distinct findings
   "taskUI.shareOnLabel": "ενεργοποιημένη· κάντε κλικ για απενεργοποίηση", // enabled; click to disable
   "taskUI.shareOffLabel": "απενεργοποιημένη· κάντε κλικ για ενεργοποίηση", // disabled; click to enable
-  "taskUI.deletedAssets": "Διαγράφηκαν {{count}} περιουσιακά στοιχεία", // Deleted {{count}} assets
-  "taskUI.detachedAssets": "Αποσυνδέθηκαν {{count}} κοινά περιουσιακά στοιχεία", // Unlinked {{count}} shared assets
+  "taskUI.deletedAssets": "Διαγράφηκαν {{count}} πόροι", // Deleted {{count}} assets
+  "taskUI.detachedAssets": "Αποσυνδέθηκαν {{count}} κοινά πόροι", // Unlinked {{count}} shared assets
   "taskUI.deletedTraffic": "Διαγράφηκαν {{count}} καταγραφές κίνησης", // Deleted {{count}} traffic records
   "taskUI.deletedFindings": "Διαγράφηκαν {{count}} ευρήματα", // Deleted {{count}} findings
   "taskUI.deletedLLM": "Διαγράφηκαν {{count}} αρχεία αιτήσεων/απαντήσεων LLM", // Deleted {{count}} LLM request/response records
@@ -351,7 +351,7 @@ export const taskMessagesGr = {
   "taskUI.renameTaskId": "Μετονομασία εργασίας #{{id}}", // Rename task #{{id}}
   "taskUI.unpinTaskId": "Κατάργηση καρφίτσας της εργασίας #{{id}}", // Unpin task #{{id}}
   "taskUI.pinTaskId": "Καρφίτσωμα εργασίας #{{id}}", // Pin task #{{id}}
-  "taskUI.shareStateLabel": "Κοινή χρήση καθολικών περιουσιακών στοιχείων: {{state}}", // Share global assets: {{state}}
+  "taskUI.shareStateLabel": "Κοινή χρήση καθολικών πόρων: {{state}}", // Share global assets: {{state}}
   "taskUI.archiveDependency": "Η εργασία #{{id}} κληρονομεί απευθείας αυτή την εργασία και δεν έχει αρχειοθετηθεί. Αρχειοθετήστε πρώτα την εξαρτημένη εργασία.", // Task #{{id}} directly inherits this task and is not archived. Archive that dependent task first.
   "taskUI.archiveTasks": "Αρχειοθέτηση {{count}} εργασιών", // Archive {{count}} tasks
   "taskUI.archiveTaskId": "Αρχειοθέτηση εργασίας #{{id}}", // Archive task #{{id}}
@@ -385,16 +385,16 @@ export const taskMessagesGr = {
   "taskUI.sourceTaskLimit": "Σύνδεση έως {{count}} εργασιών προέλευσης", // Link up to {{count}} source tasks
   "taskUI.invalidWorkers": "Ο αριθμός Worker πρέπει να είναι ακέραιος από 0 έως {{max}}", // Worker count must be an integer from 0 to {{max}}
   "taskUI.uploaded": "Μεταφορτώθηκαν {{count}} αρχεία. Οι απόλυτες διαδρομές προστίθενται στην περιγραφή και μπορούν να επεξεργαστούν.", // Uploaded {{count}} files. Absolute paths are appended to the description and can be edited.
-  "taskUI.globalAssetsDisabled": "Η κοινή χρήση καθολικών περιουσιακών στοιχείων απενεργοποιήθηκε για την εργασία #{{id}}", // Global asset sharing disabled for task #{{id}}
-  "taskUI.globalAssetsEnabled": "Η κοινή χρήση καθολικών περιουσιακών στοιχείων ενεργοποιήθηκε για την εργασία #{{id}}", // Global asset sharing enabled for task #{{id}}
+  "taskUI.globalAssetsDisabled": "Η κοινή χρήση καθολικών πόρων απενεργοποιήθηκε για την εργασία #{{id}}", // Global asset sharing disabled for task #{{id}}
+  "taskUI.globalAssetsEnabled": "Η κοινή χρήση καθολικών πόρων ενεργοποιήθηκε για την εργασία #{{id}}", // Global asset sharing enabled for task #{{id}}
   "taskUI.deleteError": "Δεν ήταν δυνατή η διαγραφή: {{message}}", // Could not delete: {{message}}
   "taskUI.uploadError": "Δεν ήταν δυνατή η μεταφόρτωση: {{message}}", // Could not upload: {{message}}
   "taskUI.createError": "Δεν ήταν δυνατή η δημιουργία: {{message}}", // Could not create: {{message}}
   "taskUI.filteredCount": "{{visible}}/{{total}} καταγραφές", // {{visible}}/{{total}} records
   "taskUI.selectedCount": "{{count}} επιλεγμένες", // {{count}} selected
   "taskUI.archiveCount": "{{count}} αρχειοθετημένες", // {{count}} archives
-  "taskUI.sharingOn": "Κοινή χρήση καθολικών περιουσιακών στοιχείων · Ενεργή", // Share global assets · On
-  "taskUI.sharingOff": "Κοινή χρήση καθολικών περιουσιακών στοιχείων · Ανεργή", // Share global assets · Off
+  "taskUI.sharingOn": "Κοινή χρήση καθολικών πόρων · Ενεργή", // Share global assets · On
+  "taskUI.sharingOff": "Κοινή χρήση καθολικών πόρων · Ανεργή", // Share global assets · Off
   "taskUI.confirmDeleteArchives": "Οριστική διαγραφή {{count}} αρχειοθετημένων εργασιών;", // Permanently delete {{count}} task archives?
   "taskUI.deleteArchiveDetails": "Οριστική διαγραφή περίπου {{size}} αρχειοθετημένων και {{rows}} στιγμιότυπων συναφών δεδομένων. Δεν είναι δυνατή η ανάκληση.", // Permanently delete approximately {{size}} of archives and {{rows}} related data snapshots. This cannot be undone.
   "taskUI.confirmDeleteTask": "Διαγραφή της εργασίας #{{id}};", // Delete task #{{id}}?
@@ -404,10 +404,10 @@ export const taskMessagesGr = {
   "taskUI.confirmDeleteSelected": "Διαγραφή {{count}} επιλεγμένων εργασιών;", // Delete {{count}} selected tasks?
   "taskUI.moreSelected": "… {{count}} επιλεγμένες συνολικά", // … {{count}} selected in total
   "taskUI.createCategoryName": "Δημιουργία κατηγορίας «{{name}}»", // Create category “{{name}}”
-  "taskUI.assetCount": "{{count}} περιουσιακά στοιχεία", // {{count}} assets
+  "taskUI.assetCount": "{{count}} πόροι", // {{count}} assets
   "taskUI.confirmDeleteCategory": "Διαγραφή της κατηγορίας «{{name}}»;", // Delete category “{{name}}”?
   "taskUI.deleteCategoryDetails": "{{count}} εργασίες θα μετακινηθούν στην κατηγορία «Χωρίς κατηγορία». Τα δεδομένα τους θα διατηρηθούν.", // {{count}} tasks will move to Uncategorized. Their data will be retained.
-  "taskUI.sourceHelp": "Συνδέστε έως {{count}} εργασίες για ζωντανή πρόσβαση, μόνο για ανάγνωση, στα αποθηκευμένα blackboards, τα πεδία περιουσιακών στοιχείων και τη συναφή κίνησή τους. Η νέα εργασία γράφει στο δικό της blackboard.", // Link up to {{count}} tasks for live read-only access to their persisted blackboards, asset scopes and related traffic. The new task writes to its own blackboard.
+  "taskUI.sourceHelp": "Συνδέστε έως {{count}} εργασίες για ζωντανή πρόσβαση, μόνο για ανάγνωση, στα αποθηκευμένα blackboards, τα πεδία πόρων και τη συναφή κίνησή τους. Η νέα εργασία γράφει στο δικό της blackboard.", // Link up to {{count}} tasks for live read-only access to their persisted blackboards, asset scopes and related traffic. The new task writes to its own blackboard.
   "taskUI.findingCounts": "· {{count}} ευρήματα / {{reports}} αναφορές", // · {{count}} findings / {{reports}} reports
   "taskUI.templateRequired": "Εισαγάγετε όνομα, περιγραφή και στόχο για το πρότυπο", // Enter a template name, description and goal
   "taskUI.templateCreated": "Το πρότυπο δημιουργήθηκε", // Template created
@@ -474,10 +474,10 @@ export const taskMessagesGr = {
   "taskUI.assetRule.fuzzy_ip": "IP (μερική)", // IP (partial)
   "taskUI.assetRule.fuzzy_url": "URL (μερικό)", // URL (partial)
   "taskUI.assetRule.cidr": "Εύρος CIDR", // CIDR range
-  "taskUI.deletedAssets_one": "Διαγράφηκε {{count}} περιουσιακό στοιχείο", // Deleted {{count}} asset
-  "taskUI.deletedAssets_other": "Διαγράφηκαν {{count}} περιουσιακά στοιχεία", // Deleted {{count}} assets
-  "taskUI.detachedAssets_one": "Αποσυνδέθηκε {{count}} κοινό περιουσιακό στοιχείο", // Unlinked {{count}} shared asset
-  "taskUI.detachedAssets_other": "Αποσυνδέθηκαν {{count}} κοινά περιουσιακά στοιχεία", // Unlinked {{count}} shared assets
+  "taskUI.deletedAssets_one": "Διαγράφηκε {{count}} πόρος", // Deleted {{count}} asset
+  "taskUI.deletedAssets_other": "Διαγράφηκαν {{count}} πόροι", // Deleted {{count}} assets
+  "taskUI.detachedAssets_one": "Αποσυνδέθηκε {{count}} κοινό πόρος", // Unlinked {{count}} shared asset
+  "taskUI.detachedAssets_other": "Αποσυνδέθηκαν {{count}} κοινά πόροι", // Unlinked {{count}} shared assets
   "taskUI.deletedTraffic_one": "Διαγράφηκε {{count}} καταγραφή κίνησης", // Deleted {{count}} traffic record
   "taskUI.deletedTraffic_other": "Διαγράφηκαν {{count}} καταγραφές κίνησης", // Deleted {{count}} traffic records
   "taskUI.deletedFindings_one": "Διαγράφηκε {{count}} εύρημα", // Deleted {{count}} finding
@@ -548,12 +548,12 @@ export const taskMessagesGr = {
   "taskUI.confirmDeleteSelected_other": "Διαγραφή {{count}} επιλεγμένων εργασιών;", // Delete {{count}} selected tasks?
   "taskUI.moreSelected_one": "… {{count}} επιλεγμένη συνολικά", // … {{count}} selected in total
   "taskUI.moreSelected_other": "… {{count}} επιλεγμένες συνολικά", // … {{count}} selected in total
-  "taskUI.assetCount_one": "{{count}} περιουσιακό στοιχείο", // {{count}} asset
-  "taskUI.assetCount_other": "{{count}} περιουσιακά στοιχεία", // {{count}} assets
+  "taskUI.assetCount_one": "{{count}} πόρος", // {{count}} asset
+  "taskUI.assetCount_other": "{{count}} πόροι", // {{count}} assets
   "taskUI.deleteCategoryDetails_one": "{{count}} εργασία θα μετακινηθεί στην κατηγορία «Χωρίς κατηγορία». Τα δεδομένα της θα διατηρηθούν.", // {{count}} task will move to Uncategorized. Their data will be retained.
   "taskUI.deleteCategoryDetails_other": "{{count}} εργασίες θα μετακινηθούν στην κατηγορία «Χωρίς κατηγορία». Τα δεδομένα τους θα διατηρηθούν.", // {{count}} tasks will move to Uncategorized. Their data will be retained.
-  "taskUI.sourceHelp_one": "Συνδέστε έως {{count}} εργασία για ζωντανή πρόσβαση, μόνο για ανάγνωση, στα αποθηκευμένα blackboards, τα πεδία περιουσιακών στοιχείων και τη συναφή κίνησή τους. Η νέα εργασία γράφει στο δικό της blackboard.", // Link up to {{count}} task for live read-only access to their persisted blackboards, asset scopes and related traffic. The new task writes to its own blackboard.
-  "taskUI.sourceHelp_other": "Συνδέστε έως {{count}} εργασίες για ζωντανή πρόσβαση, μόνο για ανάγνωση, στα αποθηκευμένα blackboards, τα πεδία περιουσιακών στοιχείων και τη συναφή κίνησή τους. Η νέα εργασία γράφει στο δικό της blackboard.", // Link up to {{count}} tasks for live read-only access to their persisted blackboards, asset scopes and related traffic. The new task writes to its own blackboard.
+  "taskUI.sourceHelp_one": "Συνδέστε έως {{count}} εργασία για ζωντανή πρόσβαση, μόνο για ανάγνωση, στα αποθηκευμένα blackboards, τα πεδία πόρων και τη συναφή κίνησή τους. Η νέα εργασία γράφει στο δικό της blackboard.", // Link up to {{count}} task for live read-only access to their persisted blackboards, asset scopes and related traffic. The new task writes to its own blackboard.
+  "taskUI.sourceHelp_other": "Συνδέστε έως {{count}} εργασίες για ζωντανή πρόσβαση, μόνο για ανάγνωση, στα αποθηκευμένα blackboards, τα πεδία πόρων και τη συναφή κίνησή τους. Η νέα εργασία γράφει στο δικό της blackboard.", // Link up to {{count}} tasks for live read-only access to their persisted blackboards, asset scopes and related traffic. The new task writes to its own blackboard.
   "taskUI.findingCounts_one": "· {{count}} εύρημα / {{reports}} αναφορές", // · {{count}} finding / {{reports}} reports
   "taskUI.findingCounts_other": "· {{count}} ευρήματα / {{reports}} αναφορές", // · {{count}} findings / {{reports}} reports
   "taskUI.runtime.requestTooLarge": "Το σώμα του αιτήματος είναι πολύ μεγάλο", // Request body is too large

@@ -75,9 +75,9 @@ export const annualReportMessagesGr = {
   "annual.explore.hoursUnit": "ώρες ενεργής εξερεύνησης", // active exploration hours
   "annual.explore.tasks": "Εργασίες / Ολοκληρωμένες", // Tasks / Completed
   "annual.explore.nodes": "Κόμβοι εξερεύνησης", // Exploration Nodes
-  "annual.explore.assets": "Καλυφθέντα περιουσιακά στοιχεία", // Covered Assets
+  "annual.explore.assets": "Καλυφθέντα πόροι", // Covered Assets
   "annual.explore.schedules": "Προγραμματισμένες εκτελέσεις", // Scheduled Runs
-  "annual.explore.assetTypes": "Ανάλυση περιουσιακών στοιχείων ανά τύπο (μόνο μετρήσεις)", // Asset breakdown by type (counts only)
+  "annual.explore.assetTypes": "Ανάλυση πόρων ανά τύπο (μόνο μετρήσεις)", // Asset breakdown by type (counts only)
 
   // Arsenal screen
   "annual.arsenal.eyebrow": "ΟΠΛΟΣΤΑΣΙΟ AI & TOKENS", // AI ARSENAL & TOKENS

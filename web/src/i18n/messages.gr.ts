@@ -33,7 +33,7 @@ export const greekMessages: Record<string, string> = {
   "nav.commands": "Εκτελέσεις εργαλείων", // Tool executions
   "nav.llm-records": "Καταγραφές LLM", // LLM recordings
   "nav.assets": "Περιουσιακά στοιχεία", // Assets
-  "nav.sync": "Συγχρονισμός περιουσιακών στοιχείων", // Asset sync
+  "nav.sync": "Συγχρονισμός πόρων", // Asset sync
   "nav.workspace": "Χώρος εργασίας", // Workspace
   "nav.llm": "LLM", // LLM
   "nav.agents": "Πράκτορες", // Agents
@@ -42,7 +42,7 @@ export const greekMessages: Record<string, string> = {
   "nav.tools": "Εργαλεία", // Tools
   "nav.notify": "Ειδοποιήσεις", // Notifications
   "nav.intercept": "Κανόνες παρεμβολής", // Interception rules
-  "nav.asset-intercept": "Παρεμβολή περιουσιακών στοιχείων", // Asset interception
+  "nav.asset-intercept": "Παρεμβολή πόρων", // Asset interception
   "nav.approvals": "Ιστορικό εγκρίσεων", // Approval history
   "nav.sandbox": "Sandbox", // Sandbox
   "nav.proxy": "Proxy & Egress", // Proxy & Egress

@@ -53,7 +53,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist), var(--font-fallback-sans);
+  --font-mono: var(--font-geist-mono), var(--font-fallback-mono);
 }
 
 /* Default theme styles (used when no data-theme-preset is set or when 'default' is selected).
@@ -95,8 +96,15 @@ These serve as the fallback; there is no separate default.css file. */
   --sidebar-ring: oklch(0.708 0 0);
 
   /* fonts */
-  --font-sans: var(--font-geist);
-  --font-mono: var(--font-geist-mono);
+  /* The bundled Geist font only covers the Latin alphabet. The fallback stack
+     ends with the system fonts that cover the Greek alphabet, so the Greek
+     interface keeps the metrics of the surrounding text. */
+  --font-fallback-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Greek", "Liberation Sans", "DejaVu Sans",
+    Arial, sans-serif;
+  --font-fallback-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
+  --font-sans: var(--font-geist), var(--font-fallback-sans);
+  --font-mono: var(--font-geist-mono), var(--font-fallback-mono);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
 }
@@ -146,10 +154,10 @@ These serve as the fallback; there is no separate default.css file. */
 
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-sans);
   }
   html {
-    @apply font-sans;
+    font-family: var(--font-sans), var(--font-fallback-sans);
   }
 }
 
@@ -187,58 +195,58 @@ These serve as the fallback; there is no separate default.css file. */
   }
 
   html[data-font="inter"] body {
-    --font-sans: var(--font-inter);
+    --font-sans: var(--font-inter), var(--font-fallback-sans);
   }
   html[data-font="notoSans"] body {
-    --font-sans: var(--font-noto-sans);
+    --font-sans: var(--font-noto-sans), var(--font-fallback-sans);
   }
   html[data-font="nunitoSans"] body {
-    --font-sans: var(--font-nunito-sans);
+    --font-sans: var(--font-nunito-sans), var(--font-fallback-sans);
   }
   html[data-font="figtree"] body {
-    --font-sans: var(--font-figtree);
+    --font-sans: var(--font-figtree), var(--font-fallback-sans);
   }
   html[data-font="roboto"] body {
-    --font-sans: var(--font-roboto);
+    --font-sans: var(--font-roboto), var(--font-fallback-sans);
   }
   html[data-font="geist"] body {
-    --font-sans: var(--font-geist);
+    --font-sans: var(--font-geist), var(--font-fallback-sans);
   }
   html[data-font="raleway"] body {
-    --font-sans: var(--font-raleway);
+    --font-sans: var(--font-raleway), var(--font-fallback-sans);
   }
   html[data-font="dmSans"] body {
-    --font-sans: var(--font-dm-sans);
+    --font-sans: var(--font-dm-sans), var(--font-fallback-sans);
   }
   html[data-font="publicSans"] body {
-    --font-sans: var(--font-public-sans);
+    --font-sans: var(--font-public-sans), var(--font-fallback-sans);
   }
   html[data-font="outfit"] body {
-    --font-sans: var(--font-outfit);
+    --font-sans: var(--font-outfit), var(--font-fallback-sans);
   }
   html[data-font="geistMono"] body {
-    --font-sans: var(--font-geist-mono);
+    --font-sans: var(--font-geist-mono), var(--font-fallback-sans);
   }
   html[data-font="geistPixelSquare"] body {
-    --font-sans: var(--font-geist-pixel-square);
+    --font-sans: var(--font-geist-pixel-square), var(--font-fallback-sans);
   }
   html[data-font="jetBrainsMono"] body {
-    --font-sans: var(--font-jetbrains-mono);
+    --font-sans: var(--font-jetbrains-mono), var(--font-fallback-sans);
   }
   html[data-font="notoSerif"] body {
-    --font-sans: var(--font-noto-serif);
+    --font-sans: var(--font-noto-serif), var(--font-fallback-sans);
   }
   html[data-font="robotoSlab"] body {
-    --font-sans: var(--font-roboto-slab);
+    --font-sans: var(--font-roboto-slab), var(--font-fallback-sans);
   }
   html[data-font="merriweather"] body {
-    --font-sans: var(--font-merriweather);
+    --font-sans: var(--font-merriweather), var(--font-fallback-sans);
   }
   html[data-font="lora"] body {
-    --font-sans: var(--font-lora);
+    --font-sans: var(--font-lora), var(--font-fallback-sans);
   }
   html[data-font="playfairDisplay"] body {
-    --font-sans: var(--font-playfair-display);
+    --font-sans: var(--font-playfair-display), var(--font-fallback-sans);
   }
 }
 

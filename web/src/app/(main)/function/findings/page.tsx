@@ -1121,7 +1121,7 @@ export default function FindingsPage() {
           </ToggleGroup>
 
           <Select value={status} onValueChange={(v) => setStatus(v as "all" | FindingStatus)}>
-            <SelectTrigger size="sm" className="w-32 shrink-0">
+            <SelectTrigger size="sm" className="min-w-32 shrink-0">
               <SelectValue placeholder={ui("screen.6320b4a8722a85")} />
             </SelectTrigger>
             <SelectContent>
@@ -1135,7 +1135,7 @@ export default function FindingsPage() {
           </Select>
 
           <Select value={vulnclass} onValueChange={setVulnclass}>
-            <SelectTrigger size="sm" className="w-40 shrink-0">
+            <SelectTrigger size="sm" className="min-w-40 shrink-0">
               <SelectValue placeholder={ui("screen.5600494fad709b")} />
             </SelectTrigger>
             <SelectContent>
@@ -1149,7 +1149,7 @@ export default function FindingsPage() {
           </Select>
 
           <Select value={task} onValueChange={setTask}>
-            <SelectTrigger size="sm" className="w-48 shrink-0">
+            <SelectTrigger size="sm" className="min-w-48 shrink-0">
               <SelectValue placeholder={ui("screen.5253040db8643c")} />
             </SelectTrigger>
             <SelectContent>
@@ -1178,7 +1178,7 @@ export default function FindingsPage() {
           <FindingDateFilter value={dateRange} onChange={setDateRange} />
 
           <Select value={sort} onValueChange={(v) => setSort(v as "severity" | "time")}>
-            <SelectTrigger size="sm" className="w-36 shrink-0">
+            <SelectTrigger size="sm" className="min-w-36 shrink-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
