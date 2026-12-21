@@ -1,12 +1,12 @@
-# CORS（永久 · 不挖）
+# CORS (permanent · do not hunt)
 
-> **用户 2026-08-12 定死：** 以后 **CORS 不挖**。落不落报告见 `vuln-report-format.md`。
+> **Locked down by the user on 2026-08-12:** from now on **do not hunt CORS**. Whether it goes into a report is covered in `vuln-report-format.md`.
 
-## 硬规定
+## Hard rules
 
-1. **不挖：** 类型矩阵、进站节奏里 **不再** 把 CORS 当必测/必推进项  
-2. 精力转 **注入 / SSRF / XSS / RCE / 越权 / 未授权业务敏感读 / 提权 / 逻辑** 等
+1. **Do not hunt:** in the type matrix and the inbound rhythm, CORS is **no longer** a must-test / must-advance item  
+2. Shift effort to **injection / SSRF / XSS / RCE / unauthorized access / unauthorized sensitive business read / privilege escalation / logic** and the like
 
-## 一句话
+## In one sentence
 
-**CORS = 不挖。**
+**CORS = do not hunt.**

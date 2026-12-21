@@ -1,70 +1,70 @@
-# 知识库索引
+# Knowledge base index
 
-实战方法论 / 测试清单 / 场景矩阵。与 `SKILL.md` 流程配合使用。
+Practical methodology / test checklists / scenario matrix. Used together with the `SKILL.md` workflow.
 
-## 使用约定
+## Usage conventions
 
-- 进站先读 `打穿短表.md`；对得上再打开对应模块看细节。文件不长就整篇开；超长篇可先开点名节，不够就继续开。禁止每站通读本目录
-- 磁盘有 `*src经验.md` 才开专篇，没有不算缺。开 `SKILL.md` 不会再带集团日记
-- 短表和「注入/SSRF/XSS/RCE」都不是上限。本站过全类型矩阵；四件套打在有差分面上（防空窗），不是只测这四类，也不是每个 path 喷 `'`。有会话时越权/逻辑与四件套同硬（`dig-scope` §4.2.3）
-- 方便和能力优先；省 token 是顺带，不挡开模块
-- 短表点名的手法用标题搜。有指针的肥篇只留实战中文 + 指针段；禁开/几乎不交的篇已收成一行。手法行不删、算成不改矮。
-- 篇内跳转已改成本目录真实文件（`idor-test.md` 一类）；不要再跟 `../xxx/SKILL.md`
-- 与 `~/.grok/rules` 冲突时 **以 rules 为准**（挖什么 `src-value`；CORS 不挖 `cors-vuln-report-priority`；写不写 `vuln-report-format`）
-- **`cors-test.md` / `llm-security-test.md`：不挖/禁开越狱。** `401-403-bypass.md` 不磨登录 HTML。
-- 正式 SRC 报告：`~/.grok/rules/vuln-report-format.md`
+- On entering a target, read the short table first; if it matches, open the corresponding module to see the details. If the file is short, open it in full; for very long ones, open the named section first and keep going if it is not enough. Do not read through this directory for every target
+- Only open a dedicated topic file when an `*src-experience.md` file exists on disk; not having one is not a gap. Opening `SKILL.md` no longer brings the group diary
+- The short table and "injection / SSRF / XSS / RCE" are not the ceiling. This site goes through the full type matrix; the four core techniques are fired at differential surfaces (to avoid a hollow result), it is not only about testing these four classes, and it is not spraying `'` on every path. With a session, unauthorized access / logic is just as hard as the four core techniques (`dig-scope` §4.2.3)
+- Convenience and capability first; saving tokens is a side effect and does not block opening a module
+- The techniques named in the short table are searched by title. For long fat files that have pointers, only keep the practical Chinese text + the pointer section; forbidden / almost-never-reported files have been collapsed into one line. Technique rows are not deleted, and "counts as a hit" is not lowered.
+- In-document jumps have already been changed to real files in this directory (`idor-test.md` and the like); do not follow `../xxx/SKILL.md` anymore
+- When there is a conflict with `~/.grok/rules`, **the rules win** (what to hunt `src-value`; CORS is not hunted `cors-vuln-report-priority`; whether to write it up `vuln-report-format`)
+- **`cors-test.md` / `llm-security-test.md`: not hunted / forbidden to open for jailbreaks.** `401-403-bypass.md` does not grind the login HTML.
+- Official SRC report format: `~/.grok/rules/vuln-report-format.md`
 
-## 文件清单
+## File list
 
-| 文件 | 说明 |
+| File | Description |
 |------|------|
-| `打穿短表.md` | 挖洞手法索引（一行/指针；正文仍在各模块） |
-| `401-403-bypass.md` | **禁开磨登录 HTML**（已收成一行）；业务 API 401 现场自己打 |
-| `api-gateway-test.md` | API 网关 |
-| `agent-tool-exec-test.md` | 对话口工具真执行（不是越狱、不是云 IDE RPC） |
-| `authbypass-test.md` | 认证绕过（未登录改密/IDaaS + 短表指针；英文字典已砍） |
-| `cache-poisoning-test.md` | 缓存投毒/欺骗（原有+补充） |
-| `clickjacking-test.md` | 缺头不写（已收成一行） |
-| `cloud-ide-codex-rce-chain.md` | 云 IDE/Codex 系：弱口令→RPC RCE→集群/API Key 链（短表有指针） |
-| `cors-test.md` | **不挖勿开**（已收成一行） |
-| `crlf-injection-test.md` | 几乎不交（已收成一行） |
-| `csp-bypass-test.md` | 几乎不交（已收成一行）；XSS 走 `xss-test.md` |
-| `csrf-test.md` | 专题知识（hack-skills 导入或融合） |
-| `csv-formula-injection-test.md` | 几乎不交（已收成一行） |
-| `dangling-markup-test.md` | 几乎不交（已收成一行） |
-| `dependency-confusion-test.md` | 几乎不交（已收成一行） |
-| `deserialization-test.md` | 专题知识（hack-skills 导入或融合） |
-| `dns-rebinding-test.md` | 几乎不交（已收成一行）；SSRF 走 `ssrf-test.md` |
-| `el-injection-test.md` | 专题知识（hack-skills 导入或融合） |
-| `email-header-injection-test.md` | 几乎不交（已收成一行） |
-| `file-upload-test.md` | 文件上传（STS/列桶/分享鉴权等指针） |
-| `ghost-bits-cast-test.md` | Ghost Bits 原理+常用字+公式；逐字节两套表已砍 |
-| `graphql-test.md` | GraphQL（原有+补充） |
-| `hpp-test.md` | 几乎不交（已收成一行） |
-| `http-host-header-test.md` | 专题知识（hack-skills 导入或融合） |
-| `http-smuggling-test.md` | 请求走私（原有+补充） |
-| `http2-attacks-test.md` | 几乎不交（已收成一行）；走私走 `http-smuggling-test.md` |
-| `idor-test.md` | 越权（中文主线 + 短表指针） |
-| `info-leak-test.md` | 信息泄露 |
-| `injection-test.md` | 注入（OR+total / 邮件订阅 iframe / SSTI 探测；英文百科已砍） |
-| `insecure-scm-test.md` | 专题知识（hack-skills 导入或融合） |
-| `jndi-injection-test.md` | 专题知识（hack-skills 导入或融合） |
-| `js-reverse-guide.md` | JS 逆向 |
-| `llm-security-test.md` | **禁开越狱教材**（已收成一行）；对话工具走 `agent-tool-exec-test.md` |
-| `logic-test.md` | 业务逻辑（支付/流程 + 商家促销绑定） |
-| `oauth-jwt-test.md` | OAuth/JWT/SAML/OIDC（原有+多源补充） |
-| `open-redirect-test.md` | 专题知识（hack-skills 导入或融合） |
-| `path-traversal-lfi-test.md` | 专题知识（hack-skills 导入或融合） |
-| `prototype-pollution-test.md` | 专题知识（hack-skills 导入或融合） |
-| `race-condition-test.md` | 竞态（原有+补充） |
-| `recon-methodology.md` | 侦察方法论 |
-| `ssrf-test.md` | SSRF（IMDS 路径差 / GOPROXY / 对象存储回源） |
-| `subdomain-takeover-test.md` | 专题知识（hack-skills 导入或融合） |
-| `type-juggling-test.md` | 专题知识（hack-skills 导入或融合） |
-| `waf-bypass.md` | WAF 绕过 |
-| `websocket-test.md` | WebSocket（原有+补充） |
-| `xslt-injection-test.md` | 几乎不交（已收成一行） |
-| `xss-test.md` | XSS（中文开场 + 冷门事件 + XSS→RCE / 自定义协议） |
-| `xxe-test.md` | 专题知识（hack-skills 导入或融合） |
+| the short table | Vulnerability hunting technique index (one line / pointer; the body text stays in each module) |
+| `401-403-bypass.md` | **Forbidden to open to grind the login HTML** (already collapsed into one line); business API 401 you fire yourself on the spot |
+| `api-gateway-test.md` | API gateway |
+| `agent-tool-exec-test.md` | Real tool execution through a conversational endpoint (not jailbreak, not cloud IDE RPC) |
+| `authbypass-test.md` | Authentication bypass (password change without login / IDaaS + short table pointers; the English encyclopedia has been cut) |
+| `cache-poisoning-test.md` | Cache poisoning / cache deception (original + additions) |
+| `clickjacking-test.md` | Missing header, not written up (already collapsed into one line) |
+| `cloud-ide-codex-rce-chain.md` | Cloud IDE / Codex family: weak credentials → RPC RCE → cluster / API key chain (pointers are in the short table) |
+| `cors-test.md` | **Not hunted, do not open** (already collapsed into one line) |
+| `crlf-injection-test.md` | Almost never reported (already collapsed into one line) |
+| `csp-bypass-test.md` | Almost never reported (already collapsed into one line); XSS goes through `xss-test.md` |
+| `csrf-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `csv-formula-injection-test.md` | Almost never reported (already collapsed into one line) |
+| `dangling-markup-test.md` | Almost never reported (already collapsed into one line) |
+| `dependency-confusion-test.md` | Almost never reported (already collapsed into one line) |
+| `deserialization-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `dns-rebinding-test.md` | Almost never reported (already collapsed into one line); SSRF goes through `ssrf-test.md` |
+| `el-injection-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `email-header-injection-test.md` | Almost never reported (already collapsed into one line) |
+| `file-upload-test.md` | File upload (STS / bucket listing / share authorization pointers and the like) |
+| `ghost-bits-cast-test.md` | Ghost Bits principles + common characters + formula; the two byte-by-byte tables have been cut |
+| `graphql-test.md` | GraphQL (original + additions) |
+| `hpp-test.md` | Almost never reported (already collapsed into one line) |
+| `http-host-header-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `http-smuggling-test.md` | Request smuggling (original + additions) |
+| `http2-attacks-test.md` | Almost never reported (already collapsed into one line); smuggling goes through `http-smuggling-test.md` |
+| `idor-test.md` | Unauthorized access (Chinese main line + short table pointers) |
+| `info-leak-test.md` | Information leak |
+| `injection-test.md` | Injection (OR+total / email subscription iframe / SSTI probing; the English encyclopedia has been cut) |
+| `insecure-scm-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `jndi-injection-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `js-reverse-guide.md` | JS reverse engineering |
+| `llm-security-test.md` | **Forbidden to open as a jailbreak tutorial** (already collapsed into one line); conversational tools go through `agent-tool-exec-test.md` |
+| `logic-test.md` | Business logic (payment / flow + merchant promotion binding) |
+| `oauth-jwt-test.md` | OAuth/JWT/SAML/OIDC (original + multi-source additions) |
+| `open-redirect-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `path-traversal-lfi-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `prototype-pollution-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `race-condition-test.md` | Race condition (original + additions) |
+| `recon-methodology.md` | Reconnaissance methodology |
+| `ssrf-test.md` | SSRF (IMDS path difference / GOPROXY / object storage origin fetch) |
+| `subdomain-takeover-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `type-juggling-test.md` | Topic knowledge (imported or merged from hack-skills) |
+| `waf-bypass.md` | WAF bypass |
+| `websocket-test.md` | WebSocket (original + additions) |
+| `xslt-injection-test.md` | Almost never reported (already collapsed into one line) |
+| `xss-test.md` | XSS (Chinese opening + rare events + XSS→RCE / custom protocol) |
+| `xxe-test.md` | Topic knowledge (imported or merged from hack-skills) |
 
-**合计：48 个知识文件**（不含本 README）。SRC 报告版式不在本库：见 `~/.grok/rules/vuln-report-format.md`。定级只认 format，本库不定级。
+**Total: 48 knowledge files** (excluding this README). The official SRC report format is not in this knowledge base: see `~/.grok/rules/vuln-report-format.md`. Only the format decides the severity, this knowledge base does not set it.

@@ -1,44 +1,44 @@
 ---
 name: java-middleware-hunting
-description: Java 中间件/框架专项（Shiro/Fastjson/Log4j/Spring/Nacos/WebLogic/Jenkins/Confluence）。当指纹显示 Java 栈、要判断组件 CVE、找反序列化/Actuator 面或决定先打哪条链时调用。
+description: "Invoke this skill for Java middleware/framework work (Shiro/Fastjson/Log4j/Spring/Nacos/WebLogic/Jenkins/Confluence): when the fingerprint shows a Java stack, when a component CVE has to be judged, when looking for deserialization/Actuator surfaces, or when deciding which chain to hit first."
 tags:
   cwe: [CWE-502, CWE-94, CWE-306]
   attack: [T1190, T1059]
   class: [java, middleware, deserialization, cve]
 ---
 
-# Java 中间件专项
+# Java middleware special focus
 
-## 先指纹，再版本，再行为
+## Fingerprint first, then version, then behavior
 
-1. **指纹**：`Server`/`X-Powered-By`、错误页、Cookie（`rememberMe`）、静态资源版本、
-   favicon hash、Actuator/登录页版权。
-2. **组件与版本**：Shiro、Fastjson、Log4j2、Spring Boot、Tomcat、WebLogic、Nacos、
-   XXL-JOB、Jenkins、Confluence、GitLab。
-3. **CVE 流程**：`search_vulns` → `get_vuln` → `get_poc` → 行为验证；
-   版本区间、backport、KEV 的判定统一见 `component-vuln-intel`，本页不重复。
-4. **行为验证**：先 OOB（DNS/HTTP），再无害回显（echo 标记）；版本匹配不算漏洞。
+1. **Fingerprint**: `Server`/`X-Powered-By`, error pages, cookies (`rememberMe`), static resource versions,
+   favicon hash, Actuator/login page copyright.
+2. **Components and versions**: Shiro, Fastjson, Log4j2, Spring Boot, Tomcat, WebLogic, Nacos,
+   XXL-JOB, Jenkins, Confluence, GitLab.
+3. **CVE process**: `search_vulns` → `get_vuln` → `get_poc` → behavior verification;
+   version ranges, backports and KEV decisions all follow `component-vuln-intel`, not repeated here.
+4. **Behavior verification**: OOB (DNS/HTTP) first, then a harmless echo (echo marker); a version match is not a vulnerability.
 
-## 高频面与验证顺序
+## High-frequency surfaces and verification order
 
-| 面 | 先做什么 | 通过标准 |
+| Surface | Do this first | Pass criterion |
 |---|---|---|
-| Shiro | `rememberMe=deleteMe` 看响应 | Cookie 被 Shiro 处理 + OOB/回显 |
-| Fastjson | `@type` 探测 + OOB | OOB 命中/版本可复现 |
-| Log4j2 | header/参数/UA 注入 JNDI | 自有 OOB 收到请求 |
-| Actuator | `/actuator/env`、`/actuator/heapdump` | 匿名可读真实配置 |
-| Nacos | `/nacos/v1/auth/users` 等 | 匿名返回用户/配置 |
-| WebLogic | 控制台 + T3 握手 | 版本 + 行为验证 |
-| Jenkins | 脚本控制台/CLI | 无害 `println` 回显 |
-| Confluence | `/rest/api/`、`/setup/` | 版本/插件行为验证 |
+| Shiro | `rememberMe=deleteMe`, watch the response | The cookie is handled by Shiro + OOB/echo |
+| Fastjson | `@type` probe + OOB | OOB hit / reproducible on that version |
+| Log4j2 | inject JNDI in the header/parameter/UA | Your own OOB receives the request |
+| Actuator | `/actuator/env`, `/actuator/heapdump` | Anonymous read of the real configuration |
+| Nacos | `/nacos/v1/auth/users` and the like | Anonymous returns users/configuration |
+| WebLogic | console + T3 handshake | Version + behavior verification |
+| Jenkins | script console/CLI | Harmless `println` echo |
+| Confluence | `/rest/api/`, `/setup/` | Version/plugin behavior verification |
 
-## 误报
+## False positives
 
-- WAF 统一 403/200 登录页 → 先换路径/编码确认是不是真入口；
-- 版本号可见但厂商已 backport → 必须行为验证；
-- heapdump/env 里的凭据要记录来源与可用性（能否登录/调 API），只贴字符串不算影响。
+- A WAF uniform 403/200 login page → change the path/encoding first to confirm whether it is a real entry point;
+- The version number is visible but the vendor already backported → behavior verification is mandatory;
+- Credentials in heapdump/env must record their origin and their usability (can they log in / call the API); pasting the string alone is not an impact.
 
-## 报告口径
+## Reporting format
 
-组件 + 版本 + CVE/配置 + 验证方式（OOB/回显/双流量）+ 影响 + 修复版本/配置。
-KEV 命中标注“在野利用”；只有版本匹配的写 medium + “行为未验证”。
+Component + version + CVE/configuration + verification method (OOB/echo/dual outbound) + impact + fixed version/configuration.
+Mark a KEV hit as "exploited in the wild"; a version match alone is written as medium + "behavior not verified".

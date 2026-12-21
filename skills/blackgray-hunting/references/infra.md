@@ -1,83 +1,83 @@
-# 对抗基础设施：匿名四件套与流量对抗
+# Anti-analysis infrastructure: the four anonymity layers and traffic countermeasures
 
-> 黑产的技术底座可归纳为「匿名 IP / 匿名卡 / 匿名设备 / 匿名资金」四件套。
-> 理解这四层，才能判断「为什么打不进去」以及「从哪里能穿透」。
+> The technical base of the black market can be summarized as a four-part set: "anonymous IP / anonymous card / anonymous device / anonymous money".
+> Understanding these four layers is what lets you judge "why I cannot get in" and "where I can break through".
 
-## 1. 匿名 IP：秒拨与代理池
+## 1. Anonymous IP: second-dial and proxy pools
 
-- **原理**：利用 PPPoE 断线重连更换家庭宽带 IP；混拨可让一台机器拨遍多个城市。
-- **影响**：攻击源与正常用户共用地址池，基于 IP 的黑名单误报率高；IPv6 进一步降低溯源概率。
-- **对测试的影响**：目标侧的风控可能因「IP 信誉」直接拦截。遇到全站 403 先判断是不是
-  IP 信誉问题，而不是盲目换 payload。
-- **取证价值**：日志里的 IP 只是弱标识，必须与账号、设备、资金绑定才有意义。
+- **Principle**: use PPPoE reconnection to change the home broadband IP; mixed dialing lets one machine dial through multiple cities.
+- **Impact**: attack sources share the address pool with normal users, so IP-based blacklists have a high false-positive rate; IPv6 further lowers the probability of tracing.
+- **Impact on testing**: the target's risk control may block outright because of "IP reputation". When you hit site-wide 403s, first determine whether it is an
+  IP reputation problem instead of blindly swapping the payload.
+- **Forensic value**: the IP in the logs is only a weak identifier; it only becomes meaningful once bound to an account, a device and money.
 
-## 2. 匿名卡：猫池与接码平台
+## 2. Anonymous cards: cat pools and SMS-receiving platforms
 
-- **猫池**：多口设备批量收发短信；卡机分离、远程控制。
-- **接码平台**：号码池 + 短信回调 + 计费结算。号码—项目—卡商三元关系是其后台核心。
-- **卡源**：运营商卡、物联网卡、虚拟运营商、境外卡、云厂商隐私号。
-- **识别**：虚拟号段、物联网卡号段、同号码高频注册。
-- **取证价值**：号码 → 卡商 → 平台的分成记录是资金链的一部分。
+- **Cat pool**: multi-port devices sending and receiving SMS in bulk; card machine separated, remotely controlled.
+- **SMS-receiving platform**: number pool + SMS callback + billing and settlement. The number — project — card supplier three-way relation is the core of its admin panel.
+- **Card sources**: carrier cards, IoT cards, virtual carriers, overseas cards, cloud vendor privacy numbers.
+- **Recognition**: virtual number ranges, IoT card ranges, high-frequency registration with the same number.
+- **Forensic value**: the commission records number → card supplier → platform are part of the fund chain.
 
-## 3. 匿名设备：群控 / 云控
+## 3. Anonymous devices: cluster control / cloud control
 
-- 群控：PC 中控 + 手机模块；云控：中控上公网，设备分散化。
-- 箱控：主板集成 + 屏幕/电池裁剪 + 内存分身压成本。
-- 协议云控：脱离真机，直接发包——检测重点转向协议指纹与行为序列。
-- **对测试的影响**：设备侧通常不直接暴露在公网；能接触到的往往是**管理后台**，
-  这正是突破口之一。
+- Cluster control: PC control host + phone modules; cloud control: the control host is on the public Internet, devices are decentralized.
+- Box control: integrated motherboard + screen/battery trimming + memory cloning to cut cost.
+- Protocol-level cloud control: leaves the real device behind and sends packets directly — detection shifts to protocol fingerprints and behavior sequences.
+- **Impact on testing**: the device side is usually not exposed directly on the public Internet; what you can reach is often the **management admin panel**,
+  which is exactly one of the breakthroughs.
 
-## 4. 匿名资金：第四方支付与跑分
+## 4. Anonymous money: fourth-party payment and payment relay
 
-- 第四方支付：无牌照，聚合微信/支付宝通道再转卖，抽成约 1%–2.8%。
-- 跑分：商户 → 第四方 → 码商/代理 → 收款员个人账户，逐级归集。
-- 技术能力：多通道聚合、动态路由/权重、风控规则、代付分账、对账。
-- **对测试的影响**：支付回调、订单状态机是最常见的逻辑漏洞面，验证只用最小金额，
-  绝不制造真实资金变动。
-- **取证价值**：订单号、商户号、收款账户、链上 TXID 是资金证据的四要素。
+- Fourth-party payment: unlicensed, aggregates WeChat / Alipay channels and resells them, taking roughly 1%–2.8% commission.
+- Payment relay: merchant → fourth party → code supplier / agent → collector's personal account, aggregating tier by tier.
+- Technical capability: multi-channel aggregation, dynamic routing / weights, risk-control rules, collect-and-pay-on-behalf split settlement, reconciliation.
+- **Impact on testing**: payment callbacks and order state machines are the most common logic vulnerability surfaces; verify with the minimum amount only,
+  and never create real fund movements.
+- **Forensic value**: order number, merchant number, receiving account and on-chain TXID are the four elements of fund evidence.
 
-## 5. CDN 与真实 IP
+## 5. CDN and the real IP
 
-- 黑产常用 Cloudflare 或国内小 CDN；主站与后台可能在不同防护等级下。
-- 真实 IP 泄露渠道（按可靠性排序）：
-  1. 历史 DNS / PDNS 记录
-  2. 证书透明度日志（同证书的其他域名）
-  3. 子域名未上 CDN
-  4. 邮件头（发信服务器）
-  5. C 段旁站
-- **注意**：拿到真实 IP 不等于可以打——仍在授权范围内才可测。
+- The black market commonly uses Cloudflare or small domestic CDNs; the main site and the admin panel may sit under different protection levels.
+- Channels through which the real IP leaks (ordered by reliability):
+  1. Historical DNS / PDNS records
+  2. Certificate transparency logs (other domains with the same certificate)
+  3. Subdomains not placed behind a CDN
+  4. Mail headers (the sending mail server)
+  5. Same-C-segment neighbouring sites
+- **Note**: obtaining the real IP does not mean you may attack it — it can only be tested while inside the authorization scope.
 
-## 6. 防红 / 防封（微信域名拦截对抗）
+## 6. Anti-red / anti-ban (countermeasures against WeChat domain blocking)
 
-- 微信侧大致三层：静态黑名单 + 内容扫描 + 传播行为风控。
-- 黑产对策：分享域与落地域分离、二级域名轮换、跳板页、域名检测接口、屏蔽举报入口。
-- **主域与二级域在黑名单上不连带**，这是泛解析滥用的前提。
-- **对测试的影响**：同一套业务可能有大量「一次性域名」，测绘时要按
-  「同模板/同证书/同收款账号」聚合，而不是按域名找。
+- On the WeChat side there are roughly three layers: static blocklist + content scanning + propagation behaviour risk control.
+- Black-market countermeasures: separate the sharing domain from the landing domain, rotate second-level domains, use jump pages, domain-check interfaces, block report entries.
+- **The main domain and the second-level domain are not linked on the blocklist**, which is the premise of wildcard-resolution abuse.
+- **Impact on testing**: the same business may have a large number of "one-off domains", so aggregate during mapping by
+  "same template / same certificate / same receiving account" instead of searching by domain.
 
-## 7. 域名体系
+## 7. Domain system
 
-- 泛解析、批量轮换、短域名、备案壳公司、老域名跳板。
-- **识别**：同主域下大量随机子域、注册时间集中的批量域名。
-- **取证**：whois 历史 + PDNS + 证书日志构成时间线。
+- Wildcard resolution, bulk rotation, short domains, shell companies for filing, old domains used as jump hosts.
+- **Recognition**: many random subdomains under the same main domain, bulk domains with concentrated registration times.
+- **Forensics**: whois history + PDNS + certificate logs form the timeline.
 
-## 8. 免杀与分发
+## 8. Evasion and distribution
 
-- 马甲包（A/B 面）、加固壳、超级签/TF 签/企业签、H5/PWA 落地页。
-- **对测试的影响**：App 侧静态分析优先（哈希/签名/权限/内置地址/协议），
-  动态分析必须隔离。
+- Clone apps (side A / side B), hardened shells, super signing / TF signing / enterprise signing, H5 / PWA landing pages.
+- **Impact on testing**: prioritize static analysis on the app side (hash / signature / permissions / embedded addresses / protocols),
+  dynamic analysis must be isolated.
 
 ---
 
-## 对渗透策略的三条推论
+## Three deductions for the penetration strategy
 
-1. **不要和 CDN 硬碰**：主站防护最强，先找未上 CDN 的子域/后台/旁站。
-2. **不要按域名找同族**：按模板哈希、证书、收款账号聚合，才能找到同一批资产。
-3. **不要用 IP 做唯一标识**：秒拨让 IP 无意义，账号/设备/资金才是稳定标识。
+1. **Do not fight the CDN head-on**: the main site has the strongest protection, look first for subdomains not behind a CDN, the admin panel, or neighbouring sites.
+2. **Do not look for kin by domain**: aggregate by template hash, certificate and receiving account, only then can you find the same batch of assets.
+3. **Do not use the IP as the sole identifier**: second-dialing makes IPs meaningless, accounts / devices / money are the stable identifiers.
 
-## 来源
+## Sources
 
-- 秒拨 IP（腾讯云）：https://cloud.tencent.com/developer/article/2013313
-- 微信域名防红原理：https://blog.csdn.net/2503_92231666/article/details/148672205
-- 黑产资源层攻防（安全内参）：https://www.secrss.com/articles/14533
-- 卡商生态（安全内参）：https://www.secrss.com/articles/56050
+- Second-dial IP (Tencent Cloud): https://cloud.tencent.com/developer/article/2013313
+- Principles of WeChat domain anti-red: https://blog.csdn.net/2503_92231666/article/details/148672205
+- Attack and defence of black-market resource layers (Anquanke): https://www.secrss.com/articles/14533
+- Card supplier ecosystem (Anquanke): https://www.secrss.com/articles/56050

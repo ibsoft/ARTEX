@@ -1,3 +1,3 @@
-# dangling-markup-test（几乎不交）
+# dangling-markup-test (almost never reported)
 
-> 悬空标记抽 CSRF/token 半条链默认不写。现场 XSS 回显仍走 `xss-test.md`。
+> Dangling markup that only pulls half of a CSRF/token chain is not written up by default. XSS with a live response reflection still goes through `xss-test.md`.

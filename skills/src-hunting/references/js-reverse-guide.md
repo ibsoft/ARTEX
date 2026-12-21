@@ -1,32 +1,32 @@
-# JS 逆向配合接口挖掘指南
+# JS Reverse Engineering Guide for API Hunting
 
-> 进站强制步骤见 `dig-scope` §4.1：**不只抽 `/api/` path**。盐、密文 id 公钥、hidden/admin 路由、写死的演示号有就进清单，没有写「无」。演示号当钥匙，不是登录框字典。
+> Mandatory step on entering a site, see `dig-scope` §4.1: **do not extract only `/api/` paths**. Salt, ciphertext id public keys, hidden/admin routes, hardcoded demo accounts — if they exist put them on the list, if not write "none". Demo accounts are keys, not a login-form wordlist.
 
-## 使用场景
+## Use cases
 
-- 页面接口有加密参数，无法直接用 curl 重放
-- 需要从前端 JS 发现隐藏 API 接口
-- 需要了解签名/token 生成逻辑以构造任意请求
-- 路由表里 hidden/admin、webpack 异步 chunk、写死演示号/测试租户
+- The page's API has encrypted parameters, so it cannot be replayed directly with curl
+- Hidden API endpoints must be discovered from the front-end JS
+- The signature/token generation logic must be understood in order to construct arbitrary requests
+- hidden/admin entries in the route table, webpack async chunks, hardcoded demo accounts / test tenants
 
 ---
 
-## 流程一：接口发现
+## Workflow 1: Endpoint discovery
 
-### 1. 查看网络请求
+### 1. Inspect network requests
 
-使用 js-reverse MCP 工具（浏览器已打开目标页面时）：
+Use the js-reverse MCP tools (when the browser already has the target page open):
 
 ```
-操作: list_network_requests()
-筛选: resourceTypes=["xhr", "fetch"]
-关注: 含用户数据的接口（/user/, /api/, /order/, /account/）
+Action: list_network_requests()
+Filter: resourceTypes=["xhr", "fetch"]
+Watch: endpoints carrying user data (/user/, /api/, /order/, /account/)
 ```
 
-### 2. 从 JS 源码批量提取接口
+### 2. Batch-extract endpoints from the JS source
 
 ```javascript
-// 在 evaluate_script 中执行，提取页面所有 XHR 路径
+// Run inside evaluate_script to extract every XHR path of the page
 () => {
   const scripts = Array.from(document.querySelectorAll('script[src]'))
     .map(s => s.src);
@@ -35,88 +35,88 @@
 ```
 
 ```bash
-# 下载所有 JS 文件，grep 接口路径
+# Download all JS files, grep the endpoint paths
 for url in $(cat js_files.txt); do
   curl -s "$url" | grep -oP '"(/api/[^"]+)"' | tr -d '"'
 done | sort -u > discovered_apis.txt
 
-# 关键词搜索
+# Keyword search
 grep -E "(userId|uid|token|sign|order|payment)" discovered_apis.txt
 ```
 
-### 3. 使用 search_in_sources 搜索
+### 3. Search with search_in_sources
 
 ```
-search_in_sources("userId")          // 找用户ID相关接口
-search_in_sources("/api/")           // 找所有 API 路径
-search_in_sources("Authorization")   // 找 token 设置位置
-search_in_sources("signature")       // 找签名参数
+search_in_sources("userId")          // find user-ID related endpoints
+search_in_sources("/api/")           // find all API paths
+search_in_sources("Authorization")   // find where the token is set
+search_in_sources("signature")       // find the signature parameter
 ```
 
 ---
 
-## 流程二：加密参数分析
+## Workflow 2: Encrypted parameter analysis
 
-适用于请求中有 `sign`/`_token`/`x-sign` 等加密参数。
+For requests that carry encrypted parameters such as `sign`/`_token`/`x-sign`.
 
-### Step 1: XHR 断点定位
+### Step 1: Locate with an XHR breakpoint
 
 ```
 1. break_on_xhr("/api/target-endpoint")
-2. 在页面触发对应操作
-3. 执行暂停后: get_paused_info()
-4. 查看调用栈，找到设置加密参数的函数
+2. Trigger the matching action on the page
+3. After execution pauses: get_paused_info()
+4. Inspect the call stack and find the function that sets the encrypted parameter
 ```
 
-### Step 2: 分析调用栈
+### Step 2: Analyse the call stack
 
 ```
-get_paused_info() 返回示例:
+get_paused_info() returns something like:
   Frame 0: setRequestHeader (XMLHttpRequest)
-  Frame 1: signRequest (utils.js:342)     ← 关注这里
+  Frame 1: signRequest (utils.js:342)     ← focus here
   Frame 2: sendApiRequest (api.js:89)
   Frame 3: onClick (page.js:234)
 ```
 
-定位到 Frame 1，读取源码：
+Once you land on Frame 1, read the source:
 
 ```
 get_script_source(url="utils.js", startLine=335, endLine=355)
 ```
 
-### Step 3: 提取签名逻辑
+### Step 3: Extract the signature logic
 
-常见签名算法模式：
+Common signature algorithm patterns:
 
 ```javascript
-// 模式 1: 参数排序 + MD5
+// Pattern 1: sorted parameters + MD5
 function signRequest(params) {
   const sorted = Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&');
   return md5(sorted + SECRET_KEY);
 }
 
-// 模式 2: timestamp + nonce + HMAC
+// Pattern 2: timestamp + nonce + HMAC
 function sign(data) {
   const ts = Date.now();
   const nonce = Math.random().toString(36).substr(2);
   return hmacSha256(ts + nonce + JSON.stringify(data), APP_SECRET);
 }
 
-// 模式 3: 固定 salt 拼接
+// Pattern 3: fixed salt concatenation
 const sign = md5(userId + ':' + timestamp + ':' + SALT);
 ```
 
-### Step 4: 在浏览器中执行签名函数
+### Step 4: Run the signature function in the browser
 
 ```javascript
-// evaluate_script 直接调用页面内的签名函数
+// evaluate_script calls the signature function of the page directly
 () => {
-  // 如果函数在全局作用域
+  // if the function is in the global scope
   return window.signRequest({userId: "victim_id", action: "getInfo"});
 }
 ```
 
-### Step 5: Python 复现签名
+### Step 5: Reproduce the signature in Python
 
 ```python
 import hashlib
@@ -125,62 +125,62 @@ import time
 import random
 import string
 
-# MD5 签名复现
+# MD5 signature reproduction
 def sign_request(params: dict, secret_key: str) -> str:
     sorted_str = '&'.join(f"{k}={params[k]}" for k in sorted(params.keys()))
     return hashlib.md5((sorted_str + secret_key).encode()).hexdigest()
 
-# HMAC-SHA256 签名复现
+# HMAC-SHA256 signature reproduction
 def sign_hmac(data: str, app_secret: str) -> str:
     ts = str(int(time.time() * 1000))
     nonce = ''.join(random.choices(string.ascii_lowercase, k=8))
     msg = ts + nonce + data
     return hmac.new(app_secret.encode(), msg.encode(), hashlib.sha256).hexdigest()
 
-# 验证：Python 结果应与浏览器 JS 执行结果一致
+# Verify: the Python result must match the browser JS execution result
 ```
 
 ---
 
-## 流程三：隐藏接口发现
+## Workflow 3: Hidden endpoint discovery
 
-### 从 Webpack chunk 中提取
+### Extract from Webpack chunks
 
 ```bash
-# 找 chunk 文件
+# Find the chunk files
 curl -s "https://target.com" | grep -oP 'chunk\.[a-z0-9]+\.js'
 
-# 下载所有 chunk
+# Download all chunks
 for chunk in $(curl -s "https://target.com" | grep -oP '"/static/js/[^"]+\.js"' | tr -d '"'); do
   curl -s "https://target.com$chunk" >> all_js.txt
 done
 
-# 提取路径
+# Extract the paths
 grep -oP '"(/[a-z]+){1,5}"' all_js.txt | sort -u | grep -v node_modules
 ```
 
-### 从路由配置提取
+### Extract from the route configuration
 
 ```bash
-# Vue/React 路由配置
+# Vue/React route configuration
 grep -oP 'path:\s*["\x27][^"'\'']+' all_js.txt
 grep -oP '"route":\s*["\x27][^"'\'']+' all_js.txt
 
-# Axios 基础 URL
+# Axios base URL
 grep -oP 'baseURL:\s*["\x27][^"'\'']+' all_js.txt
 grep -oP 'BASE_API\s*=\s*["\x27][^"'\'']+' all_js.txt
 ```
 
 ---
 
-## 流程四：API 参数枚举
+## Workflow 4: API parameter enumeration
 
-发现接口后，枚举参数找越权/注入点：
+Once the endpoints are found, enumerate their parameters to look for unauthorized access / injection points:
 
 ```python
 import requests
 
-# 对发现的接口逐个测试
+# Test the discovered endpoints one by one
 discovered_apis = [
     "/api/v1/user/info",
     "/api/v1/order/list",
@@ -194,7 +194,7 @@ for api in discovered_apis:
     r = session.get(f"https://target.com{api}")
     print(f"[{r.status_code}] {api} - {len(r.text)} bytes")
     if r.status_code == 200:
-        # 记录响应中的 ID 字段，用于后续越权测试
+        # Record the ID fields in the response, used for the later unauthorized access tests
         data = r.json()
-        print(f"  响应字段: {list(data.keys()) if isinstance(data, dict) else 'array'}")
+        print(f"  response fields: {list(data.keys()) if isinstance(data, dict) else 'array'}")
 ```

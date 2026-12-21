@@ -1,3 +1,3 @@
-# crlf-injection-test（几乎不交）
+# crlf-injection-test (almost never reported)
 
-> 纯 CRLF 头注入默认不写。Host 毒重置走 `http-host-header-test.md`。Ghost Bits 邮件/走私用公式 `chr((k<<8)|T)`，见 `ghost-bits-cast-test.md`。
+> Pure CRLF header injection is not written up by default. Host poisoning reset goes through `http-host-header-test.md`. Ghost Bits email / smuggling uses the formula `chr((k<<8)|T)`, see `ghost-bits-cast-test.md`.

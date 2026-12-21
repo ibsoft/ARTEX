@@ -1,65 +1,65 @@
 ---
 name: src-acceptance
-description: 提交 SRC/客户验收前调用——按接收方视角检查漏洞是否“证据完整、危害可验证、未脱敏、可复现”，列出会被退回的缺口并给出补齐动作。
+description: Invoke this skill before submitting to SRC / customer acceptance — check from the receiver's point of view whether the vulnerability is "evidence-complete, impact verifiable, unmasked, reproducible", list the gaps that will get the report rejected, and give the actions that close them.
 tags:
   cwe: []
   attack: []
   class: [acceptance, evidence, src, quality-gate]
 ---
 
-# SRC 接收验收标准（提交前质量门）
+# SRC Acceptance Standards (the pre-submission quality gate)
 
-> 接收方只认“可复现的真实危害”。以下每条都是会被退回的硬原因，提交前逐项核对。
+> The receiver only accepts "a reproducible real impact". Each item below is a hard reason for rejection; check them one by one before submitting.
 
-## 一、必交材料（缺一退回）
+## 1. Required material (any omission gets it rejected)
 
-1. **漏洞标题**：系统 + 功能 + 缺陷 + 影响，不写“疑似/可能存在”；
-2. **目标**：完整 URL/Host/IP、端口、方法、参数；
-3. **身份与前置**：匿名/普通用户/管理员、账号、Cookie/token、网络位置；
-4. **复现步骤**：编号步骤，每步可执行；含请求原文（请求行+头+Cookie+body）；
-5. **响应证据**：状态码、关键响应头、完整响应正文或数据集；
-6. **危害证明**：读到多少条/哪些字段、写了什么测试对象并回读、权限差异、命令回显；
-7. **数据量**：≥10 条去重记录或全量/总数；只给 1 条不接收；
-8. **未脱敏**：目标数据原值；出现 `***`/`[redacted]`/`已脱敏`/打码即视为未拿到数据；
-9. **复现命令**：curl/sqlmap/nuclei/python 可直接跑，注明预期输出特征；
-10. **附件**：截图含 URL/关键字段；数据集 artifact id + sha256；流量 baseline/proof；
-11. **验证时间**；12. **修复建议**；13. **未验证范围**（如有）。
+1. **Vulnerability title**: system + function + flaw + impact, do not write "suspected/probably exists";
+2. **Target**: full URL/Host/IP, port, method, parameters;
+3. **Identity and prerequisites**: anonymous/ordinary user/administrator, account, Cookie/token, network position;
+4. **Reproduction steps**: numbered steps, each one executable; include the raw request (request line + headers + Cookie + body);
+5. **Response evidence**: status code, key response headers, full response body or the dataset;
+6. **Impact proof**: how many records were read / which fields, what test object was written and read back, the permission difference, the command output;
+7. **Data volume**: ≥10 deduplicated records or the full set / total count; only 1 record is not accepted;
+8. **Unmasked**: the original values of the target data; if `***`/`[redacted]`/`masked`/pixelation appears, it counts as not having obtained the data;
+9. **Reproduction command**: curl/sqlmap/nuclei/python that can be run directly, noting the expected output characteristics;
+10. **Attachments**: a screenshot containing the URL/key fields; the dataset artifact id + sha256; the traffic baseline/proof;
+11. **Verification time**; 12. **Fix suggestion**; 13. **Unverified scope** (if any).
 
-## 二、按等级的接收门槛
+## 2. Acceptance thresholds by severity
 
-| 等级 | 最低证据 |
+| Severity | Minimum evidence |
 |---|---|
-| critical | 未授权/低门槛 RCE 或管理员接管；批量敏感数据（≥1000 条或全量+字段+样本）；资金/订单篡改可回读；命令回显 + 权限级别 |
-| high | 越权读他人敏感数据（≥10 条或全量）、任意文件读/写证明、受限命令执行、后台管理员权限；两个身份对照 |
-| medium | 需前置条件的越权/注入、含敏感字段的信息泄露、存储 XSS 影响管理员；有原始请求/响应 |
-| low | 轻微信息泄露/配置问题；有可复现请求与影响说明 |
+| critical | Unauthorized / low-threshold RCE or administrator takeover; bulk sensitive data (≥1000 records or the full set + fields + sample); fund/order tampering that can be read back; command output + permission level |
+| high | Unauthorized read of another user's sensitive data (≥10 records or the full set), arbitrary file read/write proof, restricted command execution, backend administrator privilege; a two-identity comparison |
+| medium | Unauthorized access / injection requiring prerequisites, information leakage containing sensitive fields, stored XSS affecting an administrator; the raw request/response is present |
+| low | Minor information leakage / configuration issue; a reproducible request and an impact statement |
 
-## 三、直接退回项（红线）
+## 3. Immediate rejection items (red lines)
 
-- 只有版本/banner/CVE 匹配，没有行为验证；
-- 只有 1 条记录/1 张截图，没有总数/字段；
-- 证据被 `***`、`[redacted]`、打码、覆写；
-- 没有原始请求/响应，只有“返回成功/存在漏洞”的文字；
-- 越权类只有一个身份，没有权限矩阵；
-- 写类没有自建测试对象/回读/清理，或碰了生产数据；
-- 复现命令跑不通或与实际证据不一致；
-- 把“疑似/可能/理论上”写成已确认；
-- 报告内容与 finding 证据/流量对不上。
+- Only a version/banner/CVE match, without behavioural verification;
+- Only 1 record / 1 screenshot, without the total count / fields;
+- The evidence is overwritten by `***`, `[redacted]`, pixelation;
+- No raw request/response, only the text "returned success / the vulnerability exists";
+- An unauthorized access class with only one identity and no permission matrix;
+- A write class without a self-created test object / read-back / cleanup, or one that touched production data;
+- The reproduction command does not run or is inconsistent with the actual evidence;
+- Writing "suspected/probably/theoretically" as confirmed;
+- The report content does not match the finding evidence / traffic.
 
-## 四、补齐动作（按缺口）
+## 4. Closing actions (by gap)
 
-- 缺数据量 → 分页/时间窗/导出接口取全量，统计总数与字段，保存原始响应；
-- 缺权限 → 用匿名/A/B/管理员四个身份对同一接口做矩阵；
-- 缺写证明 → 建唯一 marker 测试对象，写入后回读，记录前后值并清理；
-- 缺命令执行 → 用 `id`/`whoami`/`hostname` + 读敏感文件前几行证明权限；
-- 缺复现 → 把实际执行的命令原样贴出，标注预期输出；
-- 缺附件 → `save_evidence` 登记数据集/截图，记录 sha256 与 artifact id；
-- 缺流量 → `traffic_refs` 绑定 baseline 与 proof。
+- Missing data volume → use pagination / a time window / the export interface to get the full set, count the total and the fields, save the raw response;
+- Missing permission → run a matrix on the same interface with the four identities anonymous/A/B/administrator;
+- Missing write proof → create a unique marker test object, read it back after writing, record the before/after values and clean up;
+- Missing command execution → prove the privilege with `id`/`whoami`/`hostname` + reading the first few lines of a sensitive file;
+- Missing reproduction → paste the command that was actually executed verbatim and mark the expected output;
+- Missing attachments → register the dataset/screenshot with `save_evidence`, record the sha256 and the artifact id;
+- Missing traffic → bind the baseline and the proof with `traffic_refs`.
 
-## 五、提交前自检
+## 5. Pre-submission self-check
 
-- [ ] `evidence_check` 返回 `src_ready=true`，或 missing 已逐条解释
-- [ ] 每条漏洞都有“原始请求/响应 + 复现命令 + 危害证明”
-- [ ] 数据类有总数/字段/未脱敏样本；越权类有身份矩阵；写类有回读
-- [ ] 报告与 finding 证据、traffic、artifact 一致
-- [ ] 未验证范围如实写明，没有把未做写成已确认
+- [ ] `evidence_check` returns `src_ready=true`, or the missing items have been explained one by one
+- [ ] Every vulnerability has "raw request/response + reproduction command + impact proof"
+- [ ] Data classes have the total count / fields / unmasked sample; unauthorized access classes have the identity matrix; write classes have the read-back
+- [ ] The report is consistent with the finding evidence, the traffic and the artifact
+- [ ] The unverified scope is stated truthfully, nothing untested is written as confirmed

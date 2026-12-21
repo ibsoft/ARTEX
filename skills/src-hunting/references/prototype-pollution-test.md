@@ -1,9 +1,9 @@
-> 短表「PP 打到模板 RCE」在后半「来源专题：prototype-pollution-advanced」下，用标题搜即可。主场是 Node 深合并；别的栈 JSON 也能合就仍可探一枪，gadget 对不上丢掉，不是禁打。
+> The short table entry "PP to template RCE" is under the second half "Source topic: prototype-pollution-advanced", just search by title. The main ground is the Node deep merge; if JSON can be merged on another stack you can still probe one shot, drop it when the gadget does not match, it is not forbidden.
 
 # prototype-pollution
 
 
-# 来源专题：prototype-pollution
+# Source topic: prototype-pollution
 
 # Prototype Pollution
 
@@ -178,25 +178,25 @@ Prioritize use on **authorized** targets; automated tools can cause side effects
 ---
 
 
-# 来源专题：prototype-pollution-advanced
+# Source topic: prototype-pollution-advanced
 
 # Prototype Pollution Advanced — RCE & Gadget Exploitation
 
-### PP 打到模板 RCE（短表有指针）
+### PP to template RCE (there is a short table pointer)
 
-认：Node / Express；JSON 或 query 能把 `__proto__` / `constructor.prototype` 写进去（先用 `{"__proto__":{"pptest123":"1"}}`，干净请求还看得到副作用）；后面有 `res.render`、EJS、Pug、Handlebars，或会 `child_process.spawn`。
+Recognise: Node / Express; JSON or query can write into `__proto__` / `constructor.prototype` (start with `{"__proto__":{"pptest123":"1"}}`, a clean request still shows the side effect); there is a `res.render`, EJS, Pug, Handlebars behind it, or something that calls `child_process.spawn`.
 
-打：
+Attack:
 
-1. 污染通了再打 gadget，不要一上来喷 RCE 串。
-2. EJS：`outputFunctionName` 注入；Pug：`block.type` + `val`；拦 `__proto__` 就换 `constructor.prototype`。
-3. 没有模板再试 `shell` + `NODE_OPTIONS`。命令用 `echo 标记 && id`，不要反弹。
+1. Once the pollution works, then attack the gadget, do not spray RCE strings right away.
+2. EJS: inject `outputFunctionName`; Pug: `block.type` + `val`; if `__proto__` is blocked, switch to `constructor.prototype`.
+3. Without a template, try `shell` + `NODE_OPTIONS`. Use `echo MARKER && id` for the command, do not use a reverse shell.
 
-算成：下一次模板渲染或 spawn 后，回包/日志出现指定标记或 `uid=`。只污染成功、命令没跑 → 还没成。
+Counts as confirmed: after the next template render or spawn, the response / log contains the given marker or `uid=`. Pollution succeeded but the command did not run → not confirmed yet.
 
-假点：只能改前端展示；没有模板/spawn gadget；污染一请求就没了、下一次 render 不跟。单站没中不删短表这行。Node 深合并优先开 gadget；别的栈合得进也可以探，对不上丢掉。
+False positives: only the frontend display can be changed; no template / spawn gadget; the pollution is gone after one request and the next render does not carry it. Not hitting it on a single site does not mean deleting this short table row. For the Node deep merge open the gadget first; another stack that can be merged can also be probed, drop it when it does not match.
 
-gadget 表和 payload 见下面英文段 + 附件 KNOWN_GADGETS。
+The gadget table and the payloads are in the English section below + the appendix KNOWN_GADGETS.
 
 ## 1. SERVER-SIDE PP → RCE
 
@@ -519,7 +519,7 @@ Confirmed prototype pollution?
 ---
 
 
-## 附件：KNOWN_GADGETS
+## Appendix: KNOWN_GADGETS
 
 # Prototype Pollution — Known Gadgets Reference
 

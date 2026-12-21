@@ -1,3 +1,3 @@
-# llm-security-test（禁开越狱教材）
+# llm-security-test (jailbreak tutorial, do not open)
 
-> **SRC 开场勿开本篇。** 只越狱聊天、没有工具/数据/SSRF 闭环 → 默认不写。对话口工具真执行见 `agent-tool-exec-test.md`。未授权读助手历史见 `idor-test.md`「助手历史未授权读他人任务」。
+> **Do not open this file at the start of an SRC engagement.** Jailbreaking chat only, with no tool / data / SSRF closed loop → not written up by default. Real tool execution through a conversation endpoint is in `agent-tool-exec-test.md`. Unauthorized reading of assistant history is in `idor-test.md` "Assistant history, unauthorized read of another user's task".

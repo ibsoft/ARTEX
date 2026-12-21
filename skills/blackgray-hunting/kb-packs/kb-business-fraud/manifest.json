@@ -1,9 +1,9 @@
 {
   "id": "kb-business-fraud",
-  "name": "业务欺诈与平台滥用测试条目",
+  "name": "Business fraud and platform abuse testing entries",
   "version": "1.0.0",
   "schema": 1,
-  "license": "CC0-1.0（自写条目；参考来源仅链接）",
+  "license": "CC0-1.0 (self-written entries; reference sources are links only)",
   "review_status": "approved",
   "sources": [
     "https://owasp.org/www-project-web-security-testing-guide/",
@@ -15,5 +15,5 @@
     "https://github.com/zhengpeitao/risk-hub"
   ],
   "entry_count": 22,
-  "sha256": "647282a310c40dd527af35ce617db6dac0e24f9cd953df2fa3857ce111fde2d3"
+  "sha256": "b7c76fd195e6f11607ef3d0e6d66c96cabe37d28aac332fc9dc4aa2c8e9e8e47"
 }

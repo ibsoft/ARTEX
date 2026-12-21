@@ -1,3 +1,3 @@
-# dependency-confusion-test（几乎不交）
+# dependency-confusion-test (almost never reported)
 
-> 依赖混淆默认不写。供应链/内部包名现场认到再打，不靠本篇教材。
+> Dependency confusion is not written up by default. Only attack a supply chain / internal package name once you have identified it on the spot, do not rely on this tutorial.

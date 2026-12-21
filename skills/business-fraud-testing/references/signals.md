@@ -1,96 +1,96 @@
-# 业务风控信号与控制点（测试对照）
+# Business risk-control signals and control points (test cross-reference)
 
-> 读法：先找业务场景对应的信号，再看测试项是否覆盖；信号不是“有就安全”，
-> 要看阈值、组合、人工复核与误伤成本。
+> How to read: first find the signals that correspond to the business scenario, then check whether the test items cover them; a signal does not mean "present = safe",
+> you have to look at the thresholds, the combinations, manual review and the cost of false positives.
 
-## 1. 账号/注册
+## 1. Account / registration
 
-| 信号 | 说明 | 对应测试 |
+| Signal | Description | Corresponding test |
 |---|---|---|
-| 手机号号段/归属/运营商 | 物联网卡、虚拟号、境外号、短时间大量注册 | 新人资格复用、批量注册 |
-| 手机号—设备—支付工具关联 | 同资源多账号 | 邀请自邀、账号农场 |
-| 注册时间聚集 | 短时间同模板资料、同 IP 段 | 批量注册、真人众包 |
-| 资料模板化 | 昵称/头像/地址/生日重复或生成式 | 账号农场、刷量 |
-| 登录地/设备跳变 | 短时间跨地域、设备更换 | 账号接管、账号交易 |
-| 验证码行为 | 获取频次、失败率、复用、跨项目 | 验证码复用/并发 |
-| 找回/换绑频次 | 重置后立即提现/改支付 | 账号接管 |
+| Phone number prefix / attribution / carrier | IoT cards, virtual numbers, overseas numbers, mass registration within a short time | Newcomer eligibility reuse, bulk registration |
+| Phone number — device — payment instrument linkage | Multiple accounts on the same resource | Self-invitation, account farms |
+| Clustering of registration times | Same templated profile in a short time, same IP range | Bulk registration, real-person crowdsourcing |
+| Templated profiles | Repeated or generated nickname / avatar / address / birthday | Account farms, volume brushing |
+| Login location / device jumps | Cross-region in a short time, device replacement | Account takeover, account trading |
+| Captcha behavior | Request frequency, failure rate, reuse, cross-project use | Captcha reuse / concurrency |
+| Recovery / rebinding frequency | Immediate withdrawal / payment change after a reset | Account takeover |
 
-**控制点**：注册频控、号码风险库、设备指纹、实名/活体、人工审核。
-**误报**：校园/企业 NAT、家庭共享设备、运营商号段误标。
+**Control points**: registration rate limiting, number risk database, device fingerprint, real-name / liveness, manual review.
+**False positives**: campus / corporate NAT, shared household devices, carrier prefix mislabeling.
 
-## 2. 营销/权益
+## 2. Marketing / entitlements
 
-| 信号 | 说明 | 对应测试 |
+| Signal | Description | Corresponding test |
 |---|---|---|
-| 领取频次/设备聚集 | 同设备/同 IP/同支付多账号领券 | 优惠券叠加、限购 |
-| 资格唯一性 | 手机号/设备/实名/支付工具是否只算一次 | 新人礼、邀请 |
-| 领取→消费时延 | 领完立即下单/转卖/退款 | 套利、代下 |
-| 退款/取消行为 | 凑单后取消、部分退款、退赠品 | 满减套利 |
-| 券/积分流转 | 转赠、合并、提现、跨账号 | 积分刷取 |
-| 任务完成序列 | 签到/浏览/分享过于规整 | 脚本化刷取 |
+| Claim frequency / device clustering | Multiple accounts on the same device / same IP / same payment claim coupons | Coupon stacking, purchase limits |
+| Uniqueness of eligibility | Whether the phone number / device / real name / payment instrument counts only once | Newcomer gift, invitation |
+| Claim → consumption delay | Ordering / reselling / refunding immediately after claiming | Arbitrage, proxy ordering |
+| Refund / cancellation behavior | Cancelling after topping up, partial refund, refunding the free gift | Spend-threshold arbitrage |
+| Coupon / points flow | Transfer, merge, cashout, cross-account | Points farming |
+| Task completion sequence | Check-in / browsing / sharing too regular | Scripted farming |
 
-**控制点**：资格唯一键、活动规则引擎、领取/核销频控、退款回收、人工抽检。
-**误报**：正常用户凑单/退货；活动规则允许的重复参与。
+**Control points**: eligibility unique key, campaign rule engine, claim / redemption rate limiting, refund recovery, manual spot checks.
+**False positives**: a normal user topping up / returning goods; repeated participation allowed by the campaign rules.
 
-## 3. 交易/支付/退款
+## 3. Transaction / payment / refund
 
-| 信号 | 说明 | 对应测试 |
+| Signal | Description | Corresponding test |
 |---|---|---|
-| 金额/币种/精度异常 | 负数、0、超大值、分/元混用 | 参数篡改 |
-| 优惠分摊异常 | 分摊为 0、退款后权益不回收 | 退款分摊 |
-| 回调重复/乱序 | 同订单多次成功、状态回退 | 回调幂等 |
-| 余额/库存并发 | 负余额、超卖、重复扣减 | 双花/秒杀 |
-| 退款率/拒付率聚集 | 同地址/设备/商品/支付工具 | 拒付、恶意退款 |
-| 收货地址/支付工具复用 | 多账号同地址/同卡 | 团伙套利 |
+| Amount / currency / precision anomaly | Negative numbers, 0, oversized values, mixing cent / yuan | Parameter tampering |
+| Discount allocation anomaly | Allocation of 0, the entitlement is not recovered after a refund | Refund allocation |
+| Duplicate / out-of-order callbacks | Multiple successes for the same order, state rollback | Callback idempotency |
+| Balance / stock concurrency | Negative balance, overselling, duplicate deduction | Double spend / flash sale |
+| Clustering of refund / chargeback rates | Same address / device / product / payment instrument | Chargebacks, malicious refunds |
+| Reuse of shipping address / payment instrument | Multiple accounts on the same address / same card | Gang arbitrage |
 
-**控制点**：服务端重算、幂等键、分布式锁/唯一约束、退款分摊、黑名单/额度。
-**误报**：测试环境未接支付；正常促销/退货；支付厂商延迟。
+**Control points**: server-side recomputation, idempotency key, distributed lock / unique constraint, refund allocation, blacklist / quota.
+**False positives**: the test environment has no payment wired up; legitimate promotions / returns; payment vendor delays.
 
-## 4. 内容/评价/举报
+## 4. Content / review / report
 
-| 信号 | 说明 | 对应测试 |
+| Signal | Description | Corresponding test |
 |---|---|---|
-| 评价与订单绑定 | 无订单/未收货仍可评价返利 | 评价返利 |
-| 内容重复/生成式 | 同图/同文/模板化、AI 生成 | AI 晒单 |
-| 评价—退款时点 | 返利后立即退款 | 套利 |
-| 投票/评分聚集 | 同设备/同 IP/短时间批量 | 刷榜 |
-| 举报频次/命中率 | 少量账号集中举报同一对象 | 恶意举报 |
-| 举报证据质量 | 合成/重复/无关材料 | 投诉洪水 |
+| Review-to-order binding | Cashback on a review without an order / without receipt | Review cashback |
+| Duplicate / generated content | Same image / same text / templated, AI-generated | AI order posts |
+| Review → refund timing | Immediate refund after the cashback | Arbitrage |
+| Clustering of votes / ratings | Same device / same IP / bulk in a short time | Leaderboard brushing |
+| Report frequency / hit rate | A few accounts reporting the same target in a concentrated way | Malicious reports |
+| Quality of report evidence | Synthetic / duplicate / irrelevant materials | Complaint flooding |
 
-**控制点**：订单绑定、内容去重/多模态审核、频控、举报信誉、人工复核。
-**误报**：真实用户集中投诉；正常促销评价。
+**Control points**: order binding, content deduplication / multimodal review, rate limiting, reporter reputation, manual re-review.
+**False positives**: concentrated complaints by real users; legitimate promotional reviews.
 
-## 5. KYC/身份
+## 5. KYC / identity
 
-| 信号 | 说明 | 对应测试 |
+| Signal | Description | Corresponding test |
 |---|---|---|
-| 证件唯一性 | 同证件多账号、证件号复用 | 材料复用 |
-| 证件/人脸/本人一致 | 证件照与活体不一致、翻拍/合成 | 活体测试 |
-| 材料重复 | 同一图片/文件哈希跨账号 | 合成身份 |
-| 设备/环境异常 | 模拟器、云手机、虚拟摄像头、时区/语言不一致 | 设备农场 |
-| 核验重试 | 无限重试、结果跨账号复用 | 活体/核验绕过 |
-| 提现前补验 | 小额通过、大额提现才核身 | 分层 KYC |
+| Uniqueness of documents | The same document on multiple accounts, document number reuse | Material reuse |
+| Document / face / person consistency | The document photo does not match the liveness, re-photographed / synthesized | Liveness test |
+| Duplicate materials | The same image / file hash across accounts | Synthetic identity |
+| Device / environment anomaly | Emulator, cloud phone, virtual camera, inconsistent time zone / language | Device farm |
+| Verification retries | Unlimited retries, results reused across accounts | Liveness / verification bypass |
+| Additional verification before withdrawal | Small amounts pass, identity is only checked for large withdrawals | Tiered KYC |
 
-**控制点**：证件唯一索引、三方核验、活体+设备风险、重试上限、提现前复核。
-**误报**：证件照质量差、光线/网络导致失败；三方服务误拒。
+**Control points**: document uniqueness index, third-party verification, liveness + device risk, retry cap, re-review before withdrawal.
+**False positives**: poor document photo quality, failures caused by lighting / network; third-party service false rejections.
 
-## 6. 团伙/变现（只读）
+## 6. Gangs / monetization (read-only)
 
-| 信号 | 说明 | 对应测试 |
+| Signal | Description | Corresponding test |
 |---|---|---|
-| 多级收款/快进快出 | 同一订单多账户拆分、夜间集中 | 跑分/水房 |
-| 商户号/收款账户复用 | 多店铺/多账号同收款 | 团伙关联 |
-| 点击/转化异常 | 同设备/IP 批量点击、转化率异常 | 流量欺诈 |
-| 返佣自邀 | 邀请关系闭环、佣金立即提现 | 返佣套利 |
-| 设备/地址/支付图谱 | 多账号共享资源 | 账号农场 |
+| Multi-level collection / fast in and fast out | Splitting one order across multiple accounts, night-time concentration | Money running / water rooms |
+| Reuse of merchant id / collection account | Multiple stores / accounts with the same collection account | Gang linkage |
+| Click / conversion anomaly | Bulk clicks on the same device / IP, abnormal conversion rate | Traffic fraud |
+| Cashback self-invitation | Closed-loop invitation relations, commission cashed out immediately | Cashback arbitrage |
+| Device / address / payment graph | Multiple accounts sharing resources | Account farms |
 
-**控制点**：资金图谱、商户/账户黑名单、结算延迟、人工审核、只读取证。
+**Control points**: fund graph, merchant / account blacklist, settlement delay, manual review, read-only forensics.
 
-## 7. 信号组合与误伤
+## 7. Signal combinations and false-positive damage
 
-- 单信号阈值容易误伤：设备共享、校园网、家庭地址、促销期流量都会抬高频次。
-- 优先用**组合信号**：设备+支付+地址+行为序列，而不是单 IP/单手机号。
-- 风控动作分层：提示 → 验证码/二次验证 → 限权 → 人工审核 → 冻结；
-  测试报告要写清“触发了哪一层”，不要只写“被拦截”。
-- 误伤成本：拦截真实用户的损失可能高于放过少量黑灰产；测试建议要给出
-  阈值/人工复核/白名单等降误伤方案。
+- A single signal with a threshold easily causes false positives: shared devices, campus networks, household addresses and traffic during promotions all raise the frequency.
+- Prefer **combined signals**: device + payment + address + behavior sequence, instead of a single IP / single phone number.
+- Risk-control actions are tiered: prompt → captcha / second verification → restricted rights → manual review → freeze;
+  the test report must state "which layer was triggered", not just "it was blocked".
+- Cost of false positives: the loss from blocking real users may exceed the loss from letting a few black/gray operators through; the test recommendation must give
+  schemes that reduce false positives, such as thresholds / manual review / allowlists.

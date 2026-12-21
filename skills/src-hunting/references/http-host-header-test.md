@@ -1,4 +1,4 @@
-> 短表「Host 毒重置信」在 §2 下，用标题搜即可。有重置/激活口就打 Host / XFH（`dig-scope` §4.2.2），不必先看见邮件长什么样。没这类口，不要拿随机页空改 Host 来勾表。
+> The short table entry "Host poisoning, high confidence" is under §2, just search by title. If there is a reset / activation endpoint, hit Host / XFH (`dig-scope` §4.2.2); there is no need to see what the email looks like first. Without such an endpoint, do not change the Host on random pages just to tick the table.
 
 # http-host-header
 
@@ -22,21 +22,21 @@ The Host header is used by web applications and infrastructure for:
 
 ## 2. PASSWORD RESET POISONING
 
-### Host 毒重置信（短表有指针）
+### Host Poisoning, High Confidence (the short table points here)
 
-认：清单有重置 / 激活 / 邀请发信口（`dig-scope` §4.2.2）。不必先看见邮件里是不是用 Host 拼的。
+Recognize: the checklist has a reset / activation / invitation email endpoint (`dig-scope` §4.2.2). You do not need to see first whether the email is built with the Host.
 
-打：
+Attack:
 
-1. 对自己的号走一遍重置，看信里链接用的是不是请求里的 Host。
-2. 再打一次，把 `Host` 改成协作域名。被 400/403 拦了，**Host 保持原站**，只加 `X-Forwarded-Host: 协作域`（很多框架只验 Host、拼链却吃 XFH）。
-3. 还可试 `Host: 原站.协作域`、`Host: 原站:@协作域`、请求行绝对 URI。
+1. Run the reset once with your own account and see whether the link in the email uses the Host from the request.
+2. Attack again and change `Host` to the collaborator domain. If you are blocked with 400/403, **keep Host as the original site** and only add `X-Forwarded-Host: collaborator domain` (many frameworks only validate Host but use XFH when building the link).
+3. You can also try `Host: original-site.collaborator-domain`, `Host: original-site:@collaborator-domain`, and an absolute URI in the request line.
 
-算成：协作域收到带 token 的重置/激活链，拿到 token 能在**原站**换别人的密。只反射 Host、邮件不跟 → 没成。
+Count it as a hit when: the collaborator domain receives a reset / activation link carrying the token, and with that token you can change someone else's password on the **original site**. If the Host is only reflected and the email does not follow → it did not work.
 
-假点：信里仍是原站；token 绑死本机会话点不开；只改了展示域名、点开还要原站验证码。单站没中不删短表这行。有重置口仍打 Host/XFH，不必先看到信。没这类口才不用拿随机页改 Host。
+False positives: the email still shows the original site; the token is bound to the local session and the link does not open; only the display domain was changed and opening the link still needs the original site's verification code. If it does not work on a single site, do not delete this line of the short table. If there is a reset endpoint, still hit Host/XFH, there is no need to see the email first. Only when there is no such endpoint do you skip changing the Host on random pages.
 
-OAuth 变体：未登录授权地址口（`GetAuthorizationUrl` 一类）回包用 Host 拼 `redirect_uri`。改 Host 后打开官方身份页，仍 200 且 URL 里回调是外域 → 算成（登完码落到外域）。身份页拒外域 → 假点。XFH 本站无效也试。
+OAuth variant: an unauthenticated authorization URL endpoint (something like `GetAuthorizationUrl`) builds the `redirect_uri` in the response with the Host. After changing the Host, open the official identity page; if it is still 200 and the callback in the URL is an off-site domain → count it as a hit (after logging in the code lands on the off-site domain). If the identity page rejects the off-site domain → false positive. XFH is also worth trying on the site itself.
 
 
 The most common and impactful Host header attack.

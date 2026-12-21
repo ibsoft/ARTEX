@@ -1,38 +1,38 @@
-# 原生与打包产物深挖速查（rea 翻译版）
+# Native and packaged artifacts deep-dive quick reference (rea translation)
 
-> 翻译并浓缩自 morluto/rea（MIT License）`reverse-engineer-anything` 技能的
-> `references/native-and-artifacts.md`（上游提交 eac728f39d5daa45654ba29363b13fe45a383973），
-> 已把 rea MCP 工具名映射为平台可用的 Bash/宿主工具。原文镜像见 `references/upstream/`。
+> Translated and condensed from the `reverse-engineer-anything` skill of morluto/rea (MIT License),
+> `references/native-and-artifacts.md` (upstream commit eac728f39d5daa45654ba29363b13fe45a383973);
+> the rea MCP tool names have been mapped to the Bash/host tools available on the platform. The source mirror is in `references/upstream/`.
 
-## 0. 通用纪律
+## 0. General discipline
 
-- 每个样本先定 **SHA-256 身份**（`sha256sum` → `save_evidence`）；后续所有结论都挂这个身份，
-  换文件/重打包后身份变了，旧结论不得混用。
-- **摘要优先**：大二进制先拿「文件头 + 段表 + 导入导出摘要」，聚焦时再取单函数/字节区间；
-  不要一次摊开整个反汇编。
-- 静态结论 ≠ 运行事实：本文件全部是静态手法；「运行时是否真走到」是
-  `rea-app-behavior-analysis` 的职责，静态侧只写候选。
+- For every sample, first fix its **SHA-256 identity** (`sha256sum` → `save_evidence`); all later conclusions hang on this identity,
+  and when the file is swapped or repackaged the identity changes — old conclusions must not be mixed in.
+- **Summary first**: for a large binary, first get "the file header + the section table + the import/export summary", and only take single functions/byte ranges when focusing;
+  do not lay out the whole disassembly at once.
+- A static conclusion ≠ a runtime fact: everything in this file is a static technique; "whether it is really reached at runtime" is
+  the job of `rea-app-behavior-analysis`, and the static side only writes candidates.
 
-## 1. 按格式路由（快速表）
+## 1. Route by format (quick table)
 
-| 目标 | 首选工具链 | 要点 |
+| Target | Preferred toolchain | Key points |
 |---|---|---|
-| ELF（Linux 二进制/.so） | `readelf -hW/-SW/-lW`、`objdump -d -M intel` | 看 `init_array`（main 之前跑什么）、PLT/GOT、`-z` 段权限 |
-| PE（Windows exe/dll） | `objdump -x` 或 pefile 脚本 | 导入表、TLS 回调、覆盖层（overlay：`certutil -dump` 或按节表尾部算偏移）、Authenticode |
-| Mach-O | `lipo -thin` 后 `otool -l/-tv` | 通用二进制先 thin；LC_* 与 `__objc` 段 |
-| 固件/ESP | `binwalk -e`、`unblob` | ESP 看 `0xE9` magic；解出文件系统再逐层递归 |
-| Go 二进制 | `go version -m target.bin`；readelf 找 `go.buildinfo` | 符号表自带函数名（非 strip 时）；字符串是 `(ptr,len)` 无 NUL |
-| Rust | `readelf -S` 找 `.dep-v0` 段（cargo-auditable） | 依赖清单可用于 CVE 匹配（→ `search_vulns`） |
-| .NET NativeAOT | 按原生 PE/ELF 走，元数据另查 | 伪代码可能可用；元数据恢复受限，参考 upstream 原文 NativeAOT 节 |
-| PyInstaller | pyinstxtractor 思路解 CArchive | bootloader 只是壳，应用层在 CArchive 里 |
-| Bun 单文件 | 模块图是应用层 | 抽取内嵌 JS 后走 js_audit |
-| Deno 单文件 | 内嵌 vfs 是应用层 | 抽出文件与兼容 JS 再分析；env 值与 CA 字节按计数/长度记录，不跑程序 |
-| IL2CPP | `global-metadata.dat` + 配对二进制 | 恢复类/方法名后再进反汇编 |
-| 内核模块 (.ko) | `modinfo`、`readelf` | 版本与 `CONFIG_*` 一起记录 |
-| 崩溃转储 core | gdb `-batch -ex bt` 载入回放 | 历史 PID 不选活进程；`.ips` 用符号化工具 |
-| 证书/签名类 | `osslsigncode`/`codesign`/`apksigner` | 只取身份与完整性事实，不下「可信」结论 |
+| ELF (Linux binary/.so) | `readelf -hW/-SW/-lW`, `objdump -d -M intel` | Look at `init_array` (what runs before main), PLT/GOT, the `-z` section permissions |
+| PE (Windows exe/dll) | `objdump -x` or a pefile script | Import table, TLS callbacks, overlay (overlay: `certutil -dump` or compute the offset from the end of the section table), Authenticode |
+| Mach-O | `lipo -thin` then `otool -l/-tv` | Thin the universal binary first; LC_* and the `__objc` section |
+| Firmware/ESP | `binwalk -e`, `unblob` | ESP looks at the `0xE9` magic; unpack the filesystem, then recurse layer by layer |
+| Go binary | `go version -m target.bin`; readelf to find `go.buildinfo` | The symbol table carries the function names (when not stripped); the strings are `(ptr,len)` with no NUL |
+| Rust | `readelf -S` to find the `.dep-v0` section (cargo-auditable) | The dependency list can be used for CVE matching (→ `search_vulns`) |
+| .NET NativeAOT | Go the native PE/ELF way, look up the metadata separately | Pseudocode may be available; metadata recovery is limited, refer to the NativeAOT section of the upstream source |
+| PyInstaller | Unpack the CArchive the pyinstxtractor way | The bootloader is only the shell, the application layer is inside the CArchive |
+| Bun single file | The module graph is the application layer | Extract the embedded JS, then go through js_audit |
+| Deno single file | The embedded vfs is the application layer | Extract the files and the compatible JS, then analyze; record the env values and CA bytes by count/length, do not run the program |
+| IL2CPP | `global-metadata.dat` + the paired binary | Recover the class/method names first, then go into the disassembly |
+| Kernel module (.ko) | `modinfo`, `readelf` | Record the version together with the `CONFIG_*` |
+| Crash dump core | Load and replay it in gdb with `-batch -ex bt` | Do not pick a live process for a historical PID; use a symbolication tool for `.ips` |
+| Certificate/signature kind | `osslsigncode`/`codesign`/`apksigner` | Only take the identity and integrity facts, do not draw a "trusted" conclusion |
 
-## 2. 加固检查（`inspect_binary_hardening` 等价）
+## 2. Hardening check (equivalent to `inspect_binary_hardening`)
 
 ```bash
 checksec --file=target.bin
@@ -40,37 +40,37 @@ readelf -lW target.bin | grep -E 'GNU_STACK|GNU_RELRO'   # NX / RELRO
 readelf -hW target.bin | grep Type                        # PIE
 ```
 
-产出「缓解开/关清单」→ 弱缓解（如栈可执行、无 RELRO）是 finding 素材（带原始输出证据）。
+Output a "mitigations on/off list" → weak mitigations (e.g. executable stack, no RELRO) are finding material (with the raw output as evidence).
 
-## 3. 元数据与符号恢复
+## 3. Metadata and symbol recovery
 
-- **Go**：`go version -m`（编译版本、模块版本、构建设置）；`include_string_literals` 思路 =
-  read-only 段里找字对齐 `(ptr,len)` UTF-8 串（`strings -n8 -el` 或 `r2 /az`）。
-- **Rust**：cargo-auditable 依赖清单 → 生成 CycloneDX 思路 → 直接 `search_vulns`。
-- **Maven/Gradle 元数据**：pom.xml / .module 里的依赖版本 → CVE 匹配。
-- **PE 证书/导入/加载配置**：分别记录，不推断「签名=可信」。
-- **导出表**：`objdump -T`（ELF）/ `dumpbin /exports` 思路（PE）——API 面清单。
+- **Go**: `go version -m` (build version, module versions, build settings); the `include_string_literals` way of thinking =
+  find word-aligned `(ptr,len)` UTF-8 strings in the read-only section (`strings -n8 -el` or `r2 /az`).
+- **Rust**: cargo-auditable dependency list → the CycloneDX way of thinking → straight to `search_vulns`.
+- **Maven/Gradle metadata**: the dependency versions in pom.xml / .module → CVE matching.
+- **PE certificate/import/load config**: record them separately, do not infer "signed = trustworthy".
+- **Export table**: `objdump -T` (ELF) / the `dumpbin /exports` way of thinking (PE) — a list of the API surface.
 
-## 4. 聚焦反汇编（只回答当前问题）
+## 4. Focused disassembly (answer only the current question)
 
-1. 函数列表：`r2 -A target.bin -c 'afl'` 或 `nm`；
-2. 定位入口/回调：main、init_array、导出函数、事件回调（GUI 消息表）；
-3. 交叉引用：`axt <addr>`（r2）或 Ghidra references；
-4. 伪代码：ghidra headless `analyzeHeadless` + 反编译脚本（宿主按需装），或直接读汇编；
-5. 密码学识别：AES 轮常量、SHA 初始向量、Base64 表；签名校验前找 `memcmp/strcmp`。
+1. Function list: `r2 -A target.bin -c 'afl'` or `nm`;
+2. Locate the entry/callback: main, init_array, exported functions, event callbacks (the GUI message table);
+3. Cross references: `axt <addr>` (r2) or Ghidra references;
+4. Pseudocode: ghidra headless `analyzeHeadless` + a decompilation script (installed on the host as needed), or read the assembly directly;
+5. Cryptography identification: AES round constants, SHA initial vectors, the Base64 table; look for `memcmp/strcmp` before a signature check.
 
-Ghidra 跨进程可编辑分析（上游的 checkpoint 工作流）在平台侧的等价做法：
-项目目录固定到任务 runDir，`save_evidence` 登记分析数据库路径，后续意图复用，
-不重复冷导入。
+The platform-side equivalent of Ghidra's cross-process editable analysis (the upstream checkpoint workflow):
+fix the project directory to the task runDir, register the analysis database path with `save_evidence`, reuse it in later intents,
+and do not repeat the cold import.
 
-## 5. 包与抽取（Packages and extraction）
+## 5. Packages and extraction
 
-- 先看容器身份（ZIP/APK/IPA/MSIX/DMG/PyInstaller），再用对应解包器；
-- 解包产物每个文件登记哈希（`save_evidence`），保持「源文件范围」可追溯；
-- 部分解包失败 ≠ 该文件不存在（coverage 声明写清）。
+- First look at the container identity (ZIP/APK/IPA/MSIX/DMG/PyInstaller), then use the matching unpacker;
+- Register a hash for every file of the unpacked output (`save_evidence`), so the "source file scope" stays traceable;
+- A partial unpack failure ≠ the file does not exist (state it clearly in the coverage declaration).
 
-## 6. 版本对比（native function matching 等价）
+## 6. Version comparison (equivalent to native function matching)
 
-- 两版本各取函数列表 + 命中函数的字节/伪代码，先按唯一名配对，再对比字节；
-- 只为「匹配」而反编译所有函数 = 浪费；只对选中函数做；
-- 差异 = 「静态差异（行为候选）」，行为差异需 `rea-app-behavior-analysis` 运行对照确认。
+- Take the function list of each of the two versions + the bytes/pseudocode of the matched functions, pair them by unique name first, then compare the bytes;
+- Decompiling every function just for the sake of "matching" = waste; do it only for the selected functions;
+- A difference = a "static difference (behavior candidate)"; a behavior difference needs runtime cross-check confirmation from `rea-app-behavior-analysis`.

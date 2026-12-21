@@ -1,130 +1,130 @@
 ---
 name: rea-app-behavior-analysis
-description: 需要观察目标 App 的运行时行为时使用——进程/文件/网络/调用行为、动态 Hook 与插桩、Android/iOS App 运行观察、Electron/浏览器 JS 运行行为、桌面端进程行为，以及「静态结论」与「运行事实」的对照验证。覆盖 frida/objection 动态插桩、流量捕获（平台 traffic/mitmproxy）、进程与系统调用观察（strace/gdb）、浏览器与 Electron 运行时观察（playwright-cli/--inspect）。静态解释不了的问题（真分支、密钥运行值、域名真实调用）必须走本技能拿运行事实，不猜。
+description: Invoke this skill when the runtime behavior of the target app must be observed — process/file/network/call behavior, dynamic hooking and instrumentation, Android/iOS app runtime observation, Electron/browser JS runtime behavior, desktop process behavior, and the cross-check of "static conclusions" against "runtime facts". Covers frida/objection dynamic instrumentation, traffic capture (platform traffic/mitmproxy), process and syscall observation (strace/gdb), and browser and Electron runtime observation (playwright-cli/--inspect). Problems that static analysis cannot explain (which branch is really taken, the runtime value of a secret, the domain actually called) must go through this skill to obtain runtime facts — no guessing.
 tags:
   cwe: [CWE-321, CWE-312, CWE-295, CWE-798]
   attack: [T1059, T1120, T1518, T1409]
   class: [mobile, dynamic-analysis, runtime, reverse]
 ---
 
-# App 行为分析 · rea 方法论翻译
+# App behavior analysis · rea methodology translation
 
-> **出处**：本技能的方法论翻译并适配自 [morluto/rea](https://github.com/morluto/rea)
-> （MIT License）的 `reverse-engineer-anything` 技能及其
-> `references/runtime-observation.md`（上游提交 eac728f39d5daa45654ba29363b13fe45a383973）。
-> 只做方法论与工具链映射，不搬运 rea 代码。上游原文镜像在 `references/upstream/`，
-> 由 `scripts/sync-rea-skills.sh` 按 pin 版本维护。
+> **Source**: this skill's methodology is translated and adapted from the `reverse-engineer-anything`
+> skill of [morluto/rea](https://github.com/morluto/rea) (MIT License) and its
+> `references/runtime-observation.md` (upstream commit eac728f39d5daa45654ba29363b13fe45a383973).
+> Only the methodology and the toolchain mapping are done here; no rea code is copied. The upstream source
+> mirror is in `references/upstream/`, maintained by `scripts/sync-rea-skills.sh` at the pinned version.
 
-## 触发条件
+## Trigger conditions
 
-**用本技能**：静态拆解（`rea-binary-reversing` / `binary-mobile-reversing`）回答不了、
-必须看运行事实的问题——某个分支真走哪边、签名/密钥的运行值、App 真实调用的域名/接口、
-root/证书校验怎么过、Electron/浏览器页面的 JS 行为、进程写了哪些文件/连了哪些端口、
-以及「静态说它会做 X」的真伪验证。
+**Use this skill**: for questions that static analysis (`rea-binary-reversing` / `binary-mobile-reversing`)
+cannot answer and that require runtime facts — which way a branch really goes, the runtime value of a
+signature/secret, the domains/APIs the app really calls, how to pass root/certificate checks, the JS behavior
+of Electron/browser pages, which files the process writes and which ports it connects to, and whether "static analysis says it will do X" is true.
 
-**不用本技能**：纯静态能回答的问题（字符串、导出表、常量）；没有设备/运行环境时，
-写清「需设备/需运行环境」后回到静态 + 流量模拟路径。
+**Do not use this skill**: for questions pure static analysis can answer (strings, export tables, constants);
+when there is no device/runtime environment, write "requires a device / requires a runtime environment" and go back to the static + traffic simulation path.
 
-## 与平台的衔接
+## Integration with the platform
 
-| 场景 | 平台能力 |
+| Scenario | Platform capability |
 |---|---|
-| 流量行为 | 平台流量捕获（traffic_*，默认开）或 mitmproxy；抓到的接口进 `insert_assets` |
-| 运行证据 | 关键输出（hook 日志、strace 片段、抓包文件）→ `save_evidence` 存档 |
-| 行为结论 | `record_fact`（写清观察环境：设备/进程/注入方式/时间窗） |
-| 后台长观察 | 长时间插桩/抓包 → `job_start` 后台作业 |
-| 静态↔动态对照 | 与 `rea-binary-reversing` 结论互链：同一行为两边各留一条 fact |
+| Traffic behavior | Platform traffic capture (traffic_*, on by default) or mitmproxy; captured APIs go into `insert_assets` |
+| Runtime evidence | Key outputs (hook logs, strace fragments, packet capture files) → `save_evidence` for archiving |
+| Behavioral conclusion | `record_fact` (state the observation environment: device/process/injection method/time window) |
+| Long background observation | Long-running instrumentation/capture → `job_start` background job |
+| Static↔dynamic cross-check | Cross-link with the `rea-binary-reversing` conclusion: keep one fact on each side for the same behavior |
 
-## 核心纪律（rea 翻译）
+## Core discipline (rea translation)
 
-1. **谁执行、就观察谁**：先确认执行者是哪个进程/页面/设备（adb 里可能是多进程，
-   浏览器里可能是 service worker），再挂观察面——挂错进程拿到的全是噪声。
-2. **运行观察是事实，静态解释是推断**：hook 到 `loadUrl("https://x")` 是事实；
-   静态看到字符串 `https://x` 只是候选。两者都要记录，但结论只建立在事实侧。
-3. **不扩大动作面**：观察就观察——注入、启动、附加本身会改变目标生命周期，
-   记录你做了什么（spawn/attach、改了什么 hook），不要顺手改目标行为再拿改过的行为当结论。
+1. **Observe whoever executes it**: first confirm which process/page/device is the executor (it may be
+   several processes under adb, a service worker inside the browser), then attach the observation surface — attaching to the wrong process yields nothing but noise.
+2. **Runtime observation is fact, static interpretation is inference**: hooking `loadUrl("https://x")` is fact;
+   seeing the string `https://x` statically is only a candidate. Record both, but build conclusions only on the fact side.
+3. **Do not widen the action surface**: observe and only observe — injection, spawning and attaching change
+   the target's lifecycle by themselves, so record what you did (spawn/attach, which hooks you changed); never change the target's behavior on the side and then take the changed behavior as the conclusion.
 
-## 工作流
+## Workflow
 
-### 1. 选观察面（按问题挑，不全家桶）
+### 1. Pick the observation surface (choose per question, not the full set)
 
-| 要回答的问题 | 观察面 |
+| Question to answer | Observation surface |
 |---|---|
-| 调了哪些接口/域名、传了什么参数 | 流量捕获（平台 traffic 或 mitmproxy） |
-| 某函数真参/返回值、分支走向 | frida hook（函数入口/出口打日志） |
-| 校验怎么过（root/证书/签名/frida 检测） | frida hook 校验函数返回；按需 spawn 注入 |
-| 进程行为（文件/网络/子进程） | `strace -f -e trace=file,network`（桌面）或 `adb logcat` |
-| 浏览器/Electron 页面 JS 行为 | playwright-cli 场景回放 / Electron `--inspect` + CDP |
-| 内存中的密钥/字符串 | frida `Memory.scan` / gdb `find` |
+| Which APIs/domains were called, with what parameters | Traffic capture (platform traffic or mitmproxy) |
+| Actual parameters/return value of a function, which branch is taken | frida hook (log at function entry/exit) |
+| How the check is passed (root/certificate/signature/frida detection) | frida hook the return of the check function; spawn injection as needed |
+| Process behavior (files/network/child processes) | `strace -f -e trace=file,network` (desktop) or `adb logcat` |
+| JS behavior of browser/Electron pages | playwright-cli scenario replay / Electron `--inspect` + CDP |
+| Secrets/strings in memory | frida `Memory.scan` / gdb `find` |
 
-### 2. Android/iOS 动态链（真机或模拟器）
+### 2. Android/iOS dynamic chain (real device or emulator)
 
 ```bash
-frida-ps -U                          # 先确认目标进程名/pid（谁执行）
-frida -U -f <pkg> -l hook.js         # spawn 注入（要看启动早期行为用 spawn，否则 attach）
-objection -g <pkg> explore           # 快速交互：内存/文件/ssl pinning 探测
-adb logcat -s <tag>                  # 平台日志做交叉佐证
+frida-ps -U                          # first confirm the target process name/pid (who executes)
+frida -U -f <pkg> -l hook.js         # spawn injection (use spawn to see early startup behavior, otherwise attach)
+objection -g <pkg> explore           # quick interactive: memory/file/ssl pinning probe
+adb logcat -s <tag>                  # platform log for cross-corroboration
 ```
 
-hook 模板（写进 hook.js，输入输出都打日志、带时间戳）：
+Hook template (write it into hook.js, log both input and output, with timestamps):
 
 ```js
 Java.perform(function () {
-  const Sign = Java.use('<签名类全名>');
-  Sign.<方法>.implementation = function () {
+  const Sign = Java.use('<full signature class name>');
+  Sign.<method>.implementation = function () {
     console.log('[hook] in=' + JSON.stringify(Array.prototype.slice.call(arguments)));
-    const r = this.<方法>.apply(this, arguments);
+    const r = this.<method>.apply(this, arguments);
     console.log('[hook] out=' + r);
     return r;
   };
 });
 ```
 
-- **证书/root 校验**：只对自有测试包做 hook 绕过（frida 脚本或 objection `ssl pinning`），
-  目的是「能读到流量」的最小证明，不用于第三方生产。
-- **无设备**：回到静态 + 流量模拟（`binary-mobile-reversing` 的替代路径），明确写
-  「动态行为未确认，需设备」。
+- **Certificate/root checks**: only hook the bypass on your own test package (frida script or objection
+  `ssl pinning`); the goal is the minimal proof that "traffic can be read", not third-party production use.
+- **No device**: go back to static + traffic simulation (the alternative path of `binary-mobile-reversing`),
+  and state clearly "dynamic behavior not confirmed, requires a device".
 
-### 3. 桌面 / 原生进程
+### 3. Desktop / native processes
 
 ```bash
 strace -f -e trace=file,network,execve -o trace.log ./target 2>&1
-gdb -batch -ex 'break <sym>' -ex run -ex bt ./target     # 命中断点拿调用栈
-frida -f ./target -l hook.js                             # 原生函数 hook（按符号/偏移）
+gdb -batch -ex 'break <sym>' -ex run -ex bt ./target     # hit the breakpoint to get the call stack
+frida -f ./target -l hook.js                             # native function hook (by symbol/offset)
 ```
 
-### 4. 浏览器 / Electron
+### 4. Browser / Electron
 
-- SPA/登录态场景：`playwright-cli`（平台已装）做点击/导航/输入回放，配合平台流量
-  捕获拿行为 + 接口两路证据；
-- Electron：`--inspect` 或 CDP 读主进程 JS 行为；js_audit 拿静态面，运行行为用本链
-  路确认（如 preload 里 IPC 是否真被调用）；
-- 只观察页面行为，不修改 DOM 后把改过的行为当原行为记录。
+- SPA/session-state scenarios: use `playwright-cli` (already installed on the platform) to replay clicks/navigation/typing,
+  combined with platform traffic capture to get behavior and API evidence from two directions;
+- Electron: `--inspect` or CDP to read the main-process JS behavior; js_audit gives the static surface,
+  runtime behavior is confirmed with this chain (e.g. whether the IPC in preload is really called);
+- Observe page behavior only; do not modify the DOM and then record the modified behavior as the original behavior.
 
-### 5. 静态 ↔ 动态对照（rea 的 signature 工作流）
+### 5. Static ↔ dynamic cross-check (rea's signature workflow)
 
-对同一结论做两侧记录：
-- 静态侧：字节/字符串/反汇编事实（来自 `rea-binary-reversing` 的 fact）；
-- 动态侧：hook/抓包/日志事实（本技能）；
-- 对照结论：一致 → 升级置信度；不一致 → 以动态为准，静态侧 fact 注明「与运行事实冲突」。
-- 版本对比（rea 的 compare 流程）：两个版本各取同函数 hook 输出/同路径抓包，
-  差异按「事实差异」记录，不推断动机。
+Record both sides of the same conclusion:
+- static side: byte/string/disassembly facts (the facts from `rea-binary-reversing`);
+- dynamic side: hook/capture/log facts (this skill);
+- cross-check conclusion: consistent → raise the confidence; inconsistent → the dynamic side wins, and the static-side fact notes "conflicts with the runtime fact".
+- Version comparison (rea's compare flow): take the hook output of the same function or the capture of
+  the same path from both versions, record the difference as a "fact difference", do not infer motives.
 
-## 输出规范
+## Output specification
 
-- fact 必带：观察环境（设备/进程/页面）、注入方式（spawn/attach）、时间窗、原始日志摘录；
-- hook 日志/抓包文件 → `save_evidence`（原样存，不加工）；
-- 结论只写「观察到什么」；「为什么这样」单独标注为推断；
-- 静态与动态冲突时，明确写谁覆盖谁，并保留两侧证据链接。
+- Every fact must carry: the observation environment (device/process/page), the injection method (spawn/attach), the time window, raw log excerpts;
+- Hook logs / capture files → `save_evidence` (store as-is, do not process);
+- Conclusions only state "what was observed"; "why it is like that" is marked separately as inference;
+- When static and dynamic conflict, state explicitly which one overrides which, and keep evidence links on both sides.
 
-## 工具链映射（rea bridge → 平台现有能力）
+## Toolchain mapping (rea bridge → existing platform capability)
 
-| rea 能力 | 平台落地方式 | 决策 |
+| rea capability | Platform implementation | Decision |
 |---|---|---|
-| frida 插桩（bridge/android） | Bash `frida`/`objection`（宿主环境，apk-reverse 自带脚本复用） | 直接映射 |
-| mitmproxy 流量（bridge/mitmproxy） | 平台 traffic 捕获 / mitmproxy 宿主 | 直接映射，平台优先 |
-| 进程捕获（bridge/process） | `strace`/`gdb`/`frida attach` | 直接映射 |
-| 浏览器场景回放（capture_browser_scenario） | `playwright-cli` skill | 直接映射 |
-| Electron 运行观察（list_electron_targets） | `--inspect` + CDP + js_audit | 直接映射 |
-| pwndbg/pwntools（bridge） | 宿主 gdb/pwntools，`rea-vuln-verification` 引用 | 复用宿主 |
-| AgentEnv 环境打包（environments/desktop-build） | 不搬（rea 独有产品形态，平台无对应概念） | 不搬，见 docs |
+| frida instrumentation (bridge/android) | Bash `frida`/`objection` (host environment, reuse the scripts shipped with apk-reverse) | Direct mapping |
+| mitmproxy traffic (bridge/mitmproxy) | Platform traffic capture / mitmproxy host | Direct mapping, platform first |
+| Process capture (bridge/process) | `strace`/`gdb`/`frida attach` | Direct mapping |
+| Browser scenario replay (capture_browser_scenario) | `playwright-cli` skill | Direct mapping |
+| Electron runtime observation (list_electron_targets) | `--inspect` + CDP + js_audit | Direct mapping |
+| pwndbg/pwntools (bridge) | Host gdb/pwntools, referenced by `rea-vuln-verification` | Reuse the host |
+| AgentEnv environment packaging (environments/desktop-build) | Not ported (rea-specific product form, the platform has no equivalent concept) | Not ported, see docs |

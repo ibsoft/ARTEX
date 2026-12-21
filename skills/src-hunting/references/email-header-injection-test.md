@@ -1,3 +1,3 @@
-# email-header-injection-test（几乎不交）
+# email-header-injection-test (almost never reported)
 
-> 邮件头注入没进号/没改密默认不写。重置链走 `authbypass-test.md` + `http-host-header-test.md`。
+> Email header injection that does not reach the account or change a password is not written up by default. The reset chain goes through `authbypass-test.md` + `http-host-header-test.md`.

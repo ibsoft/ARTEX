@@ -1,180 +1,180 @@
-> 写不写只认 `~/.grok/rules/vuln-report-format.md`。本篇是测法：别停在能传能下，跟可执行/路径/SSRF/跨用户业务对象。
-> 短表指针用标题搜。PHP 马 / GIFAR / ImageTragick / 英文附件已砍；没对象存储不要空打跨桶。
+> Whether to write it up depends only on `~/.grok/rules/vuln-report-format.md`. This article is about the test method: do not stop at "it uploads and it downloads"; follow executable / path / SSRF / cross-user business objects.
+> The short table pointers are searched by title. The PHP shell / GIFAR / ImageTragick / English attachments have been cut; without object storage do not hunt cross-bucket for nothing.
 
-# 文件上传漏洞测试手册
+# File Upload Vulnerability Testing Handbook
 
-## 测试流程（开场）
+## Test Flow (Opening)
 
-找上传点（头像/附件/导入/富文本）→ 先传正常文件看路径、是否重命名、落 CDN/OSS 还是本机、能不能直接打开。别停在能传能下：跟覆盖他人对象、带签读、可执行/路径/SSRF。后缀/Content-Type/解析绕过现场按栈自己变。
+Find the upload points (avatar / attachment / import / rich text) → first upload a normal file and observe the path, whether it is renamed, whether it lands on a CDN/OSS or on the local machine, and whether it can be opened directly. Do not stop at "it uploads and it downloads": follow overwriting someone else's object, reading with a signed URL, executable / path / SSRF. The extension / Content-Type / parser bypasses are yours to mutate on site according to the stack.
 
-### STS / 对象 key 通配覆盖（短表有指针）
+### STS / Object Key Wildcard Overwrite (the short table points here)
 
-认：对象存储（BOS/OSS/S3/TOS 一类）上传先申请 STS/预签名；对象 key 常是文件 md5；桶名按日期或批次递增。或 assumerole 一类领钥匙口，请求里的 `filename` / `Action` 会被拿去拼 Policy。下面 xluser / AES / `1.jpg` 是常见皮，**没有这字仍打通配**。
+Recognize: for object storage (BOS/OSS/S3/TOS and the like) the upload first requests an STS / presigned credential; the object key is often the md5 of the file; the bucket name increments by date or batch. Or an assumerole-style credential endpoint, where the `filename` / `Action` in the request is used to build the Policy. The xluser / AES / `1.jpg` below are common skins, **without them the wildcard still works**.
 
-打：
+Attack:
 
-1. 申请凭证的 `identifier` / `key` / `object` / `prefix` / `filename` **长度不校验**时，试 `*`、`**`，再试**置空**和 `/`（有的实现空前缀 = 整桶）  
-2. 一个 `*` 可能落到空桶；**两个以上**可能命中当前业务桶，凭证 `key` 变成通配当前桶  
-3. path / `actionName` / 拼进 Policy 的路径参试 `../../../`、`../../../&/../../`，看签出来的范围是不是扩到根  
-4. 别人文件的对象 key 往往是 md5：打开文档页，在 JS/接口里搜 `md5sum` / `md5`，不用下载、不用付费  
-5. 用刚领到的 STS，把上传 path 设成对方那个 md5，覆盖对象  
-6. assumerole 另打一枪：`filename=*-*`（或 `*`）、`Action=*`。有的实现是**后段 Policy 盖前段**，钥匙变成整桶。通了先 `list_objects`，再删/盖列出来的 key。**List/Delete 403 别停**：对任意 key GET/PUT。领钥 XHR 不带登录头也打。**sibling drive 匿名票 `illegal user id` 不等于本网关也拒**：匿名 xluser 票过闸的 STS 口照打。query `upload_dir`/`dir` 原样进 OSS Policy 时填 `*`。页面走 CDN 时，强制刷新或等缓存过完再验收  
-7. PUT 时头里试 `x-cos-acl: public-read`、`x-cos-grant-full-control: id="你的UIN"`（OSS/S3 对等头一样）。**对象真变成公有读、或控制权到你的 UIN** 才算；只 200 不算接管
-8. 没有「文件已存在」预言时仍猜短原文件名（`1.jpg`/`2.png`/`5.jpg`）匿名 GET CDN。token 口若前端写死 AES/盐，未登录自己算 sign，`filename=*` 常直接下发 appId+bucket，CDN 前缀拼出来就能下**他人证件照**  
-9. **落地页写死 supabase / nocode `role=anon` JWT 时，rest 表 CRUD 不是终点。** 带 `apikey` + `Authorization: Bearer` 打 `POST /storage/v1/object/{桶}/{官方前缀/探测key}`。官方封面/案例图常在 `use-cases/`、`covers/` 一类前缀。第一次 POST 自己的探测文件；同一对象名再 POST，头加 `x-upsert: true`，正文改成另一串标记。公开 `GET /storage/v1/object/public/{桶}/{key}` 对照两次正文。**不要真盖官方运营图**，同前缀能盖自己刚传的 = 官方同前缀同样能盖。打完 DELETE 探测文件。rest `/rest/v1/` 403 别停，存储 REST 常另开。
-10. **领钥口匿名可调时先别折腾通配（2026-09-22 补）**：上传/报名页加载即打的 `temp.secret`、`sts`、`getToken` 类 XHR（浏览器 network 一眼可见）不带登录也回凭证时，**原样领默认凭证**就打：假值对照（伪造 SecretId → `InvalidAccessKeyId`）→ 用真凭证对回包桶 `PutObject`（任意 key + 自定 Content-Type，嵌套路径也试）→ 桶域名匿名 GET 读回写入内容即成。参数化 `filename`/`Action` 通配是补充枪，不是前置。回包桶名每次可能不同（多桶轮换），按当次 `bucketName` 打。
+1. When the credential request's `identifier` / `key` / `object` / `prefix` / `filename` have **no length validation**, try `*`, `**`, then try **emptying it** and `/` (in some implementations an empty prefix = the whole bucket)  
+2. A single `*` may land in an empty bucket; **two or more** may hit the current business bucket, and the credential `key` becomes a wildcard over the current bucket  
+3. For path / `actionName` / the path parameter that is concatenated into the Policy, try `../../../` and `../../../&/../../` and see whether the signed scope expands to the root  
+4. The object key of someone else's file is often an md5: open the documentation page and search for `md5sum` / `md5` in the JS / API, no need to download and no need to pay  
+5. Use the STS credential you just obtained, set the upload path to that other party's md5 and overwrite the object  
+6. Fire a separate shot at assumerole: `filename=*-*` (or `*`), `Action=*`. In some implementations the **later Policy segment overrides the earlier one**, and the key becomes the whole bucket. Once it works, run `list_objects` first, then delete / overwrite the listed keys. **Do not stop at List/Delete 403**: GET/PUT any key. Also hit the credential XHR without the login header. **A sibling drive anonymous ticket saying `illegal user id` does not mean this gateway also rejects it**: keep hitting the STS endpoint that the anonymous xluser ticket passes. When the query `upload_dir`/`dir` goes verbatim into the OSS Policy, fill in `*`. When the page goes through a CDN, force-refresh or wait for the cache to expire before verifying  
+7. On PUT, try the headers `x-cos-acl: public-read` and `x-cos-grant-full-control: id="your UIN"` (OSS/S3 have equivalent headers). It counts only when **the object really becomes publicly readable, or the control goes to your UIN**; a mere 200 is not a takeover
+8. When there is no "file already exists" oracle, still guess short original file names (`1.jpg`/`2.png`/`5.jpg`) and GET the CDN anonymously. If the token endpoint hardcodes the AES / salt in the front end, compute the sign yourself without logging in; `filename=*` often hands out appId+bucket directly, and once the CDN prefix is assembled you can download **someone else's ID photos**  
+9. **When the landing page hardcodes a supabase / nocode `role=anon` JWT, CRUD on the rest tables is not the end.** Send `POST /storage/v1/object/{bucket}/{official prefix/probe key}` with `apikey` + `Authorization: Bearer`. The official cover / case images are often under prefixes like `use-cases/` and `covers/`. The first time, POST your own probe file; then POST the same object name again with the header `x-upsert: true` and the body changed to a second marker string. Compare the two bodies with the public `GET /storage/v1/object/public/{bucket}/{key}`. **Do not really overwrite the official operations images**: if the same prefix can overwrite the file you just uploaded, then the official objects under the same prefix can be overwritten too. DELETE the probe file when you are done. Do not stop at a 403 on rest `/rest/v1/`; the storage REST is often opened separately.
+10. **When the credential endpoint is callable anonymously, do not bother with wildcards first (added 2026-09-22)**: when the `temp.secret`, `sts`, `getToken` style XHRs that the upload / registration page fires on load (plainly visible in the browser network panel) return credentials without a login, **just request the default credentials as they are**: false-value control (forged SecretId → `InvalidAccessKeyId`) → with the real credential do a `PutObject` on the bucket from the response (any key + a self-chosen Content-Type, also try nested paths) → GET the bucket domain anonymously and read back the written content, that is a hit. The parameterized `filename`/`Action` wildcard is a supplementary shot, not a prerequisite. The bucket name in the response may differ every time (multiple buckets rotating), hit the current `bucketName`.
 
-算成：再打开/下载**对方那篇/那张图**，内容变成你传的；或 list 出别人的 key 并能删/盖；或官方前缀上 `x-upsert` 把探测文件盖成第二串标记（同前缀官方对象同一把钥）；或匿名领的默认凭证 PutObject 写入任意 key 后**桶域名匿名读回**（写通即成，不要求 List/Delete 也开）。只证明自己能传到自己的 key → 假点。
+Count it as a hit when: opening / downloading **that other party's article / image** now shows the content you uploaded; or you list someone else's keys and can delete / overwrite them; or on the official prefix `x-upsert` overwrites the probe file with the second marker string (the official objects under the same prefix use the same key); or after PutObject with the anonymously obtained default credential writes any key, **the bucket domain reads it back anonymously** (a successful write is enough, List / Delete do not have to be open). Only proving that you can upload to your own key → false positive.
 
-假点：`*` 只签发废桶；通配了但覆盖 403；改的是自己的对象；策略服务端写死盖不掉；只通自己前缀；CDN 一直不刷新看起来没盖上；**匿名领到的凭证 PutObject 也被拒（只有签名串没有可用权限）**。单站没中不删短表这行。
+False positives: the `*` only issues a junk bucket; the wildcard worked but the overwrite is 403; what you changed is your own object; the policy is hardcoded server-side and cannot be overridden; only your own prefix is reachable; the CDN never refreshes and it looks like the overwrite did not land; **the PutObject with the anonymously obtained credential is also rejected (you only have the signature string, no usable permission)**. If it does not work on a single site, do not delete this line of the short table.
 
-和 S3 预签名「改自己的 Content-Type」、和「带签 URL 改租户读他文件」、和下面「桶策略对匿名全开」「签名没绑 Host」「签名覆盖 Content-Type」都不是一条：本条是 **凭证范围被通配成整桶，覆盖或清掉他人对象**。
+It is not the same as the S3 presigned "change your own Content-Type", nor as "change the tenant in a signed URL to read someone else's file", nor as the "bucket policy fully open to anonymous", "the signature does not bind Host" and "the signature overrides Content-Type" below: this entry is **the credential scope wildcarded into the whole bucket, overwriting or clearing other people's objects**.
 
-### 签名没绑 Host（短表有指针）
+### The Signature Does Not Bind Host (the short table points here)
 
-认：COS / OSS / S3 带签 URL；query 里 `q-header-list`、`SignedHeaders`、`X-Amz-SignedHeaders` **没有 host**。有对象存储带签才打，没有不要空换域名。
+Recognize: a COS / OSS / S3 signed URL whose query has `q-header-list`, `SignedHeaders`, `X-Amz-SignedHeaders` **without host**. Only hunt it when there is object storage with signed URLs; without them do not swap domains for nothing.
 
-打：
+Attack:
 
-1. 看签名参数里签了哪些头。没有 `host` 再往下。  
-2. 把 URL 的主机换成**同账号另一个桶**的域名（证书 SAN、报错、控制台、JS 里抄），path 和签名 query 先不动。  
-3. 再加 `?uploads`（或已有 query 后 `&uploads`）打 ListMultipartUploads；能 GET 对象也打。
+1. See which headers are signed in the signature parameters. If there is no `host`, go on.  
+2. Replace the host of the URL with the domain of **another bucket in the same account** (take it from the certificate SAN, the error message, the console, or the JS), leave the path and the signed query untouched for now.  
+3. Then add `?uploads` (or `&uploads` after the existing query) to hit ListMultipartUploads; hit GET on the object as well if possible.
 
-算成：列出或读到**别的桶**里的对象。只换域还是自己这个桶 → 没成。
+Count it as a hit when: you list or read objects in **another bucket**. If the swap only lands you in your own bucket → it did not work.
 
-假点：签名罩住 Host；换域 403；只有自己这个桶。单站没中不删短表这行。
+False positives: the signature covers the Host; the domain swap is 403; only your own bucket is reachable. If it does not work on a single site, do not delete this line of the short table.
 
-和 STS `*`（钥匙范围被通配）、和带签 URL 只改租户字段 **不是一条**：本条是 **Host 没进签名，同一把签能打到别的桶**。
+It is **not the same** as the STS `*` (the key scope is wildcarded) or as the signed URL where only the tenant field is changed: this entry is **the Host is not in the signature, so the same signature can hit another bucket**.
 
-### 签名覆盖 Content-Type（短表有指针）
+### The Signature Overrides Content-Type (the short table points here)
 
-认：对象内容你能控（自己传的或 STS 能盖的）；对象上的 Content-Type 被卡死（image/jpeg 一类）；手里有临时钥或能再出预签名。
+Recognize: you control the object content (what you uploaded yourself or what STS can overwrite); the Content-Type on the object is pinned (image/jpeg and the like); you hold a temporary key or can obtain another presigned URL.
 
-打：
+Attack:
 
-1. 上传时改 CT 那一枪还打（`text/HtMl`、`text/html,image/png`）。那是「签的时候没把 CT 签进去」。  
-2. **事后再签**：用临时钥给**已有对象**出一枪带 `response-content-type=text/html`（COS/OSS 支持签名覆盖响应头）的 GET。  
-3. 用这把新签 URL 在浏览器打开，不要只看 curl 的 Content-Type。
+1. Still fire the shot that changes the CT at upload time (`text/HtMl`, `text/html,image/png`). That is "the CT was not signed in at signing time".  
+2. **Sign afterwards**: with the temporary key, issue a GET for **an existing object** carrying `response-content-type=text/html` (COS/OSS support the signature overriding the response header).  
+3. Open this new signed URL in the browser, do not just look at the Content-Type that curl reports.
 
-算成：浏览器当 HTML 执行（存储 XSS）。下载仍是附件/原 CT → 没成。
+Count it as a hit when: the browser executes it as HTML (stored XSS). If the download is still an attachment / the original CT → it did not work.
 
-假点：签名接口拒这个参；只能改自己不可达的对象；`X-Content-Type-Options: nosniff` 且 CT 仍是图。单站没中不删短表这行。没对象存储、没临时钥不要空签。
+False positives: the signing endpoint rejects this parameter; you can only change an object that is not reachable; `X-Content-Type-Options: nosniff` and the CT is still an image. If it does not work on a single site, do not delete this line of the short table. Without object storage or a temporary key, do not sign for nothing.
 
-和「上传 PUT 时改 Content-Type」不是一条：那条改的是**写入时**的类型；本条是 **读的时候用签名把响应头盖成 HTML**。
+It is not the same as "change the Content-Type when uploading with PUT": that one changes the type **at write time**; this entry is **overriding the response header as HTML with the signature at read time**.
 
-### webpack 明文对象存储永久钥（短表有指针）
+### Plaintext Object Storage Permanent Key in webpack (the short table points here)
 
-认：管理台 / 运营后台 webpack 把生产 `accessKeyId`+`secretAccessKey`（MSS / S3 一类永久钥）打进 JS。或 Weblogic `/console/login/LoginForm.jsp` 内联 `_reportCfg` 一类的 `SRV_` 钥。上传签 `getUploadSign` 是前端 HMAC-SHA1 算 policy，不是走登录后的 STS 口。policy 里 `starts-with $key` 经常是空串。
+Recognize: the webpack bundle of the admin console / operations backend embeds the production `accessKeyId`+`secretAccessKey` (permanent keys of the MSS / S3 kind) into the JS. Or the Weblogic `/console/login/LoginForm.jsp` inlines a key like `SRV_` from `_reportCfg`. The upload signature `getUploadSign` is the front end computing the policy with HMAC-SHA1, it is not going through the STS endpoint after login. In the policy, `starts-with $key` is often an empty string.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 抄 online/prod 的 AK/SK（实值只进报告）  
-2. 自己算 POST policy，expiration 拉长，`starts-with $key` 按 JS 原样（空就空）  
-3. POST 桶：对照假签 `SignatureDoesNotMatch`、无签 `conditions has no signature`  
-4. 任意 key PUT 后 CDN GET；DELETE 自己刚传的证明钥能写。官方页面已经引用的对象试覆盖  
-5. List/PUT 403 别停：先 `GetBucketLocation`。对照假 AK `InvalidAccessKeyId`。页面桶名拼错（staic/static）试邻近  
+1. Copy the AK/SK from online/prod (the real values only go into the report)  
+2. Compute the POST policy yourself, stretch the expiration, and keep `starts-with $key` exactly as in the JS (empty stays empty)  
+3. POST to the bucket: use the fake signature `SignatureDoesNotMatch` and the unsigned `conditions has no signature` as controls  
+4. PUT any key and then GET it from the CDN; DELETE the one you just uploaded to prove the key can write. Try overwriting an object that an official page already references  
+5. Do not stop at a List/PUT 403: start with `GetBucketLocation`. Use the fake AK `InvalidAccessKeyId` as the control. If the bucket name on the page is misspelled (staic/static), try the neighbouring spelling  
 
-算成：完整永久云钥能签（真签 PUT 200 或 GetBucketLocation 出地域）。能盖官方已有对象更稳。
+Count it as a hit when: the complete permanent cloud key can sign (a real signed PUT returns 200, or GetBucketLocation returns the region). Being able to overwrite an existing official object is even stronger.
 
-假点：InvalidAccessKeyId；只能传到固定前缀；getUploadSign 其实是 SSO 接口没有本地钥；钥过期。密钥实值不进库。单站没中不删短表这行。
+False positives: InvalidAccessKeyId; you can only upload to a fixed prefix; getUploadSign is actually an SSO endpoint with no local key; the key has expired. The real key values do not go into the database. If it does not work on a single site, do not delete this line of the short table.
 
-和 STS 通配（先申请临时票）、和桶策略对匿名全开（不用钥）、和 viewer XOR 藏 COS 永久钥（要解开再问 AccountId）都不是一条：本条是 **webpack 明文永久钥 + 前端自己算签**。
+It is not the same as the STS wildcard (request a temporary ticket first), the bucket policy fully open to anonymous (no key needed), or the viewer XOR that hides a COS permanent key (you have to decode it and then ask for AccountId): this entry is **the plaintext permanent key in webpack + the front end computing the signature itself**.
 
-### 桶策略对匿名全开（短表有指针）
+### The Bucket Policy Is Fully Open to Anonymous (the short table points here)
 
-认：官网/控制台的图、使用指南、协议直接挂在 OSS / cloudrun 一类桶域名上；桶根或 `?policy` / GetBucketPolicy / 等价策略接口能拉开，语句是全 Allow。
+Recognize: the images, usage guides and agreements of the official site / console are hosted directly on a bucket domain of the OSS / cloudrun kind; the bucket root or an equivalent policy endpoint such as `?policy` / GetBucketPolicy can be opened and the statement is a blanket Allow.
 
-打：
+Attack:
 
-1. 策略能看就看；再对桶做 LIST（无 AK）  
-2. 对**已经在官网上引用的对象**试 PUT / 覆盖（不要去改桶策略本身）  
-3. 指南、协议、站点图优先；盖完用原来的官方 URL 打开验收  
+1. If the policy is readable, read it; then LIST the bucket (no AK)  
+2. Try PUT / overwrite on **the objects already referenced on the official site** (do not go and change the bucket policy itself)  
+3. Guides, agreements and site images come first; after overwriting, open the original official URL to verify  
 
-算成：官方那份指南/协议/图的内容变成你传的。只证明匿名能 LIST、或只能传到一个没人引用的新 key → 假点。
+Count it as a hit when: the content of that official guide / agreement / image becomes what you uploaded. Only proving that anonymous LIST works, or that you can only upload to a new key nobody references → false positive.
 
-假点：策略只读不能写；PUT 只能落自己前缀；下到的本来就是公开静态页。单站没中不删短表这行。
+False positives: the policy is read-only and cannot write; the PUT only lands in your own prefix; what you downloaded was a public static page anyway. If it does not work on a single site, do not delete this line of the short table.
 
-和 STS `*`（要先申请凭证、key 打成通配）、和 filename `../` 穿越租户目录、和 Azure 容器级 SAS 都不是一条：本条是 **桶策略对匿名放开，不用凭证**。
+It is not the same as the STS `*` (you have to request a credential first and the key is wildcarded), the filename `../` that traverses into the tenant directory, or the Azure container-level SAS: this entry is **the bucket policy opened to anonymous, no credential needed**.
 
-### 存储代理 sign key=/（短表有指针）
+### The Storage Proxy sign key=/ (the short table points here)
 
-认：业务网关把对象存储代理成 `/api/storage/sign`（或同类 sign），query 只吃 `key`。`key=/` 或 `key=.` 回 S3 `ListBucketResult` XML，不是申请 STS。
+Recognize: the business gateway proxies the object storage as `/api/storage/sign` (or a similar sign), and the query only accepts `key`. `key=/` or `key=.` returns the S3 `ListBucketResult` XML; it is not an STS request.
 
-打（不登录）：
+Attack (without logging in):
 
-1. GET `?key=/`（再试 `.`）。对照乱填 key 应 `NoSuchKey` / 400  
-2. 列表里抄业务前缀（`images/` `editor-` 一类）再 GET 同一口  
-3. 看对象是不是未公开素材，不要停在官网 Banner  
+1. GET `?key=/` (then try `.`). The control is that a garbage key should give `NoSuchKey` / 400  
+2. Copy the business prefixes from the listing (`images/`, `editor-` and the like) and GET the same endpoint again  
+3. See whether the objects are unpublished material, do not stop at the official site Banner  
 
-算成：列出并读到他人未公开对象原文。
+Count it as a hit when: you list and read the full content of someone else's unpublished object.
 
-假点：只有 app-static 公开静态；`filename=` 400 当没口。单站没中不删短表这行。和 STS 通配（先领钥）、桶策略匿名全开（直打桶域）不是一条：本条是 **业务网关自己当 List/Get 代理**。
+False positives: only the public app-static assets; `filename=` 400 is treated as "no endpoint". If it does not work on a single site, do not delete this line of the short table. It is not the same as the STS wildcard (request the key first) or the bucket policy fully open to anonymous (hit the bucket domain directly): this entry is **the business gateway acting as the List/Get proxy itself**.
 
 
-### 制品下载详情把 uin 有无当登录闸（短表有指针）
+### The Artifact Download Detail Uses the Presence of uin as the Login Gate (the short table points here)
 
-认：软件/专有云/物料下载中心；详情 JSON 有 `DownloadURL`；前端从 Cookie 抄 `uin`/`skey` 拼 query。空身份时 URL 是空串、页面跳登录。
+Recognize: a software / proprietary cloud / material download center; the detail JSON has `DownloadURL`; the front end copies `uin`/`skey` from the Cookie and assembles the query. With an empty identity the URL is an empty string and the page jumps to the login.
 
-打：不登录 GET 详情，身份字段填非空假值（`uin=1`），不要 skey。对照空 uin。拿回的带签 URL Range GET 前几十字节看 ELF/PK。
+Attack: GET the detail without logging in and fill the identity field with a non-empty fake value (`uin=1`), no skey. Use the empty uin as the control. Range GET the first few dozen bytes of the signed URL you got back and look for ELF/PK.
 
-算成：专有云安装包/内部部署文档真文件。空 uin 也出 URL → 完全无鉴权（另一条）。带签 403 / 只有公开说明书 → 没成。
+Count it as a hit when: the real file of a proprietary cloud installer / internal deployment document comes back. If the URL also appears with an empty uin → it is completely unauthenticated (a separate entry). A 403 on the signed URL / only the public manual → it did not work.
 
-### 入驻 JS 写死 fileKey（短表有指针）
+### The Onboarding JS Hardcodes the fileKey (the short table points here)
 
-认：入驻/资质 SPA 打包 JS 的 mock 或演示 formData 写死一长串密文 `fileKey`。站点根 301 到新域，**旧 host 下载口可能还活**。不要把 mock 当占位丢掉，也不要把 301 当整站废。
+Recognize: the mock or demo formData in the bundled JS of the onboarding / qualification SPA hardcodes a long ciphertext `fileKey`. The site root 301s to a new domain, **the download endpoint on the old host may still be alive**. Do not drop the mock as a placeholder, and do not treat the 301 as the whole site being dead.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 跟新域 chunk 抄 `fileKey`  
-2. 打旧 host `/json/view/file/downloadFile?fileKey=`（或同类）  
-3. 对照：乱填 fileKey 应空/错，真 key 出图  
+1. Follow the chunk on the new domain and copy the `fileKey`  
+2. Hit the old host `/json/view/file/downloadFile?fileKey=` (or the like)  
+3. Control: a garbage fileKey should be empty / an error, the real key produces the image  
 
-算成：私有桶执照/证件原图真下到。
+Count it as a hit when: the original license / ID document image in a private bucket really downloads.
 
-假点：把 301 新域名当整站废；mock fileKey 当下占位且乱填也出同一张图。单站没中不删短表这行。密钥实值、完整 JS 不进本篇。
+False positives: treating the 301 new domain as the whole site being dead; treating the mock fileKey as a placeholder where a garbage value produces the same image. If it does not work on a single site, do not delete this line of the short table. The real key values and the full JS do not go into this article.
 
-### 分享鉴权 false 仍下媒体（短表有指针）
+### Sharing Authorization false Still Downloads the Media (the short table points here)
 
-认：云录制分享；鉴权接口有 `download_enable`/`view_minutes_enable`。或会议 JSON 网关根本没有 `permission/auth`（404 别停）。
+Recognize: a cloud recording share; the authorization endpoint has `download_enable`/`view_minutes_enable`. Or the meeting JSON gateway simply has no `permission/auth` at all (do not stop at the 404).
 
-打（不登录）：
+Attack (without logging in):
 
-1. `download-multi-record-file` **和** `sign-multi-record-file` 都打（要 `auth_share_id`+`resource_type`）。国际 JSON 网关缺 `sharing_id` 只回 `2710500 参数非法`，`auth_share_id` 和 `sharing_id` 一起带才签发 MP4；缺了会当没洞。**POST JSON 报「录制 id 不能为空」别停，改 GET query 把 record_id / auth_share_id 放进 URL。**  
-2. 没有鉴权口不要当成没入口：直接打 `public/record-detail/download-multi-record-file`。  
-3. 纪要/时间线 `get-full-summary` / `query-timeline` 只填 `record_id` 也试，不要默认必须带 share。  
-4. COS 无 Referer 的 403 **不是终点**：带分享页 Referer 再 GET。  
-5. `permission/get-cfg` 看会不会吐同会其它 record。  
-6. 只拿到 url 没 GET 到 MP4 算半条，继续跟。  
+1. Hit **both** `download-multi-record-file` **and** `sign-multi-record-file` (they need `auth_share_id`+`resource_type`). The international JSON gateway answers only `2710500 invalid parameter` when `sharing_id` is missing; the MP4 is issued only when `auth_share_id` and `sharing_id` are sent together; if it is missing you will think there is no vulnerability. **If the POST JSON says "the recording id cannot be empty", do not stop — switch to a GET query and put record_id / auth_share_id into the URL.**  
+2. Do not read the absence of an authorization endpoint as the absence of an entry point: hit `public/record-detail/download-multi-record-file` directly.  
+3. For the summary / timeline, `get-full-summary` / `query-timeline`, try it with only `record_id` filled in, do not assume a share parameter is mandatory.  
+4. The 403 from COS without a Referer **is not the end point**: GET again with the Referer of the share page.  
+5. Check with `permission/get-cfg` whether it spits out other records of the same meeting.  
+6. Only getting the url without GETting the MP4 counts as half a result, keep following.  
 
-算成：鉴权写 false 仍拉到真 MP4（ftypisom+体积）；或只要 record_id 出纪要全文（不是标题）。
+Count it as a hit when: the authorization is written as false and you still pull a real MP4 (ftypisom plus a size); or with only record_id you get the full text of the summary (not just the title).
 
-假点：鉴权真拦了、下不到文件；只有公开说明书；纪要只要标题没有正文。单站没中不删短表这行。
+False positives: the authorization really blocks and the file cannot be downloaded; only the public manual; the summary only gives the title and no body. If it does not work on a single site, do not delete this line of the short table.
 
-### 密码分享回包带明文提取码（短表有指针）
+### The Password Share Response Carries the Plaintext Extraction Code (the short table points here)
 
-认：分享详情 JSON 一边 `need_pwd` / `auth_level`（或同类）表示要提取码，一边 auth 对象把明文提取码放进 `pass_word`（或同类）。或落地 HTML / `syncData` 内联同一明文码。
+Recognize: in the share detail JSON, on the one hand `need_pwd` / `auth_level` (or the like) says an extraction code is required, on the other hand the auth object puts the plaintext extraction code into `pass_word` (or the like). Or the landing HTML / `syncData` inlines the same plaintext code.
 
-打（不登录）：
+Attack (without logging in):
 
-1. 先空着提取码打查看口。对照：文件列表应空，闸字段应是要码。  
-2. 同一份回包里抄明文码，填回查看口。对照：空密时列表空、填了才出 `file_id`。  
-3. **落地 HTML / `syncData` 里已经有明文 `pass_word` 就直接抄**，不必先打 View CGI。  
-4. 拿 `file_id` 和这份码打下载口，跟到真文件头（PDF/ZIP 一类正文），不要停在 JSON 有码。
+1. First hit the view endpoint with the extraction code left empty. Control: the file list should be empty and the gate field should say a code is required.  
+2. Copy the plaintext code from the same response and put it back into the view endpoint. Control: the list is empty with an empty code, and `file_id` only appears once you fill it in.  
+3. **If the landing HTML / `syncData` already contains the plaintext `pass_word`, just copy it**, there is no need to hit the View CGI first.  
+4. Use the `file_id` and that code to hit the download endpoint and follow it to the real file header (a body like PDF / ZIP), do not stop at the JSON having the code.
 
-算成：拿到提取码并下到密码分享正文，不是空密直接出文件列表。
+Count it as a hit when: you get the extraction code and download the password-protected share body, not an empty code that directly returns the file list.
 
-假点：`pass_word` 是哈希抄了登不进；空密 View 已经出文件（那是无提取码分享，不是这枪）。单站没中不删短表这行。
-密钥实值、完整 JS 不进本篇。
+False positives: `pass_word` is a hash and the copied value does not get you in; the View with an empty code already returns the file (that is a share without an extraction code, not this shot). If it does not work on a single site, do not delete this line of the short table.
+The real key values and the full JS do not go into this article.
 
-## temp 上传无白名单 + 域名内 html 托管（短表有指针）
+## temp Upload Without a Whitelist + html Hosting on the Same Domain (the short table points here)
 
-**形态**：业务上传口（照片/材料）挂在拦截器匿名白名单里，layui 前端 `exts: 'jpg|jpeg'` 只是前端行为，服务端不校验扩展名；落地目录在应用自己的静态前缀下（如 `/cdn/data/temp/<uuid>.<ext>`），同一域名可直接 GET。
+**Shape**: the business upload endpoint (photo / material) is in the anonymous whitelist of the interceptor; the layui front-end `exts: 'jpg|jpeg'` is front-end behaviour only and the server does not validate the extension; the landing directory is under the application's own static prefix (such as `/cdn/data/temp/<uuid>.<ext>`) and the same domain can GET it directly.
 
-**打法**：
-1. 不登录 multipart 直传 `.txt` 探服务端过滤（受理=无白名单）。
-2. 再传 `.html`，GET 落地路径看 `Content-Type`：`text/html` 内联渲染 = **官方域名钓鱼页托管**（比任意文件读更值钱的定性）。
-3. 传 `.jsp/.jspx` 验证是否解析（上传成功但 GET 404/原样字节=不解析，无 RCE，如实写）。
-4. 记频控/容量/过期机制有无；文件 UUID 重命名=不可覆盖他人文件。
+**Method**:
+1. Without logging in, multipart upload a `.txt` directly to probe the server-side filter (accepted = no whitelist).
+2. Then upload a `.html`, GET the landing path and look at the `Content-Type`: `text/html` rendered inline = **phishing page hosting on the official domain** (a more valuable classification than arbitrary file read).
+3. Upload a `.jsp/.jspx` to verify whether it is parsed (upload succeeds but GET gives 404 / the same bytes = not parsed, no RCE, write it down truthfully).
+4. Note whether there is rate limiting / capacity / expiry; the file is renamed to a UUID = other people's files cannot be overwritten.
 
-**过门槛**：官方域名下 200 text/html 渲染自传页面（钓鱼托管成立）。
-**不过**：上传口要登录；服务端拒非图片后缀；落地按 octet-stream 强制下载。
+**Passes the bar**: under the official domain a 200 text/html renders the self-uploaded page (the phishing hosting holds).
+**Does not pass**: the upload endpoint requires a login; the server rejects non-image extensions; the landing file is forced to download as octet-stream.

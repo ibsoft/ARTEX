@@ -1,594 +1,594 @@
-> 写不写只认 `~/.grok/rules/vuln-report-format.md`。进站有会话时最低探针见 `dig-scope` §4.2.3（对象图、换 id、哨兵值）；单号用列表/回包里的他人 id，不为第二号磨注册。默认先用读/列表差分证明跨用户·跨租户。写越权仍要测，但**不是**对着别人已有数据改/删。顺序见下「写越权怎么打」。禁止批量改删、禁止真资损。
-> 短表指针用标题搜。英文 BOLA 百科已砍；写越权怎么打仍在上半。
+> Whether to write it up is decided only by `~/.grok/rules/vuln-report-format.md`. The minimum probes when entering a site with a session are in `dig-scope` §4.2.3 (the object graph, swapping the id, sentinel values); with a single account use the other people's ids from the list / the response, do not grind registrations to get a second account. By default prove the cross-user / cross-tenant with a read / list difference first. Write unauthorized access still has to be tested, but **not** by modifying / deleting other people's existing data. The order is in "How to test write unauthorized access" below. Batch modify/delete is forbidden, real asset loss is forbidden.
+> Search the short table pointers by title. The English BOLA encyclopedia has been cut; how to test write unauthorized access is still in the upper half.
 
-## 一、原有知识库
+## I. Original Knowledge Base
 
-# 越权漏洞（IDOR/权限绕过）测试手册
+# Unauthorized Access Vulnerability (IDOR / Privilege Bypass) Test Manual
 
-> **最小伤害：** 默认读/列表差分。写越权要测，按「先加自己的 → 再删自己加的」。不要把「只读」理解成「写 IDOR 不测不报」。
+> **Minimal harm:** by default a read / list difference. Write unauthorized access has to be tested, following "first add your own → then delete the one you added". Do not read "read only" as "write IDOR is not tested and not reported".
 
-### 写越权怎么打（先加后清）
+### How to test write unauthorized access (add first, then clean up)
 
-读差分够闭环就不要写。读不够、要证「能改别人的东西」时：
+If the read difference is enough to close the loop, do not write. When the read is not enough and you have to prove "you can modify other people's stuff":
 
-1. **先测添加。** 用自己的号（或未登录）调创建口，看能不能挂到别人名下 / 别人店 / 别人租户。成功 = 写越权已证。  
-2. **再删自己刚加的那一条。** 用同一条接口或对应删除口清掉，别留脏数据。  
-3. **不要**去改别人已有订单、改别人密码/角色、删别人原来的地址/券/商品。那些删不干净，也不是最小证伪。  
-4. 现场没有创建口、只有改/删现成对象：改一个**自己能改回去**的测试字段，打一次就停。改密 / 改角色 / 改绑按 `dig-scope` §4.2.2 和 `authbypass-test.md` **可探**（拿掉旧验看过不过）；过了立刻改回；改不回就停在回包，不要把别人的密、角色、邮箱留下。  
-5. 要证资损：只动**自己能改回去的**测试金额/状态，打一次立刻改回。不要真转走生产资金、不要清别人库存、不要把别人已有单改到收不回。**不是**支付/写 IDOR 不测。禁止批量、禁止对着生产主数据试删。本段是最小伤害，**不是**「写 IDOR / 接管 / 加字段不测」。
+1. **Test the create first.** Use your own account (or no login) to call the create endpoint and see whether it can be attached to another person's name / another shop / another tenant. Success = write unauthorized access is proven.  
+2. **Then delete the row you just added.** Clean it up with the same interface or the matching delete endpoint, do not leave dirty data behind.  
+3. **Do not** modify other people's existing orders, change other people's password/role, or delete other people's original addresses / coupons / products. Those cannot be cleaned up and they are not the minimal disproof either.  
+4. When there is no create endpoint on the site and only modify/delete of existing objects: change a test field **you can change back**, fire once and stop. Password change / role change / rebinding follow `dig-scope` §4.2.2 and `authbypass-test.md` and are **allowed to be probed** (remove the old value and see whether it passes); if it passes, change it back immediately; if it cannot be changed back, stop at the response, do not leave someone else's password, role or email behind.  
+5. To prove asset loss: only touch a test amount / status **you can change back**, change it back immediately after firing once. Do not really transfer production funds away, do not clear other people's stock, do not change other people's existing orders into an unrecoverable state. **This does not mean** payment / write IDOR is not tested. Batch is forbidden, trying to delete production master data is forbidden. This section is the minimal harm rule, it is **not** "write IDOR / takeover / adding a field is not tested".
 
-## 概念区分
+## Distinguishing the concepts
 
-- **水平越权**: 同权限级别，访问他人资源（A 访问 B 的订单）
-- **垂直越权**: 低权限账户调用高权限接口（普通用户调管理员 API）
-- **未授权访问**: 未登录直接访问需认证接口
+- **Horizontal unauthorized access**: the same privilege level, accessing another person's resource (A accessing B's order)
+- **Vertical unauthorized access**: a low-privilege account calling a high-privilege interface (an ordinary user calling the admin API)
+- **Unauthenticated access**: accessing an interface that requires authentication without logging in
 
 ---
 
-## 测试流程
+## Test flow
 
-### Step 1: 找到用户标识参数
+### Step 1: Find the user identifier parameters
 
-在以下位置寻找用户/资源标识：
-
-```
-URL 路径:    /api/user/12345/info
-URL 参数:    ?userId=12345&orderId=ABC
-请求体:      {"uid": 12345, "target_id": "user_abc"}
-响应体中:    {"id": 12345, "created_by": 67890}  ← 收集这些 ID
-```
-
-**高价值接口特征**:
-- 包含 `user`, `account`, `profile`, `order`, `bill`, `message` 的路径
-- 响应包含他人的手机号、邮箱、真实姓名、身份证
-- 修改类接口: `update`, `edit`, `delete`, `change`
-
-### Step 2: 对象 id（有两号更好，没有也不磨注册）
+Look for the user/resource identifiers in the following places:
 
 ```
-有对照号：账号 A 登录拿 token，账号 B 的资源 ID 做对照。
-单号 / 没号：用列表、回包、邻号、`0`/`-1`/空当他人 id（`dig-scope` §4.2.3）。禁止为凑第二号去磨注册。
+URL path:     /api/user/12345/info
+URL param:    ?userId=12345&orderId=ABC
+Request body: {"uid": 12345, "target_id": "user_abc"}
+In response:  {"id": 12345, "created_by": 67890}  ← collect these IDs
 ```
 
-### Step 3: 替换标识符测试
+**High-value interface characteristics**:
+- Paths containing `user`, `account`, `profile`, `order`, `bill`, `message`
+- The response contains another person's phone number, email, real name, ID card number
+- Modify-class interfaces: `update`, `edit`, `delete`, `change`
+
+### Step 2: Object ids (two accounts are better, without one you do not grind registrations)
+
+```
+With a control account: account A logs in to get a token, use account B's resource IDs as the control.
+Single account / no account: use the list, the response, the neighbouring id, `0`/`-1`/empty as another person's id (`dig-scope` §4.2.3). It is forbidden to grind registrations just to get a second account.
+```
+
+### Step 3: Substitute the identifier test
 
 ```python
-# 水平越权测试示例
-# 用 A 的 token 访问 B 的资源
+# Horizontal unauthorized access test example
+# Use A's token to access B's resource
 
 import requests
 
 token_a = "Bearer eyJ..."
-victim_user_id = "B的用户ID"
+victim_user_id = "B's user ID"
 
-# 原始请求（访问自己）
+# Original request (accessing yourself)
 r1 = requests.get(
     "https://target.com/api/user/info",
-    params={"userId": "A的ID"},
+    params={"userId": "A's ID"},
     headers={"Authorization": token_a}
 )
 
-# 越权请求（访问 B）
+# Unauthorized request (accessing B)
 r2 = requests.get(
     "https://target.com/api/user/info",
     params={"userId": victim_user_id},
     headers={"Authorization": token_a}
 )
 
-# 对比响应
-print("自己:", r1.json())
-print("他人:", r2.json())
-# 若 r2 成功返回 B 的数据 → 水平越权
+# Compare the responses
+print("self:", r1.json())
+print("other:", r2.json())
+# If r2 successfully returns B's data → horizontal unauthorized access
 ```
 
-### Step 4: 垂直越权测试
+### Step 4: Vertical unauthorized access test
 
 ```bash
-# 用普通用户 token 调用管理员接口
-# 先在管理员账号下抓包找到管理接口
+# Call the admin interface with an ordinary user's token
+# First capture the traffic under the admin account to find the admin interface
 ADMIN_ENDPOINT="https://target.com/api/admin/users/list"
-USER_TOKEN="普通用户的token"
+USER_TOKEN="an ordinary user's token"
 
 curl -X GET "$ADMIN_ENDPOINT" \
   -H "Authorization: Bearer $USER_TOKEN" \
   -H "Content-Type: application/json"
 
-# 200 成功 → 垂直越权
-# 403 Forbidden → 有权限控制
+# 200 success → vertical unauthorized access
+# 403 Forbidden → there is authorization control
 ```
 
-### Step 5: 未授权访问测试
+### Step 5: Unauthenticated access test
 
 ```bash
-# 去掉 Authorization 头直接请求
+# Drop the Authorization header and request directly
 curl -X GET "https://target.com/api/user/info?userId=12345"
 
-# 或替换为无效 token
+# Or replace it with an invalid token
 curl -X GET "https://target.com/api/user/info?userId=12345" \
   -H "Authorization: Bearer invalid_token_123"
 ```
 
 ---
 
-## 常见绕过技巧
+## Common bypass techniques
 
-### ID 猜测
+### ID guessing
 ```
-数字 ID: 尝试 ±1, ±10, 0, -1, 999999
-列表上的租户/应用字段：换别人真实 ID 拦了，再试 0 / -1 / 空 / 不传（见下「哨兵租户」）
-UUID: 可能从响应或 JS 中获取其他用户 UUID
-手机号: 某些接口直接用手机号做标识
+Numeric ID: try ±1, ±10, 0, -1, 999999
+Tenant/application field on the list: if swapping in another person's real ID is blocked, also try 0 / -1 / empty / not passing it (see "Sentinel tenant" below)
+UUID: you may get other users' UUIDs from the response or from the JS
+Phone number: some interfaces use the phone number directly as the identifier
 ```
 
-### 参数污染
+### Parameter pollution
 ```
-# 同名参数多次提交
+# Submit the same-named parameter multiple times
 POST /api/user/info?userId=A_ID&userId=B_ID
 POST body: userId=A_ID   + URL: ?userId=B_ID
 ```
 
-### 路径遍历
+### Path traversal
 ```
 /api/user/A_ID/orders  →  /api/user/B_ID/orders
 /api/order/123         →  /api/order/124, 125...
 ```
 
-### 编码绕过
+### Encoding bypass
 ```
-userId=12345         → userId=0x3039（16进制）
-userId=12345         → userId=%31%32%33%34%35（URL编码）
-```
-
----
-
-## PoC 证据收集
-
-```
-必须保存:
-1. 请求完整内容（含 token、headers）
-2. 响应完整内容（含受害者数据）
-3. 对比截图（A 的正常响应 vs 越权响应）
-4. 受害账号 ID 和数据的对应关系证明
+userId=12345         → userId=0x3039 (hexadecimal)
+userId=12345         → userId=%31%32%33%34%35 (URL-encoded)
 ```
 
 ---
 
-### 密文 ID（短表有指针）
+## PoC evidence collection
 
-认：改/查地址、订单、资料的请求 id 是一长串密文；回包或列表里能看到明文小数字；JS 有 `RSAUtils` / `JSEncrypt` / `security.js`，或写死 `modulus` + `exponent`。
+```
+You must save:
+1. The full request content (including the token and the headers)
+2. The full response content (including the victim's data)
+3. A comparison screenshot (A's normal response vs the unauthorized access response)
+4. Proof of the mapping between the victim account ID and the data
+```
 
-打：密文不是墙。公钥谁都能用。
+---
 
-1. 先打自己的那条，对照回包里的明文 id  
-2. 用同一套前端加密，把相邻数字（明文±1、再往两边走）自己加密  
-3. 只换这个密文 id，会话不动  
+### Encrypted ID (the short table has a pointer)
 
-算成：换过去之后出**别人**的姓名/手机/地址。只证明自己的密文能解回自己的明文 → 不算。
+Recognise: the request id for modifying/querying an address, an order or the profile data is a long encrypted string; the plain small number is visible in the response or the list; the JS has `RSAUtils` / `JSEncrypt` / `security.js`, or hardcodes `modulus` + `exponent`.
 
-假点：服务端按会话过滤，加密对了也只回自己的；那把钥匙是验签用的，乱加密直接拒。单站没中不删短表这行。钥的实值、某站 `security.js` 链接不进库，现场从当前站 JS 抄。
+Attack: the ciphertext is not a wall. The public key can be used by anyone.
 
-### 哨兵租户（短表有指针）
+1. First fire your own one, and use the plain id in the response as the control  
+2. Use the same front-end encryption to encrypt the neighbouring numbers yourself (plain ±1, then further out in both directions)  
+3. Swap only that encrypted id, the session stays the same  
 
-认：工单 / 资质 / 会话列表带 `appId`、`tenantId`、`orgId`；回包里有附件 URL（`sign` + `file_name` + 又一个租户字段）。
+Counts as: after the swap it returns **another person's** name / phone / address. Only proving that your own ciphertext decrypts back to your own plain number → does not count.
 
-打（换真实他 ID 是已有水平越权，这里多一枪）：
+False positives: the server filters by session, so even with the correct encryption it only returns your own; that key is for signature verification, random encryption is rejected outright. A miss on a single site does not remove this line from the short table. The real key value and a certain site's `security.js` link do not go into the database, copy them from the current site's JS on the spot.
 
-1. 租户字段试 `0`、`-1`、空串、不传 —— 后端常把哨兵值当成「不过滤」  
-2. `total` / 条数相对本租户基线暴涨才算打穿；加大 `pageSize`、翻 `page` 只是把量拉全，**不是洞**  
-3. 类型字段（`serviceType` 一类）同样试 `0` / `-1`，可能切到另一套业务单  
-4. 列表里的带签下载：原样打开常 403；**`sign` / `file_name` 不动，只把 URL 里的租户改成自己的**（签名没罩住这个字段）。正文在 `file-upload-test.md` 预签名那段  
+### Sentinel tenant (the short table has a pointer)
 
-算成：列表出现他租户的工单正文 / 客服对话，或附件真下到对方证照。主体是跨租户业务读。
+Recognise: the ticket / qualification / session list carries `appId`, `tenantId`, `orgId`; the response has an attachment URL (`sign` + `file_name` + one more tenant field).
 
-假点：`0` 仍只回自己的；换租户下载 403；只有文件通道、没有业务列表。哨兵值没中 → 不删这行，下一站列表过滤照样试。
+Attack (swapping in another person's real ID is an existing horizontal unauthorized access, this is one extra shot):
 
-### 制品库 catalog 不过滤租户（短表有指针）
+1. Try `0`, `-1`, the empty string and not passing it on the tenant field —— the back end often treats the sentinel values as "do not filter"  
+2. Only a blow-up of `total` / the row count relative to this tenant's baseline counts as breaking through; enlarging `pageSize` and paging through `page` just pulls the whole volume out, **that is not a hole**  
+3. The type field (`serviceType` style) also gets `0` / `-1` tried, it may switch you to another set of business orders  
+4. The signed download in the list: opening it as-is often gives 403; **leave `sign` / `file_name` alone and only change the tenant in the URL to your own** (the signature does not cover that field). The body is in the pre-signed section of `file-upload-test.md`  
 
-认：有容器 / 云函数 / 小程序云；能 `docker login` 或看到 Registry / Harbor / `/v2/`。
+Counts as: another tenant's ticket body / customer-service conversation appears in the list, or the attachment really downloads the other party's licence. The core is a cross-tenant business read.
 
-打：这是列表越权，不是未授权下文件。
+False positives: `0` still only returns your own; the download with another tenant gives 403; there is only a file channel and no business list. The sentinel values did not work → do not remove this line, keep trying the list filtering on the next site.
 
-1. 用**自己的号**登录制品库  
-2. `GET /v2/_catalog`（Harbor 还有项目列表一类接口，同一枪）  
-3. 回包仓库名对得上**别人租户** → 再 `/v2/<仓库>/tags/list`，`docker pull` 其中一个  
+### Artifact repository catalog does not filter the tenant (the short table has a pointer)
 
-算成：catalog 里是他租户的私有仓，并且镜像能拉下来（层里是对方的应用/配置）。只证明自己能 login、只能拉官方公开镜像 → 不算。
+Recognise: there are containers / cloud functions / mini program cloud; you can `docker login` or you see a Registry / Harbor / `/v2/`.
 
-假点：catalog 只回自己的；列出名字但 pull 403；本来就是公开库。单站没中不删短表这行。
+Attack: this is a list unauthorized access, not an unauthorized file download.
 
-和匿名 fileId 下载、和 OSS 桶策略全开都不是一条：本条是 **登录后 catalog 把全站私有仓交出来**。
+1. Log into the artifact repository **with your own account**  
+2. `GET /v2/_catalog` (Harbor also has a project-list style interface, same shot)  
+3. If the repository name in the response matches **another tenant** → then `/v2/<repo>/tags/list` and `docker pull` one of them  
 
-### 登录前缀双胞胎（短表有指针）
+Counts as: the catalog holds another tenant's private repository and the image can actually be pulled (the layers hold the other party's application/config). Only proving that you can log in yourself and can only pull the official public image → does not count.
 
-认：业务 H5 把登录 RPC 写在 `/fapi/d/`（或同类需登录前缀）；同网关另有 `/fapi/n/`（或 n / unlogin / guest）未登录前缀。只打 JS 里的 d 口会看起来整段请登录。
+False positives: the catalog only returns your own; the names are listed but the pull gives 403; it was a public repository to begin with. A miss on a single site does not remove this line from the short table.
 
-打（不登录）：
+This is not the same as an anonymous fileId download, nor as an OSS bucket with the policy wide open: this entry is **the catalog handing out the whole site's private repositories after login**.
 
-1. 对照 d 口应请登录 / 要票  
-2. 把 path 里的 `d` 改成 `n`，同一 RPC、同一对象 id 再打  
-3. 换邻号；回包证件照 URL 跟着打开  
+### Login-prefix twins (the short table has a pointer)
 
-算成：不登录出他人身份证 / 证件照 / 手机。
+Recognise: the business H5 puts the login RPC under `/fapi/d/` (or a similar prefix that requires login); the same gateway also has `/fapi/n/` (or n / unlogin / guest) as the not-logged-in prefix. Firing only the d endpoint found in the JS makes the whole thing look like it asks you to log in.
 
-假点：n 仍请登录；n 只有公开配置；只有自己刚交的补件。单站没中不删短表这行。
+Attack (without logging in):
 
-### 数字 RPC 邻 cmd（短表有指针）
+1. The control is that the d endpoint should ask you to log in / demand a ticket  
+2. Change the `d` in the path to `n`, fire the same RPC with the same object id again  
+3. Swap in a neighbouring id; open the ID photo URL from the response as well  
 
-认：业务页 JS 调数字 RPC 网关（`/data/{数字}/forward` 一类）。页面往往只写死一个 cmd（发票/广告一类）。邻号可能是另一套内部列表/写口，不要停在写死的那一个。`数字 RPC 网关` 是常见皮，没有这名仍打。
+Counts as: without logging in it returns another person's ID card / ID photo / phone number.
 
-打（不登录）：
+False positives: n still asks you to log in; n only has public configuration; only the supplement you just submitted yourself. A miss on a single site does not remove this line from the short table.
 
-1. 抄 JS 里的 forward 地址，把 path 里的数字换成邻号  
-2. 先空 `{"req":{}}` 看列表；对照写死 cmd 应是另一套业务  
-3. 列表出内部记录再带 id 打邻写口（先假 id / 已空 id）。过了能改回的改回  
+### Numeric RPC neighbouring cmd (the short table has a pointer)
 
-算成：内部发布/操作人正文，或字段被改。
+Recognise: the business page JS calls a numeric RPC gateway (`/data/{number}/forward` style). The page often hardcodes only one cmd (invoice / advertisement style). The neighbouring number may be another set of internal list/write endpoints, do not stop at the hardcoded one. A `numeric RPC gateway` is a common skin, fire it even without that name.
 
-假点：邻号仍是同一套公开接口；只出公开软件目录。密钥实值不进库。单站没中不删短表这行。
+Attack (without logging in):
 
-### 身份域账号 CRUD（短表有指针）
+1. Copy the forward address from the JS and replace the number in the path with the neighbouring number  
+2. First fire an empty `{"req":{}}` and look at the list; the control is that the hardcoded cmd should be a different set of business  
+3. When the list gives internal records, take an id and fire the neighbouring write endpoint (first with a fake id / an already empty id). If it passes and you can change it back, change it back  
 
-认：同产品业务前端的账号 CRUD 口回登录闸（`AuthFailure.NoLogin`）；另有独立 `*-ids` 身份子域，同一套 `/api/ms-account/` 不要 Cookie。GET list 可能 404，POST 才出数。
+Counts as: the body of an internal release/operator, or a field was modified.
 
-打（不登录）：
+False positives: the neighbouring number is still the same set of public interfaces; only a public software catalogue comes out. Real key values do not go into the database. A miss on a single site does not remove this line from the short table.
 
-1. 业务前端同一条 list 对照应登录闸  
-2. 改打 ids 子域 `POST /api/ms-account/user/list`，空包/`Offset+Limit` 都试  
-3. 通了再 `generate` → `reset-pwd` 只带 Id（不带 Id 应参数错误）→ `delete` 清探测号  
+### Identity domain account CRUD (the short table has a pointer)
 
-算成：名单里是手机/企业邮箱；能建号、不验旧密改密、按 Ids 删。
+Recognise: the account CRUD endpoints of the same product's business front end return a login gate (`AuthFailure.NoLogin`); there is also a separate `*-ids` identity subdomain, the same `/api/ms-account/` family without a Cookie. A GET list may give 404, only a POST gives data.
 
-假点：只打了业务前端就当没洞；list 出数但 Mail/Phone 全空且写口也闸。单站没中不删短表这行。
+Attack (without logging in):
 
-### 列表过滤详情不闸（短表有指针）
+1. The control is that the same list on the business front end should give a login gate  
+2. Switch to the ids subdomain `POST /api/ms-account/user/list`, try both an empty body and `Offset+Limit`  
+3. Once it works, `generate` → `reset-pwd` with only the Id (without the Id it should give a parameter error) → `delete` to clean up the probe account  
 
-认：公开列表只出上架/公开；详情、hidden、tab、预览/导出用同一个业务 id。或列表有可见性查询参，默认把隐藏滤掉。或列表要登录/空包，详情只要数字 id + 业务键（workid 一类）。或对外详情把联系人/手机置空，审核/approval 详情用同一个业务 id。或文档 CMS 前端写死公开 `area` / `端` / `channel`，API 不鉴权。或对外搜索口有素材类型参（`materialType` / `tab`）默认公开值。或入驻/审核 query 只带业务 id 默认空壳。或同产品全量列表口不带可见性参，行里就带着 unpublished/offline 详情正文，公开搜索和橱窗详情仍闸。或浏览页/目录写访客请登录，同站 search API 未登录仍出内部/专有文档正文。
+Counts as: the list holds phone numbers / corporate emails; you can create an account, change a password without verifying the old one, and delete by Ids.
 
-打（不登录）：
+False positives: you only fired the business front end and called it no hole; the list gives data but Mail/Phone are all empty and the write endpoints are gated too. A miss on a single site does not remove this line from the short table.
 
-1. 记下公开列表 id；列表没有的 id 丢给详情 / hidden / tab；详情 403 再跟预览 / 导出  
-2. 列表口自己加 `status=hidden` / `all` / `private`（或同类可见性参）。对照：不带参列表空或只有公开；同一 id 打详情仍「没有权限」也别停——闸可能只套在详情上  
-3. **这条列表口 401 / 要登录 / 空包别停。** 换同产品另一条 guest 查询，看回包 `hidden` / `is_public` / `isHidden`。公开 contents 404 再打 hidden/contents 同一 id。详情只要数字 id + 业务键仍打。`is_secret=1` 仍出全文别停在标题。  
-4. **详情 200 且 JSON 已写尚未发布 / 要登录 / `canAnswer=false`，别停。** 看同包 `savedConfigDraft` / 同类草稿字段有没有未发布正文。拦截文案和草稿可以在同一份 JSON。  
-5. **对外详情 contact / mobile / email 置空别停。** 同一 id 再打审核 / approval / audit 详情；闸可能只套在对外展示口。  
-6. **作品/项目有 `period=edit|publish`（或同类状态参）别停在 publish。** 不登录打内容口 `period=edit`。对照：同一 id 的 publish 说不存在/已删除，info 挡「没权读别人的」。edit 仍出正文才算。  
-7. **JSON 列表筛选项 null / 缺字段报 Unknown / 参数错误，别停。** 把该字段改成空数组 `[]` 再打。后端常把空数组当成「不过滤」，匿名出下架 / 全表；缺参或 null 反而拦。对照：`null` 或删掉该键应报错或空，`[]` 才出已下架正文。
-8. **文档 CMS 前端写死公开 `area` / `端` / `channel`，别停在默认值。** 未登录把参改成内部区（常见 1 vs 2、oa vs public）。对照：默认公开列表没有的接入/加固/内网算法正文，改参后列表或详情出来才算。  
-9. **对外搜索口有 `materialType`（或同类素材类型）别停在前端默认公开值。** 对照公开规范/橱窗类型，改成内部市场素材、营销规范一类。path 缺 `/v2/` 报 `auth failed` 别停，按前端替换规则补上再打。算成：SSO 墙后、`isLimitAuth=1` 的内部物料名单/文件直链。  
-10. **自助入驻/审核 query 只带门店号/业务 id 出空壳别停。** 加上审核状态=已通过（`baseInfoStatus` 一类）再打。回包 `uid` 立刻跟邮箱/联系人口。对照：不带状态应空壳或没手机。  
+### The list filters but the detail is not gated (the short table has a pointer)
 
-11. **证照图 JSON 没有 idNo 别停。** 详情出商标注册证 / 执照扫描件就打开看：注册人行常把身份证号拼在姓名后面。图上对得上人就算，不要只扫 JSON 字段。  
-12. **导出任务列表 `pageNum=0` 空别当没数据。** 改 `pageNum=1` 再打，常能出全站别人的导出。抄 `fileName` / key 打 download。
-13. **详情 telephone / 手机字段打码别停。** 未发布详情的 `requirement` / 备注 / 自由文本里常把完整 11 位手机写进去，接口只剥了结构化字段。
-14. **全量列表口不带可见性参也打。** 行里直接看 unpublished / offline / rejected 详情正文。对照：公开搜索该 id total=0、人打开的橱窗详情说不存在。别只打公开搜索和详情页就当没洞。
-15. **浏览页/目录写访客请登录别停。** 同站 search API（Keyword+Page+PageSize）未登录仍可能出内部/专有文档正文和详情 URL。详情页 JSON `isLogined=false` 仍出全文别停。对照：人打开的目录页写着访客请登录才能看。
-16. **详情口已补 / 项目不存在别停。** 同站 visit-log / 埋点 / doc-add-visit-log 只要数字篇号仍可能出 OA/内部全文。对照：原详情口同一业务 id 应已拦。
-17. **目录写访客请登录才能看/下别停。** 同站文件列表口（`getHomeCosFileList` 一类，`solution_id`+`version_id`+`folder_id=0`）未登录仍可能出培训视频/白皮书/手册名单。列表 `file_id` 丢权限口（`getFilePrivilege`）看 `PreviewUrl` / 带签下载。对照：人打开的目录页写着访客请登录才能看、才能下。
-18. **内容 SPA 按 `location.host` 正则选 Color/网关域，别打错 TLD。** JS 里常见 `.*\\.jd\\.hk` → `内容网关域`；打成 `打错的内容网关域` 会当没口。打法仍是不登录楼层 queryContents + previewContentDetail。对照公开详情应不存在/1414。
-19. **文档站公开 itemList / 目录只出对外产品别停。** 未登录把 `item`（或同类项目号）改成纯数字自增打详情/page。正文可能是压缩 markdown，按前端同一套解开。对照：公开 itemList 没有的「对内/未对外/不对外」库才算。
-20. **收集表/问卷填报详情 JSON 的 relative / 关联表挂着答卷 sheet 别停。** 人打开的是填报页，答卷表可能另有 id。不登录打答卷表详情/opendoc。对照：填报页只是题目，答卷表才出身份证/手机单元格。
-21. **内容预览口只要数字 contentId，回包 `isDelete=1` / 已删除 / 未发布别停。** 对照公开橱窗应没有这篇。出整页 H5 或编辑器 JSON 才算，不要只看标题。
+Recognise: the public list only returns the listed/public items; the detail, hidden, tab, preview/export use the same business id. Or the list has a visibility query parameter that filters the hidden ones out by default. Or the list requires login/an empty body while the detail only needs a numeric id + a business key (workid style). Or the public detail blanks out the contact/phone while the review/approval detail uses the same business id. Or the document CMS front end hardcodes the public `area` / `client` / `channel` and the API does not authorize. Or the public search endpoint has a material type parameter (`materialType` / `tab`) defaulting to a public value. Or the onboarding/review query only carries the business id and returns an empty shell by default. Or the full list endpoint of the same product carries no visibility parameter and the rows already contain the unpublished/offline detail body, while the public search and the showcase detail are still gated. Or the browse page/catalogue says visitors must log in, while the same site's search API still returns internal/proprietary document bodies when not logged in.
 
-算成：未公开业务正文从列表出来（不是公开橱窗标题）；或他主体手机 / 证件；或证照图注册人行印着身份证号；或未发布/已下架作品源码正文。
+Attack (without logging in):
 
-假点：加了可见性参仍只出公开稿；只有标题没有正文；列表 401 就当没洞；edit 和 publish 出同一份已上架正文；空数组和缺参出同一份上架稿；`materialType` 仍只出公开橱窗；只带业务 id 出空壳就当没洞、没再加审核状态；只打了公开搜索/橱窗详情就当没洞；浏览页写请登录就当没洞；数字 item 仍是那几本公开文档。打错 Color 域当没口不是假点。单站没中不删短表这行。
+1. Note down the ids from the public list; feed the ids that are not on the list to the detail / hidden / tab; if the detail gives 403, follow up with preview / export  
+2. Add `status=hidden` / `all` / `private` (or a similar visibility parameter) yourself on the list endpoint. The control: without the parameter the list is empty or public only; if the same id on the detail still says "no permission" do not stop —— the gate may only be applied to the detail  
+3. **A 401 / a login request / an empty body on this list endpoint is not the end.** Switch to another guest query of the same product and look at `hidden` / `is_public` / `isHidden` in the response. If the public contents give 404, fire hidden/contents with the same id. The detail only needs a numeric id + a business key, keep firing it. `is_secret=1` still returning the full body is not the end, do not stop at the title.  
+4. **A 200 detail whose JSON already holds not-yet-published / login-required / `canAnswer=false` content is not the end.** Look at `savedConfigDraft` / a similar draft field in the same payload for unpublished body text. The blocking copy and the draft can be in the same JSON.  
+5. **A public detail that blanks out contact / mobile / email is not the end.** Fire the review / approval / audit detail with the same id; the gate may only be applied to the public display endpoint.  
+6. **A work/project with `period=edit|publish` (or a similar status parameter) is not the end at publish.** Without logging in, fire the content endpoint with `period=edit`. The control: publish for the same id says it does not exist / has been deleted, info blocks with "no permission to read other people's". Only edit still returning the body counts.  
+7. **A JSON list filter that is null / a missing field reporting Unknown / a parameter error is not the end.** Change that field to an empty array `[]` and fire again. The back end often treats an empty array as "do not filter" and returns the delisted / the whole table anonymously; a missing parameter or null is blocked instead. The control: `null` or removing the key should error out or come back empty, only `[]` brings out the delisted body.
+8. **The document CMS front end hardcodes the public `area` / `client` / `channel`, do not stop at the default value.** Without logging in, change the parameter to the internal zone (commonly 1 vs 2, oa vs public). The control: the onboarding/hardening/internal-network algorithm body that the default public list does not have only counts once it appears in the list or the detail after the parameter change.  
+9. **The public search endpoint has `materialType` (or a similar material type), do not stop at the front end's default public value.** Use the public spec/showcase type as the control and change it to an internal marketing material or marketing spec type. If the path is missing `/v2/` and reports `auth failed`, do not stop, add it according to the front end's substitution rules and fire again. Counts as: behind the SSO wall, the internal material list / direct file links with `isLimitAuth=1`.  
+10. **A self-service onboarding/review query that only carries the store number/business id and returns an empty shell is not the end.** Add the review status = approved (`baseInfoStatus` style) and fire again. Follow the `uid` in the response with the email/contact endpoint right away. The control: without the status it should be an empty shell or no phone number.  
 
-### 过网关无需鉴权头（短表有指针）
+11. **A licence image JSON without idNo is not the end.** When the detail gives a trademark registration certificate / a licence scan, open it and look: the registrant row often appends the ID card number after the name. If it matches a person on the image it counts, do not only scan the JSON fields.  
+12. **An empty export task list at `pageNum=0` is not no data.** Change it to `pageNum=1` and fire again, it often brings out other people's site-wide exports. Copy the `fileName` / key and fire the download.
+13. **A masked telephone / phone field in the detail is not the end.** The unpublished detail's `requirement` / remarks / free text often contain the full 11-digit phone number, the interface only strips the structured fields.
+14. **Fire the full list endpoint that carries no visibility parameter too.** Look straight at the unpublished / offline / rejected detail body in the rows. The control: the public search for that id gives total=0 and the showcase detail opened by a human says it does not exist. Do not fire only the public search and the detail page and call it no hole.
+15. **A browse page/catalogue that says visitors must log in is not the end.** The same site's search API (Keyword+Page+PageSize) may still return internal/proprietary document bodies and detail URLs when not logged in. The detail page JSON `isLogined=false` still returning the full body is not the end. The control: the catalogue page opened by a human says visitors must log in to see it.
+16. **A detail endpoint that says already supplemented / the project does not exist is not the end.** The same site's visit-log / tracking / doc-add-visit-log only needs a numeric document number and may still return the OA/internal full text. The control: the original detail endpoint should already be gated for the same business id.
+17. **A catalogue that says visitors must log in to view / download is not the end.** The same site's file list endpoint (`getHomeCosFileList` style, `solution_id`+`version_id`+`folder_id=0`) may still return the training videos / whitepapers / manual list when not logged in. Feed the list's `file_id` to the permission endpoint (`getFilePrivilege`) and look at `PreviewUrl` / the signed download. The control: the catalogue page opened by a human says visitors must log in to view and to download.
+18. **The content SPA picks the Color/gateway domain by a `location.host` regex, do not hit the wrong TLD.** In the JS you commonly see `.*\.jd\.hk` → `the content gateway domain`; firing `the wrong content gateway domain` counts as no endpoint. The method is still the not-logged-in floor queryContents + previewContentDetail. The control: the public detail should not exist / 1414.
+19. **The document site's public itemList / catalogue only returns the outward-facing products is not the end.** Without logging in, change `item` (or a similar item number) to a purely numeric auto-increment and fire the detail/page. The body may be compressed markdown, unpack it with the same method the front end uses. The control: only the "internal / not outward-facing / not for outsiders" libraries that the public itemList does not have count.
+20. **A collection form / questionnaire fill-in detail whose JSON's relative / linked table hangs the answer sheet is not the end.** What a human opens is the fill-in page, the answer sheet table may have a different id. Without logging in, fire the answer sheet table detail / opendoc. The control: the fill-in page only holds the questions, the answer sheet table is where the ID card / phone number cells come out.
+21. **A content preview endpoint that only needs a numeric contentId, and a response with `isDelete=1` / already deleted / not published is not the end.** The control: the public showcase should not have this article. Only a full-page H5 or an editor JSON counts, do not look at the title alone.
 
-认：物流 / 开放网关（`lop-proxy` 一类）前端 JS 写死 `Auth-Control: no-auth` + `LOP-DN`（业务域）。其它业务口请登录，带着这组头名单/运单口仍出数。
+Counts as: unpublished business body text comes out of the list (not the public showcase title); or another principal's phone number / ID document; or the registrant row of the licence image shows the ID card number; or the source body of an unpublished/delisted work.
 
-打（不登录）：
+False positives: even with the visibility parameter it only returns the public copy; only a title and no body; the list gives 401 and it is called no hole; edit and publish return the same published body; the empty array and the missing parameter return the same published copy; `materialType` still only returns the public showcase; only the business id gives an empty shell and it is called no hole without adding the review status; you only fired the public search / showcase detail and called it no hole; the browse page says please log in and it is called no hole; the numeric item is still those few public documents. Hitting the wrong Color domain is not a false positive. A miss on a single site does not remove this line from the short table.
 
-1. 抄 JS 里的 `LOP-DN` 和 `Auth-Control: no-auth`（或同类过网关鉴权头）  
-2. 空翻页打站点/名单口；再换可枚举 `siteId` 打运单/详情  
-3. 对照：不带头应请登录或 Host 未注册  
+### Passing the gateway needs no authorization header (the short table has a pointer)
 
-算成：出他人手机 / 住址 / 站点联系人，不是公开轨迹。
+Recognise: the front end JS of a logistics / open gateway (`lop-proxy` style) hardcodes `Auth-Control: no-auth` + `LOP-DN` (the business domain). The other business endpoints ask you to log in, but with this set of headers the list / waybill endpoints still return data.
 
-假点：头过了业务仍请登录；只有公开轨迹没有 PII。单站没中不删短表这行。
+Attack (without logging in):
 
-### 匿名会话读报名表（短表有指针）
+1. Copy `LOP-DN` and `Auth-Control: no-auth` from the JS (or a similar gateway-bypass authorization header)  
+2. Fire the site/list endpoint with an empty paging parameter; then swap in an enumerable `siteId` and fire the waybill / detail  
+3. Control: without the headers it should ask you to log in or the Host is not registered  
 
-认：BaaS 匿名 session；列表口不验管理员。页面写死几个管理员 ID，后台跳登录。Appwrite / Weavefox / TablesDB 是常见皮，没有这名仍打。前端常见 `Client().setEndpoint`、`X-Appwrite-Project`、`POST /v1/account/sessions/anonymous`；报名/活动表走 `tablesDB.listRows`。
+Counts as: another person's phone number / address / site contact comes out, not the public tracking.
 
-打（不登录、不要管理员号）：
+False positives: the headers pass but the business still asks you to log in; only the public tracking comes out with no PII. A miss on a single site does not remove this line from the short table.
 
-1. 无 Cookie 先打 `GET /v1/tablesdb/{db}/tables/{table}/rows` —— 基线应是 `total=0` / 空 rows（系统其实会拦游客）  
-2. `POST /v1/account/sessions/anonymous` body `{}`，头带同一 `X-Appwrite-Project`，拿 `Set-Cookie: a_session_…`  
-3. 带着这条匿名会话再打同一 listRows  
+### Anonymous session reads the signup table (the short table has a pointer)
 
-算成：匿名会话后 `total` 相对空会话暴涨，rows 里是**别人**的手机 / 邮箱 / 报名正文。管理员白名单只写在浏览器里、没套到列表口。
+Recognise: a BaaS anonymous session; the list endpoint does not check for an administrator. The page hardcodes a few administrator IDs, the backend bounces to login. Appwrite / Weavefox / TablesDB are common skins, fire it even without that name. Common in the front end: `Client().setEndpoint`, `X-Appwrite-Project`, `POST /v1/account/sessions/anonymous`; the signup / event table goes through `tablesDB.listRows`.
 
-假点：无会话已经是全表（那是完全无鉴权，另记）；匿名会话仍空或只有自己刚填的一条；DELETE 别人行 401 只说明写没开，读仍算；公开运营展示名单。单站没中不删短表这行。
+Attack (without logging in, without an administrator account):
 
-和「无 Project key、连匿名会话都不用就能 CRUD」不是同一枪：本条关键是 **匿名 session 被当成已登录，且不验管理员**。
+1. Without a Cookie, first fire `GET /v1/tablesdb/{db}/tables/{table}/rows` —— the baseline should be `total=0` / empty rows (the system does in fact block guests)  
+2. `POST /v1/account/sessions/anonymous` with body `{}` and the same `X-Appwrite-Project` header, take the `Set-Cookie: a_session_…`  
+3. With that anonymous session, fire the same listRows again  
 
-### 云开发匿名用户表（短表有指针）
+Counts as: after the anonymous session the `total` blows up relative to the empty session, and the rows hold **another person's** phone number / email / signup body. The administrator allowlist only lives in the browser and was never applied to the list endpoint.
 
-认：云开发开了匿名登录；有低代码数据源函数。控制台或前端能抄到环境 id。不是短表已有的 proxy `targetUrl`，也不是 BaaS `sessions/anonymous`。
+False positives: the whole table is already there without a session (that is no authorization at all, record it separately); the anonymous session is still empty or only has the row you just filled in yourself; DELETE on someone else's row gives 401, which only shows that write is not open, the read still counts; a public operations display list. A miss on a single site does not remove this line from the short table.
 
-打（不登录）：
+This is not the same shot as "no Project key, CRUD works without even using an anonymous session": the key of this entry is **an anonymous session being treated as logged in, with no administrator check**.
 
-1. `POST https://{envId}.api.云开发网关/auth/v1/signin/anonymously`，头 `x-device-id`，body `{}`，拿 JWT  
-2. `POST /v1/functions/lowcode-datasource`，`Authorization: Bearer` 那张票，body `dataSourceName=sys_user`、`methodName=wedaGetRecords`（`getRecords` 同源）  
-3. 对照：同一网关 `GET /auth/v1/user/query` 应拦匿名；数据源名 `users` 常行权限失败，**不要停**，`sys_user` 才是系统用户表  
-4. HTTP 网关（常见 `/web?env=`）回 `LOGIN_TYPE_DISABLED` **别停**：改 `POST /web?env=`，`auth.signInAnonymously` → `auth.getUserInfo` 拿 `jwt;expire`（**不要去掉分号后缀**）→ `functions.invokeFunction`，同样打 `sys_user` / `wedaGetRecords`  
-5. 旧 HS256 票丢 `/v1/functions` 报 `KID_INVALID` → 这枪没成，换第 4 步网关票，不要当「数据源不存在」  
-6. `sys_user` 行权限失败 **别停**：同一张 `/web` 匿名票改 `database.countDocument` / `database.queryDocument`，`collectionName=users`（互联登录落库的用户表，不是数据源名 `users`）  
+### Cloud development anonymous user table (the short table has a pointer)
 
-算成：records 里是**他人**手机 / 邮箱 / uin / 超管标记，不是自己刚匿名建的空号。
+Recognise: cloud development has anonymous login enabled; there are low-code data source functions. The environment id can be copied from the console or the front end. It is not the proxy `targetUrl` already in the short table, nor BaaS `sessions/anonymous`.
 
-假点：行权限拒匿名且 `/web` users 集合也空；数据源不存在；只出演示 todo/sales；旧 HS256 票 `KID_INVALID` 当没洞。HTTP 网关 `LOGIN_TYPE_DISABLED` 不是假点。数据源名 `users` 失败不算假点。单站没中不删短表这行。密钥实值、某次 JWT 不进库。
+Attack (without logging in):
 
-### 详情抄 openid 再打信箱（短表有指针）
+1. `POST https://{envId}.api.cloud-development-gateway/auth/v1/signin/anonymously`, header `x-device-id`, body `{}`, take the JWT  
+2. `POST /v1/functions/lowcode-datasource`, the `Authorization: Bearer` ticket from step 1, body `dataSourceName=sys_user`, `methodName=wedaGetRecords` (`getRecords` is the same source)  
+3. Control: `GET /auth/v1/user/query` on the same gateway should block anonymous; the data source name `users` often fails the row permission, **do not stop**, `sys_user` is the system user table  
+4. The HTTP gateway (commonly `/web?env=`) answering `LOGIN_TYPE_DISABLED` is **not the end**: switch to `POST /web?env=`, `auth.signInAnonymously` → `auth.getUserInfo` to get `jwt;expire` (**do not strip the semicolon suffix**) → `functions.invokeFunction`, and fire the same `sys_user` / `wedaGetRecords`  
+5. An old HS256 ticket getting `KID_INVALID` when sent to `/v1/functions` → this shot did not work, switch to the gateway ticket from step 4, do not treat it as "the data source does not exist"  
+6. A row permission failure on `sys_user` is **not the end**: with the same `/web` anonymous ticket, switch to `database.countDocument` / `database.queryDocument`, `collectionName=users` (the user table the federated login writes to, not the data source name `users`)  
 
-认：招募/指定用户详情带 `specifyUsers` 或 openid；H5 写死 SHA256 请求签名；或邀请页地址已有 `?openid=`。
+Counts as: the records hold **another person's** phone number / email / uin / super-admin flag, not the empty account you just created anonymously.
 
-打（不登录）：
+False positives: the row permission rejects anonymous and the `/web` users collection is also empty; the data source does not exist; only the demo todo/sales comes out; the old HS256 ticket gives `KID_INVALID` and it is called no hole. The HTTP gateway `LOGIN_TYPE_DISABLED` is not a false positive. A failure on the data source name `users` is not a false positive. A miss on a single site does not remove this line from the short table. Real key values and a JWT do not go into the database.
 
-1. 调详情抄 openid  
-2. 钥算 Signature 再打 `/msg/message/list/`  
-3. URL 上已有 openid 则再打无签名的 `get_invite_code` / `count` / `detail`，名单 `uid` 可再填回去  
+### Copy openid from the detail, then hit the mailbox (the short table has a pointer)
 
-算成：换 openid 信箱或邀请码/名单变，出现对方积分过期通知或打码手机昵称。
+Recognise: the recruit / specified-user detail carries `specifyUsers` or an openid; the H5 hardcodes a SHA256 request signature; or the invite page URL already has `?openid=`.
 
-假点：列表人人一样只是全站广播；接口要真登录/签名；假 openid 没有邀请码；公开运营名单。单站没中不删短表这行。
+Attack (without logging in):
 
-### 资料库 nodeId 未授权读全文（短表有指针）
+1. Call the detail and copy the openid  
+2. Use the key to compute the Signature and fire `/msg/message/list/`  
+3. If the URL already has an openid, also fire the unsigned `get_invite_code` / `count` / `detail`, and the list `uid` can be filled back in  
 
-认：发布页 conversation-data 的 artifactMap 有资料库 `nodeId`；主站 `/space/d/` 要登录。
+Counts as: after swapping the openid the mailbox or the invite code / list changes and the other party's points expiry notice or a masked phone nickname appears.
 
-打（不登录）：打发布域 `POST /space/api/page/share/query/pagechunk`（body=`pageId=nodeId`）。对照：分享页自己的 pageId 应是「不可分享」。
+False positives: the list is the same for everyone, it is only a site-wide broadcast; the interface needs a real login / signature; a fake openid has no invite code; a public operations list. A miss on a single site does not remove this line from the short table.
 
-算成：拉到他人文档全文（标题/角色卡/大纲，`role=editor`）。
+### Repository nodeId unauthorized full-text read (the short table has a pointer)
 
-假点：只读到已发布 HTML 快照；pagechunk 对资料库也 12607；正文已在对话快照里。单站没中不删短表这行。
+Recognise: the publish page's conversation-data artifactMap carries a repository `nodeId`; the main site `/space/d/` requires login.
 
-### 匿名 CSRF 头读详情（短表有指针）
+Attack (without logging in): fire the publish domain `POST /space/api/page/share/query/pagechunk` (body=`pageId=nodeId`). Control: the share page's own pageId should be "not shareable".
 
-认：匿名 CSRF/临时 token 口直接出 token；业务详情只验这个头不验登录；query 的数字 id 和回包 `data.id` 可以不是同一个号。不是助手 `GetHistoryList` 可选登录头（那枪见「助手历史未授权读他人任务」）。
+Counts as: you pull another person's full document (title / role card / outline, `role=editor`).
 
-打（不登录）：
+False positives: you only read the published HTML snapshot; pagechunk also gives 12607 for the repository; the body is already in the conversation snapshot. A miss on a single site does not remove this line from the short table.
 
-1. 打 csrf/token 口拿头  
-2. 详情换数字 id（1、2、13），**query id 对不上回包 id 别停**  
-3. 对照：不带头应失败；不存在的 id 应「不存在」
+### Anonymous CSRF header reads the detail (the short table has a pointer)
 
-算成：未上架/测试训练脚本或内部会话正文（cardMap/对白全文，不是标题）。
+Recognise: an anonymous CSRF / temporary token endpoint hands out the token directly; the business detail only validates this header and not the login; the numeric id in the query and the `data.id` in the response may not be the same number. It is not the optional login header of the assistant's `GetHistoryList` (that shot is in "Assistant history, unauthorized read of another user's task").
 
-假点：只有公开广场；token 过了仍空。单站没中不删短表这行。
+Attack (without logging in):
 
-### 自定义身份头当会话（短表有指针）
+1. Fire the csrf/token endpoint to get the header  
+2. Swap the detail to another numeric id (1, 2, 13), **a query id that does not match the response id is not the end**  
+3. Control: without the header it should fail; a non-existent id should say "does not exist"
 
-认：管理后台 SPA 请求拦截器把自定义头（`User-Id` / `employeeId` / `X-User-Id` 一类）当登录身份，不要 Cookie。未登录名单口往往只出数字员工/BD 号，没有手机。
+Counts as: the body of an unpublished / test training script or an internal conversation (cardMap / the full dialogue, not the title).
 
-打（不登录）：
+False positives: only the public plaza; the token passes and it is still empty. A miss on a single site does not remove this line from the short table.
 
-1. 抄 JS 拦截器里的头名  
-2. 未登录打名单（空参/总部筛）。只有数字号**别停**  
-3. 把头换成这个号打当前人信息口。对照：不带头或填 `1` 应查空  
+### Custom identity header used as the session (the short table has a pointer)
 
-算成：出他人姓名+11 位手机。
+Recognise: the admin backend SPA's request interceptor treats a custom header (`User-Id` / `employeeId` / `X-User-Id` style) as the login identity, no Cookie needed. The not-logged-in list endpoint often only returns numeric employee / BD numbers, no phone numbers.
 
-假点：头过了仍空；名单已经出手机（那是另一条）。单站没中不删短表这行。
+Attack (without logging in):
 
-和「匿名 CSRF 头读详情」不是一条：那条是临时 token 头，这条是**身份数字号进头**。和「入驻 H5 空参出招商通讯录」也不是一条：那条类目空着整表出手机，这条名单没手机还要再把头当身份打一枪。
+1. Copy the header name from the JS interceptor  
+2. Fire the list without logging in (empty parameters / HQ filter). Only numeric numbers is **not the end**  
+3. Put that number in the header and fire the current person's info endpoint. Control: without the header or with `1` it should come back empty  
 
-### 客户详情口还吃 phone（短表有指针）
+Counts as: another person's name + 11-digit phone number comes out.
 
-认：CRM / 企业 IM 客户详情口前端只写了外部联系人 id（`externalUserId` / `contactId`）。只带这个 id 回空壳。后端还吃 `phone`，常还要 `tagShow` / `udfShow` 才出内部字段。
+False positives: the header passes and it is still empty; the list already gives phone numbers (that is another entry). A miss on a single site does not remove this line from the short table.
 
-打（不登录）：
+This is not the same as "anonymous CSRF header reads the detail": that one is a temporary token header, this one is **a numeric identity in the header**. It is also not the same as "Onboarding H5 empty parameter leaks the BD contact list": in that one the category is empty and the whole table gives phone numbers, in this one the list has no phone numbers and you still have to fire once more with the header as the identity.
 
-1. 对照只带外部联系人 id 应空壳  
-2. body 加 11 位 `phone`，并把 `tagShow` / `udfShow`（或同类展开字段）打开  
-3. 空号 / 乱填应空壳；换号必须换人  
+### The customer detail endpoint also accepts phone (the short table has a pointer)
 
-算成：出他人姓名 / 公司 / 内部 UDF，且查的就是这个完整号。
+Recognise: the front end of the CRM / enterprise IM customer detail endpoint only writes the external contact id (`externalUserId` / `contactId`). With only that id it returns an empty shell. The back end also accepts `phone`, and often needs `tagShow` / `udfShow` before the internal fields come out.
 
-假点：phone 一律空或只出同一条测试号。身份证槽位空不算假点。单站没中不删短表这行。
+Attack (without logging in):
 
-### 助手历史未授权读他人任务（短表有指针）
+1. The control is that only the external contact id should give an empty shell  
+2. Add an 11-digit `phone` to the body and turn on `tagShow` / `udfShow` (or a similar expansion field)  
+3. An empty number / random filler should give an empty shell; swapping the number must swap the person  
 
-认：助手/Agent 前端有 `GetHistoryList`；登录态只在可选头里。不是对话口工具执行（那枪见 `agent-tool-exec-test.md`）。
+Counts as: another person's name / company / internal UDF comes out, and the lookup was on exactly that complete number.
 
-打（不登录）：调列表，换 guid 对照是否同一批；再把 `session_id` 丢给 `GetHistory`。翻页 `last_ts`+`direct=back`。
+False positives: phone is always empty or only gives the same test number. An empty ID card slot is not a false positive. A miss on a single site does not remove this line from the short table.
 
-算成：列表/详情出现**他人**任务原文（下载、订阅、对话卡片），不是公开广场。
+### Assistant history, unauthorized read of another user's task (the short table has a pointer)
 
-假点：只出广场 `GetSquareTasks`/`share_id`；换 guid 列表变空或只剩自己的。单站没中不删短表这行。
+Recognise: the assistant / Agent front end has `GetHistoryList`; the login state is only in an optional header. It is not the conversation-endpoint tool execution (that shot is in `agent-tool-exec-test.md`).
 
-### 写死 appKey 打业务表（短表有指针）
+Attack (without logging in): call the list, swap the guid and check whether it is the same batch; then feed the `session_id` to `GetHistory`. Page through with `last_ts`+`direct=back`.
 
-认：前端 `AV.init` / LeanCloud 写死 `appId`+`appKey`（或 `X-LC-Id`/`X-LC-Key`）；或 nocode/supabase 落地页写死 `role=anon` JWT。
+Counts as: **another person's** task text (download, subscription, conversation cards) appears in the list / detail, not the public plaza.
 
-打（不登录）：带这两头打 `/1.1/classes/*`：先 `_User` 对照应 403，再扫业务表 count/limit，能写就改探测字段再删回。supabase 带 `apikey`+`Authorization: Bearer` 打 `/rest/v1/` swagger 列出的表。**rest 表 403 / 只有公开运营配置别停**：改打 `POST /storage/v1/object/{桶}/{官方前缀}`，头 `x-upsert:true`（见 `file-upload-test.md` STS 第 9 步）。
+False positives: only the plaza `GetSquareTasks`/`share_id` comes out; swapping the guid makes the list empty or leaves only your own. A miss on a single site does not remove this line from the short table.
 
-算成：业务表 `count` 海量或出现**他人**稿/邮箱/电话；PUT 改别人 `objectId` 成功。
+### Hardcoded appKey hits the business table (the short table has a pointer)
 
-假点：`_User` 和业务表都 403；只能读自己刚建的；只能 LIST 公开运营配置。单站没中不删短表这行。密钥实值不进库。
+Recognise: the front end `AV.init` / LeanCloud hardcodes `appId`+`appKey` (or `X-LC-Id`/`X-LC-Key`); or a nocode/supabase landing page hardcodes a `role=anon` JWT.
 
-### 填表模型带标准答案（短表有指针）
+Attack (without logging in): fire `/1.1/classes/*` with those two headers: first `_User` as the control, which should give 403, then sweep the business tables with count/limit, and if you can write, modify a probe field and delete it back. With supabase, fire the tables listed by the swagger at `/rest/v1/` with `apikey`+`Authorization: Bearer`. **A 403 on the rest tables / only public operations configuration is not the end**: switch to `POST /storage/v1/object/{bucket}/{official prefix}` with the header `x-upsert:true` (see step 9 of STS in `file-upload-test.md`).
 
-认：问卷/测验填表模型口；前端写死业务 id 或白名单（`FORM_WHITE_LISTS` / 演示 encryptFormId 一类）；回包 schema 带 `answer` 标准答案或内部审核题干/样图。不是公开报名表标题，也不是已经交过的答卷列表。
+Counts as: the business table `count` is huge or **another person's** draft / email / phone number appears; the PUT successfully modifies someone else's `objectId`.
 
-打（不登录）：
+False positives: both `_User` and the business tables give 403; you can only read what you just created yourself; you can only LIST the public operations configuration. A miss on a single site does not remove this line from the short table. Real key values do not go into the database.
 
-1. 从 JS 白名单/演示 id 打 getModel / schema / getFormModel，别停在表单标题  
-2. schema 里的样图 preview/imgUrl 跟着打开  
-3. 管理 list/export/fillList 另打；没有填写记录不要编答卷  
+### The form-fill model carries the standard answers (the short table has a pointer)
 
-算成：内部测验正文+标准答案，或证件/执照样图真下到。
+Recognise: a questionnaire / quiz fill-in model endpoint; the front end hardcodes the business id or an allowlist (`FORM_WHITE_LISTS` / a demo encryptFormId style); the response schema carries the `answer` standard answers or internal review question text / sample images. It is not the public signup form title, nor a list of already submitted answers.
 
-假点：只有公开报名表标题；schema 没有 answer；只有自己刚填的答卷。单站没中不删短表这行。
+Attack (without logging in):
 
-### 未授权内部话术正文（短表有指针）
+1. From the JS allowlist / demo id, fire getModel / schema / getFormModel, do not stop at the form title  
+2. Open the sample image preview/imgUrl in the schema as well  
+3. Fire the admin list/export/fillList separately; without any fill-in records do not fabricate an answer sheet  
 
-认：客服/开发者支持台 umi 有 `getKnowledgeList.json` + `getKnowledgeInfo.json`；或大厅/帮助 HTML 详情口吃数字篇号；或对外公告 JSON（bulletin / getbulletin 一类）用 `callname` + `callcontent` 当 RPC，页面只调公开菜单（`getKnowledgeByMenuId`）；或未登录 CMS `siteList` / `contentList` / `content` 能列出非官网站点，且频道名带「内部知识库」；或客服/IT chatbot 未登录检索口（菜单 id + 模糊 searchText），正文在 `buttonList`/`searchList` 的 `behavior.value`，不在标题 `content`。不要只认 umi 那一套 json。
+Counts as: the internal quiz body + the standard answers, or the ID document / licence sample image really downloads.
 
-打（不登录）：对照 `queryUserInfo`/`queryFeedbackList` 应 deny。列表 `categoryId` 从 1 试，再把 `id` 丢给 Info。**没有 json 列表也打 HTML 详情**（`showKnowledgeInfo.htm?knowledgeId=` / `help_detail.htm?help_id=`），用现代 UA（IE 可能触 netd）。公告口：页面公开菜单对照条数很少时，把 `callname` 换成 `getKnowledgeList`（`callcontent` 带翻页），再 `getKnowledge` 打详情 id。CMS：先 `siteList` 抄非官网 siteId，再 `contentList` 看频道名，换 siteId 打 `content` 详情；默认官网 Banner 不是这枪。网关报 `loginMode is null` 别停，头加 `loginMode: 0`；siteList 仍缺 siteId 失败时，直接带内部 siteId 打 contentList。content 也要带 siteId，缺了会当没正文。chatbot：`chat_dir_id` 一类目录口 401 别停，改打检索口（`search_recommend` 一类），`searchText` 填常用字、`id` 填菜单号；正文看 `behavior.value`。
+False positives: only the public signup form title; the schema has no answer; only the answer sheet you just filled in yourself. A miss on a single site does not remove this line from the short table.
 
-算成：列表 `pager.items` 上千或 count 海量，且 Info/HTML/详情/`behavior.value` 出**内部**话术/协查/短信/运营知识库正文，不是公开 FAQ / 对外协议。
+### Unauthorized internal script body (the short table has a pointer)
 
-假点：只有公开帮助稿/错误码/对外协议/官网 Banner；Info 只要标题；工单口也放行（那是另一条）；只打了默认官网站点；dir 节点 401 就停；检索口只出标题 content。单站没中不删短表这行。
+Recognise: the customer-service / developer support desk umi has `getKnowledgeList.json` + `getKnowledgeInfo.json`; or the lobby / help HTML detail endpoint takes a numeric document number; or the public bulletin JSON (bulletin / getbulletin style) uses `callname` + `callcontent` as the RPC and the page only calls the public menu (`getKnowledgeByMenuId`); or a not-logged-in CMS `siteList` / `contentList` / `content` can list non-official sites and the channel name carries "internal knowledge base"; or the customer-service / IT chatbot's not-logged-in search endpoint (menu id + fuzzy searchText) holds the body in `buttonList`/`searchList`'s `behavior.value`, not in the title `content`. Do not recognize only the umi json set.
 
-### 开放支付假签枚举 appId（短表有指针）
+Attack (without logging in): `queryUserInfo`/`queryFeedbackList` should deny as the control. Try the list's `categoryId` from 1, then feed the `id` to Info. **Fire the HTML detail even when there is no json list** (`showKnowledgeInfo.htm?knowledgeId=` / `help_detail.htm?help_id=`), with a modern UA (IE may trigger netd). Bulletin endpoint: when the page's public menu gives very few rows as the control, replace `callname` with `getKnowledgeList` (`callcontent` carries the paging), then fire `getKnowledge` with the detail id. CMS: first `siteList` and copy a non-official siteId, then `contentList` to look at the channel name, swap the siteId and fire the `content` detail; the default official Banner is not this shot. If the gateway reports `loginMode is null`, do not stop, add `loginMode: 0` to the header; if siteList still fails for a missing siteId, fire contentList directly with an internal siteId. content also needs the siteId, without it there is no body. chatbot: a `chat_dir_id` style directory endpoint giving 401 is not the end, switch to the search endpoint (`search_recommend` style), put a common word in `searchText` and the menu number in `id`; the body is in `behavior.value`.
 
-认：开放支付 / 进件网关 body 有 `appId`+`sign`（可再加 `random`/`merchantId`）。假签时活应用回 `MERCHANT_NOT_EXIST` 或 `SUCCESS`，死应用回 `SIGN_ERROR` / `APP_NOT_FOUND`。不是「JS 写死盐自己算」那一行，也不是文档里抄出真 AppSecret。
+Counts as: the list `pager.items` has thousands of rows or the count is huge, and Info / HTML / the detail / `behavior.value` returns **internal** script / assistance-request / SMS / operations knowledge base body, not the public FAQ / the external agreement.
 
-打（不登录）：
+False positives: only the public help copy / error codes / external agreement / official Banner; Info only gives the title; the ticket endpoint is also open (that is another entry); you only fired the default official site; the dir node gives 401 and you stop; the search endpoint only gives the title content. A miss on a single site does not remove this line from the short table.
 
-1. `sign` 填一串假值（32 个 `a` 一类），扫 `appId`，对照回码  
-2. 活的再打商户查询（`query` / `query/v2`）换 `merchantId`（文档示例号、邻号）  
-3. 同一套假签再点签订/协议口，只看回包是否接受；不要批量签、不要改结算卡  
+### Open payment fake signature enumerates appId (the short table has a pointer)
 
-4. **ST / 演示收银台预下单**假签或 node 代签也能进生产网关时：不登录 POST `/api/precreate` 或 `/demoapi/precreate`，sign 填假值 + 活 appId + 他人 merchantId。本站查单 404 别停，打生产 `/api/pay/query`。
+Recognise: the open payment / onboarding gateway body has `appId`+`sign` (and may add `random`/`merchantId`). With a fake signature a live application answers `MERCHANT_NOT_EXIST` or `SUCCESS`, a dead one answers `SIGN_ERROR` / `APP_NOT_FOUND`. It is not the "the JS hardcodes the salt and you compute it yourself" entry, nor a real AppSecret copied out of the documentation.
 
-算成：出他人商户身份证 / 银行卡 / 手机；或生产查单 `ORDER_NEW` 且有他商户交易号。
+Attack (without logging in):
 
-假点：假签一律 `SIGN_ERROR`；`SUCCESS` 但证件卡号全空；文档示例 appId 已死；只回 `channelPayerNo` 且生产查单不存在；只能给演示店挂。单站没中不删短表这行。密钥实值不进库。
+1. Put a string of fake values into `sign` (32 `a` characters style), sweep `appId` and compare the returned codes  
+2. For the live ones, fire the merchant query (`query` / `query/v2`) and swap the `merchantId` (the documentation example number, the neighbouring numbers)  
+3. With the same fake signature, also fire the signing / agreement endpoints and only look at whether the response accepts it; do not batch sign, do not modify the settlement card  
 
-### 短链 302 query 带手机（短表有指针）
+4. **When the fake signature on the ST / demo cashier pre-order, or the node-signed pre-order, also reaches the production gateway**: without logging in, POST `/api/precreate` or `/demoapi/precreate`, with a fake sign value + a live appId + someone else's merchantId. A 404 on the order query of this site is not the end, fire the production `/api/pay/query`.
 
-认：短信/运营短链解析站；猜中的短码 302 到落地页，query 明文带 `phone` / `name` / 金额。首页可能是 OpenResty 欢迎页、302 到品牌官网、或 `index.html` 只有 Hello，**不要只看 `/` 当整站证伪**。
+Counts as: another merchant's ID card / bank card / phone number comes out; or the production order query gives `ORDER_NEW` with another merchant's transaction number.
 
-打（不登录）：
+False positives: the fake signature always gives `SIGN_ERROR`; `SUCCESS` but the ID card and card number are all empty; the documentation example appId is already dead; only `channelPayerNo` comes back and the production order query does not exist; you can only attach it to the demo store. A miss on a single site does not remove this line from the short table. Real key values do not go into the database.
 
-1. `/open` `/app` `/s/` `/www` 加短字典（`aaaaa`、`1`、`1234`）  
-2. 只看 302 目标 query，不要跟到落地业务域  
-3. 对照：对不上的码应失效页、没有手机号  
+### Short link 302 query carries a phone number (the short table has a pointer)
 
-算成：跳转地址里是**别人**的手机/姓名。
+Recognise: an SMS / operations short link resolver; a correctly guessed short code 302s to the landing page, and the query carries `phone` / `name` / the amount in clear text. The home page may be an OpenResty welcome page, a 302 to the brand's official site, or an `index.html` that only says Hello, **do not treat only `/` as a disproof of the whole site**.
 
-假点：失效页；公开营销无 PII；短码要真短信才解析。单站没中不删短表这行。首页 Welcome / 302 官网 / Hello 壳不是假点。
+Attack (without logging in):
 
-### 隐私号失败回真实号（短表有指针）
+1. `/open` `/app` `/s/` `/www` plus a short wordlist (`aaaaa`, `1`, `1234`)  
+2. Only look at the query of the 302 target, do not follow it to the landing business domain  
+3. Control: a code that does not match should give the expired page, with no phone number  
 
-认：订单/门店/物流 H5 调隐私号或虚拟号（AXB）口；未登录只要业务 appid + 可遍历对象号。失败时回包把真实 11 位手机当下发，文案还写获取隐私号失败、将用真实号码拨打。不要只当虚拟号口丢掉。
+Counts as: the redirect target holds **another person's** phone number / name.
 
-打（不登录）：
+False positives: the expired page; public marketing with no PII; the short code only resolves with a real SMS. A miss on a single site does not remove this line from the short table. The home page Welcome / the 302 to the official site / the Hello shell are not false positives.
 
-1. 前端抄 functionId / 隐私号 path，对象号从 0、2、邻号打  
-2. 对照：非数字对象号应参数错、没有手机  
-3. 换号号码变才算批量  
-4. 网关空 Origin 或本站 Origin 回 `cross-origin 403` **别停**，改业务域 Origin（订单 / 购物车 / H5 域，不钉某一家 host）再打  
+### Privacy number failure returns the real number (the short table has a pointer)
 
-算成：回包是**他人**真实手机。
+Recognise: the order / store / logistics H5 calls the privacy number or virtual number (AXB) endpoint; without logging in it only needs the business appid + an enumerable object number. On failure the response passes the real 11-digit phone number down as the delivery number, and the copy even says that getting the privacy number failed and the real number will be called. Do not drop it as just a virtual number endpoint.
 
-假点：只出虚拟号/中间号；必须登录；换号号码不变；空 Origin 403 当没口。单站没中不删短表这行。
+Attack (without logging in):
 
-### 入驻 H5 空参出招商通讯录（短表有指针）
+1. Copy the functionId / the privacy number path from the front end, fire the object numbers starting from 0, 2, the neighbouring numbers  
+2. Control: a non-numeric object number should give a parameter error, no phone number  
+3. Only a change of the number when you swap the object number counts as batch  
+4. A `cross-origin 403` from an empty Origin or the site's own Origin is **not the end**, change the Origin to the business domain (order / cart / H5 domain, do not pin one specific host) and fire again  
 
-认：入驻 H5 有招商电话页；同套其它 settle 口 302 未登录。JS 里按品类查 BD 的 RPC（queryBd / bdInfo 一类），industry/类目空时 body 空。页面上可能只摆 400 热线。
+Counts as: the response is **another person's** real phone number.
 
-打（不登录）：
+False positives: only the virtual / intermediate number comes out; login is required; swapping the number does not change it; an empty Origin giving 403 is called no endpoint. A miss on a single site does not remove this line from the short table.
 
-1. 从招商电话页 JS 抄网关 `/api` 和 functionId  
-2. 类目字段空着打（`body={}`）。对照：填死数字类目号常回空数组  
-3. 同套其它 settle 口 302 别当整站没口  
+### Onboarding H5 empty parameter leaks the BD contact list (the short table has a pointer)
 
-算成：内部 BD 姓名+11 位手机+企业邮箱整表。
+Recognise: the onboarding H5 has a BD phone page; the other settle endpoints of the same family 302 when not logged in. The JS has an RPC that queries the BD by category (queryBd / bdInfo style), and when industry/category is empty the body is empty. The page may only show a 400 hotline.
 
-假点：类目填死数字出空数组就当没口；把页面公开 400 热线当这枪。单站没中不删短表这行。
+Attack (without logging in):
 
-### 入驻 H5 写死 token 换 pin（短表有指针）
+1. Copy the gateway `/api` and the functionId from the BD phone page's JS  
+2. Fire with the category field empty (`body={}`). Control: a hardcoded numeric category number often returns an empty array  
+3. A 302 on the other settle endpoints of the same family is not proof that the whole site has no endpoint  
 
-认：入驻 H5 / 小程序打包 JS 把 OCR / 企业信息口 token 写死。JSON 口只要 pin（或同类账号）+ 非空 token，不要 Cookie。对照：token 留空或省略只回空 data。
+Counts as: the whole table of internal BD names + 11-digit phone numbers + corporate emails.
 
-打（不登录）：
+False positives: a hardcoded numeric category gives an empty array and it is called no endpoint; treating the page's public 400 hotline as this shot. A miss on a single site does not remove this line from the short table.
 
-1. 从入驻 chunk 抄写死 token 和企业信息 path  
-2. 空 token 对照应空 data  
-3. 带写死 token，pin 用 `admin` / `test` / `0` / 短账号再打  
-4. 写死那串过了，再填任意非空串对照（过了说明不校验 token 内容）  
+### Onboarding H5 hardcoded token swaps the pin (the short table has a pointer)
 
-算成：换 pin 出对应真实手机。
+Recognise: the onboarding H5 / mini program bundled JS hardcodes the token for the OCR / company info endpoints. The JSON endpoint only needs the pin (or a similar account) + a non-empty token, no Cookie. Control: with the token left empty or omitted it only returns empty data.
 
-假点：空 token 也出数（完全无鉴权，另一条）；token 过了仍只出自己刚入驻的。单站没中不删短表这行。密钥实值不进库。
+Attack (without logging in):
 
-### 公司名/抬头自动完成（短表有指针）
+1. Copy the hardcoded token and the company info path from the onboarding chunk  
+2. The control with an empty token should be empty data  
+3. With the hardcoded token, use `admin` / `test` / `0` / a short account as the pin and fire again  
+4. Once the hardcoded string passes, fill in any arbitrary non-empty string as the control (if it passes, the token content is not validated)  
 
-认：报名/入驻/发票抬头自动完成；页上下拉只出公司名；接口走工商/邓白氏 Match 或抬头 suggest。前端可能把该口标 `auth:true`，服务端仍不验登录。
+Counts as: swapping the pin gives the corresponding real phone number.
 
-打（不登录）：
+False positives: an empty token also gives data (no authorization at all, another entry); the token passes and it still only gives the onboarding you just did yourself. A miss on a single site does not remove this line from the short table. Real key values do not go into the database.
 
-1. POST 名称+国家码，或抬头口。suggest 字段可能是 `prefix`（填 `title` 会报「关键词不能为空」像没入口）  
-2. suggest 报关键词空别停：同产品还有专票/工商补全口，字段就是 `title`，前端标 `auth:true` 仍打  
-3. 对照页面下拉：页上只有公司名，回包多出手机/卡/住址才算  
+### Company name / title auto-complete (the short table has a pointer)
 
-算成：回包出现负责人或开票手机/住址/银行账号，且对得上人。
+Recognise: registration / onboarding / invoice title auto-complete; the dropdown on the page only gives the company name; the interface goes through a business registry / Dun & Bradstreet Match or a title suggest. The front end may mark this endpoint `auth:true` while the server still does not check the login.
 
-假点：下拉和接口都只有公司名；必须登录；公开企业名录没有电话；前端标 auth 就当没洞。单站没中不删短表这行。
+Attack (without logging in):
 
+1. POST the name + country code, or the title endpoint. The suggest field may be `prefix` (filling in `title` reports "the keyword cannot be empty", as if there were no entry)  
+2. Do not stop when suggest reports an empty keyword: the same product also has a special invoice / registry completion endpoint whose field is exactly `title`, and the front end marking it `auth:true` does not stop you  
+3. Control against the page dropdown: the page only has the company name, it only counts when the response additionally has a phone number / card / address  
 
-### Mass Assignment / 隐藏可写字段（短表有指针）
+Counts as: the response contains the person in charge or the invoicing phone number / address / bank account, and it matches a person.
 
-认：注册 / 改资料 / 建用户的 JSON 比页面控件多；Swagger、管理员「建用户」或前端注释里多出 `role` / `isAdmin` / `verified` / `tenantId` / `balance` / `permissions`。
+False positives: both the dropdown and the interface only give the company name; login is required; the public company directory has no phone number; the front end marking it auth and calling it no hole. A miss on a single site does not remove this line from the short table.
 
-打：
 
-1. 对照管理员建用户 vs 自己注册/改资料，差出来的字段才塞。没有对照就从 Swagger / JS 抄。
-2. 只对自己的号塞一次；过了立刻改回。不要改别人已有账号的角色。
-3. `__proto__` / 嵌套 `user.role` 也试；这和 PP 模板 RCE 不是一条（PP 见 `prototype-pollution-test.md`）。
+### Mass Assignment / hidden writable fields (the short table has a pointer)
 
-算成：自己号变成高权，或余额/认证状态真变。字段吃了、权限没变 → 没成。
+Recognise: the JSON of registration / profile edit / user creation has more fields than the page controls; Swagger, the admin "create user" or the front end comments carry extra `role` / `isAdmin` / `verified` / `tenantId` / `balance` / `permissions`.
 
-假点：只能改展示名；公开运营开关；服务端白名单吞掉多余键。单站没中不删短表这行。没注册/改资料口不要发明字段。
+Attack:
+
+1. Compare the admin create-user against your own registration / profile edit and only stuff the fields that differ. Without a control, copy them from Swagger / the JS.
+2. Only stuff your own account once; change it back immediately if it passes. Do not modify the role of an existing account of someone else.
+3. Also try `__proto__` / the nested `user.role`; this is not the same as the PP template RCE (see `prototype-pollution-test.md` for PP).
+
+Counts as: your own account gains high privileges, or the balance / verification status really changes. The field was accepted but the privileges did not change → does not count.
+
+False positives: only the display name can be changed; a public operations switch; the server-side allowlist swallows the extra keys. A miss on a single site does not remove this line from the short table. Without a registration / profile-edit endpoint, do not invent fields.
 
 ## 12. QUICK IDOR CHECKLIST
 
 ```
-□ 有对照号更好；单号用列表/回包/邻号，不为第二号磨注册
+□ Having a control account is better; with a single account use the list / the response / the neighbouring id, do not grind registrations for a second account
 □ Map all API calls that contain object IDs (Burp History export filter)
-□ Test all HTTP verbs on each endpoint（写：先 POST 添加，再删自己加的那条；勿删别人已有对象）
+□ Test all HTTP verbs on each endpoint (how to write it: first POST to add, then delete the one you added yourself; do not delete other people's existing objects)
 □ Test ID in all locations: path, body, header, query, cookie
 □ Try sequential IDs (−1, +1 from your own）
-□ 密文 id：JS 有公钥就自己加密相邻数字（见「密文 ID」）
-□ 列表租户字段试 0 / -1 / 空（换真实他 ID 失败也试；见「哨兵租户」）
-□ 有 Registry/`/v2/`：自己号打 `_catalog`，能否列出并 pull 他租户镜像（见「制品库 catalog」）
-□ BaaS 匿名 session 后再 listRows，对照无 Cookie 的空表（见「匿名会话读报名表」）
-□ 云开发匿名登录后再打 `lowcode-datasource` 的 `sys_user`/`wedaGetRecords`；HTTP 网关 `LOGIN_TYPE_DISABLED` 别停（见「云开发匿名用户表」）
-□ 详情带 specifyUsers/openid：抄 openid 打信箱（见「详情抄 openid 再打信箱」）
-□ 发布页 artifactMap 的 nodeId 打 pagechunk（见「资料库 nodeId 未授权读全文」）
-□ 助手 GetHistoryList 可选头：不登录调列表/详情（见「助手历史未授权读他人任务」）
-□ 前端写死 LeanCloud/supabase anon：打业务表（见「写死 appKey 打业务表」）
-□ 知识列表+详情未登录出内部话术（见「未授权内部话术正文」）
-□ 开放支付进件网关假签枚举 appId，活应用再换 merchantId（见「开放支付假签枚举 appId」）
-□ 短信短链首页 Welcome / 302 官网 / Hello 壳别停，猜 /open /app /s/ /www 看 302 query 手机（见「短链 302 query 带手机」）
-□ 未登录隐私号/虚拟号口失败时看是不是真下发真实手机，对象号可遍历（见「隐私号失败回真实号」）
-□ 报名/入驻/发票抬头自动完成：不登录打 suggest（prefix）和专票/工商补全口（title）；前端标 auth 仍打（见「公司名/抬头自动完成」）
-□ 入驻 H5 招商电话页：JS 查 BD 口类目空着打，不要填死数字（见「入驻 H5 空参出招商通讯录」）
-□ 后台 SPA 把头 User-Id 当身份：名单只有数字号别停，把头换成这个号打当前人信息口（见「自定义身份头当会话」）
-□ 浏览页/目录写访客请登录别停，同站 search（Keyword+Page）未登录也打，跟详情 URL（见「列表过滤详情不闸」第 15 步）
-□ 目录请登录才能下别停，同站文件列表口+权限口 PreviewUrl 未登录也打（见「列表过滤详情不闸」第 17 步）
-□ 对外搜索口 `materialType`/`tab` 改成内部类型；path 缺 v2 报 auth failed 别停（见「列表过滤详情不闸」第 9 步）
-□ 入驻/审核 query 只带业务 id 出空壳时加审核状态=已通过，回包 uid 跟邮箱口（见「列表过滤详情不闸」第 10 步）
-□ 文档站公开 itemList 只有对外产品别停，item 纯数字打详情/page（见「列表过滤详情不闸」第 19 步）
-□ 收集表/问卷填报详情 relative 挂答卷 sheet 别停，不登录打答卷表（见「列表过滤详情不闸」第 20 步）
-□ supabase anon JWT：rest 表之外打 Storage REST + x-upsert 盖官方前缀（见 file-upload STS 第 9 步）
+□ Encrypted id: if the JS has a public key, encrypt the neighbouring numbers yourself (see "Encrypted ID")
+□ Try 0 / -1 / empty on the list's tenant field (also try it when swapping in another person's real ID fails; see "Sentinel tenant")
+□ With a Registry/`/v2/`: fire `_catalog` with your own account, can you list and pull another tenant's image (see "Artifact repository catalog")
+□ After the BaaS anonymous session, fire listRows, compare against the empty table without a Cookie (see "Anonymous session reads the signup table")
+□ After the cloud development anonymous login, fire `lowcode-datasource`'s `sys_user`/`wedaGetRecords`; the HTTP gateway's `LOGIN_TYPE_DISABLED` is not the end (see "Cloud development anonymous user table")
+□ The detail carries specifyUsers/openid: copy the openid and hit the mailbox (see "Copy openid from the detail, then hit the mailbox")
+□ Fire pagechunk with the publish page's artifactMap nodeId (see "Repository nodeId unauthorized full-text read")
+□ The assistant's optional GetHistoryList header: call the list / detail without logging in (see "Assistant history, unauthorized read of another user's task")
+□ The front end hardcodes LeanCloud/supabase anon: hit the business tables (see "Hardcoded appKey hits the business table")
+□ The knowledge list + detail gives the internal script without logging in (see "Unauthorized internal script body")
+□ The open payment onboarding gateway fake signature enumerates appId, for the live applications swap the merchantId (see "Open payment fake signature enumerates appId")
+□ The SMS short link home page Welcome / the 302 to the official site / the Hello shell is not the end, guess /open /app /s/ /www and look at the phone number in the 302 query (see "Short link 302 query carries a phone number")
+□ When the not-logged-in privacy number / virtual number endpoint fails, check whether a real phone number is really delivered; the object number is enumerable (see "Privacy number failure returns the real number")
+□ Registration / onboarding / invoice title auto-complete: without logging in fire suggest (prefix) and the special invoice / registry completion endpoint (title); the front end marking it auth does not stop you (see "Company name / title auto-complete")
+□ The onboarding H5 BD phone page: fire the JS category query for the BD with the category empty, do not fill in a hardcoded number (see "Onboarding H5 empty parameter leaks the BD contact list")
+□ The backend SPA treats the User-Id header as the identity: only a numeric number on the list is not the end, put that number in the header and fire the current person's info endpoint (see "Custom identity header used as the session")
+□ A browse page/catalogue that says visitors must log in is not the end, fire the same site's search (Keyword+Page) without logging in and follow the detail URL (see step 15 of "The list filters but the detail is not gated")
+□ A catalogue that says visitors must log in to download is not the end, fire the same site's file list endpoint + permission endpoint PreviewUrl without logging in (see step 17 of "The list filters but the detail is not gated")
+□ Change `materialType`/`tab` on the public search endpoint to an internal type; a path missing v2 that reports auth failed is not the end (see step 9 of "The list filters but the detail is not gated")
+□ When the onboarding/review query with only the business id gives an empty shell, add the review status = approved and follow the uid in the response with the email endpoint (see step 10 of "The list filters but the detail is not gated")
+□ The document site's public itemList only has the outward-facing products is not the end, with a purely numeric item fire the detail/page (see step 19 of "The list filters but the detail is not gated")
+□ The collection form / questionnaire fill-in detail's relative hangs the answer sheet is not the end, without logging in fire the answer sheet table (see step 20 of "The list filters but the detail is not gated")
+□ supabase anon JWT: besides the rest tables fire Storage REST + x-upsert to overwrite the official prefix (see step 9 of file-upload STS)
 □ Try UUIDs/GUIDs collected from your own account data
 □ Test sub-resources (attachments, comments, transactions)
 □ Test admin endpoints directly (BFLA)
 □ Test POST/PUT body for extra fields (mass assignment)
 □ Compare JSON response field count vs documented fields (hidden fields)
-□ Test state/status：只改自己的单 / 能改回去的测试字段
-□ 商家绑促销/券：改 productId 挂到别人的货，C 端价掉才算（见 logic-test.md §1.4）
+□ Test state/status: only change your own order / a test field you can change back
+□ Merchant bound promotion / coupon: change the productId to attach it to someone else's goods, it only counts if the C-side price drops (see logic-test.md §1.4)
 ```
 
 ---
 
 
-商家绑促销/券到 SKU：只校验券归属、不校验商品归属 → 自己的券 + 别人的 productId，C 端价掉才算。正文在 logic-test.md §1.4。
+Binding a merchant promotion / coupon to a SKU: only the coupon ownership is validated, not the product ownership → your own coupon + someone else's productId, it only counts if the C-side price drops. The body is in logic-test.md §1.4.
 
-## 公示目录接口吐整行含附件（短表有指针）
+## The public disclosure directory endpoint returns whole rows including attachments (the short table has a pointer)
 
-认：名录/目录/成员列表类公开接口（无鉴权、pageSize 可放大），回包给的是数据库整行，除公示列外还有文件路径字段（常见 bmbfj/attachment/fileUrl/icon）与电话、法人等列。
+Recognise: a public directory / catalogue / member list endpoint (no authorization, the pageSize can be enlarged) whose response gives the whole database row, with file path fields besides the disclosed columns (commonly bmbfj/attachment/fileUrl/icon) and columns for phone number, legal representative and so on.
 
-打：
-1. 不登录带 pageSize=500 分页拉满，count 对账（防止漏页）；
-2. 全字段扫描：统计文件类字段非空行、正则 `1[3-9]\d{9}` 电话行；
-3. 文件相对路径拼 imagePre/图床基址（app.js 的 imagePre、或回包里绝对 URL），URL 编码后直接 GET，验魔数（jpeg/pdf/zip）确认是本体不是占位；
-4. 拿到样本即可成，剩余靠字段统计量化（N份附件、M条电话）。
+Attack:
+1. Without logging in, page through with pageSize=500 and reconcile the count (to avoid missing pages);
+2. Scan all the fields: count the rows where the file-type fields are non-empty, count the phone number rows with the regex `1[3-9]\d{9}`;
+3. Join the relative file path with the imagePre / image host base (the imagePre in app.js, or the absolute URL in the response), URL-encode it and GET it directly, verify the magic number (jpeg/pdf/zip) to confirm it is the real file and not a placeholder;
+4. Getting a sample is enough to count, the rest is quantified with the field statistics (N attachments, M phone numbers).
 
-算成：下载到盖章件/报名表等材料本体，或批量导出电话+姓名。
-假点：附件404/需签名鉴权；字段全为占位值（如0000@qq.com）；接口本就只返回公示列无文件字段。
+Counts as: downloading the real material such as the stamped documents / signup forms, or a bulk export of phone numbers + names.
+False positives: the attachment 404s / needs a signature for authorization; all the fields are placeholder values (e.g. 0000@qq.com); the interface only returns the disclosed columns and has no file fields to begin with.

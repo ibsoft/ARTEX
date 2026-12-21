@@ -1,3 +1,3 @@
-# http2-attacks-test（几乎不交）
+# http2-attacks-test (almost never reported)
 
-> HTTP/2 走私教材勿当开场。请求走私走 `http-smuggling-test.md`。
+> Do not use the HTTP/2 smuggling tutorial as an opening move. Request smuggling goes through `http-smuggling-test.md`.

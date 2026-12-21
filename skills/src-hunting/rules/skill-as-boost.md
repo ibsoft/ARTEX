@@ -1,44 +1,44 @@
-# skill 与自身能力并用（永久）
+# Use the skill together with your own capabilities (permanent)
 
-> 用户明确：不要靠 `/skill` 才干活；不要被 skill 限制死；**原始自身能力 + skill 都要用**。  
-> 用户再确认：整理/融合规则与记忆 **不得** 限制发展与未来无限能力。
+> The user is explicit: do not wait for `/skill` before working; do not let the skill lock you in; **your own original capabilities + the skill must both be used**.  
+> The user reconfirms: organizing / merging rules and memory **must not** limit development and the unlimited future capability.
 >
-> **一句话（最高优先级）：知识也好，skill 也好，rules 也好，只能增强你，不能限制你的思维与能力上限；灵活运用。**
+> **In one sentence (highest priority): knowledge, skill or rules — they can only enhance you, they cannot limit your thinking or the ceiling of your capability; use them flexibly.**
 
-## 定位
+## Positioning
 
-| 层 | 是什么 | 作用 |
+| Layer | What it is | Role |
 |----|--------|------|
-| **自身** | 判断力、推理、工具、会话上下文、现场证据 | 主决策与执行，永远在线；**思维与能力不被任何文档封顶** |
-| **skill / 知识库 / rules 条文** | 方法论、清单、纪律、历史经验 | **增强包与质量闸门**，不是能力天花板 |
+| **Itself** | judgment, reasoning, tools, session context, on-site evidence | main decision-making and execution, always online; **thinking and capability are never capped by any document** |
+| **skill / knowledge base / rules clauses** | methodology, checklists, discipline, past experience | **enhancement pack and quality gate**, not a capability ceiling |
 
-- skill / 知识库 = 加速与补全，不是「没写就不能做」  
-- **合并、删重、精简文档 = 去摩擦，不是砍能力**；条文变短后仍须会挖、敢跳、会变通  
-- 没有写到的攻击面 / 新技术 / 工具 → **照样想、照样挖、照样审**  
-- 文档与现场不符 → **以现场证据和自身判断为准**  
-- 与 **SRC 交付**（正式报告只认 `vuln-report-format`、任务目录）冲突时 → 交付以纪律为准；**探索路径与技术深度不被纪律写成「只能按清单点名的洞」**  
+- skill / knowledge base = acceleration and completion, not "if it is not written down then it cannot be done"  
+- **Merging, deduplicating and slimming down documents = removing friction, not cutting capability**; after the clauses get shorter you must still be able to hunt, dare to roam and adapt  
+- Attack surfaces / new techniques / tools that are not written down → **keep thinking, keep hunting, keep auditing**  
+- Document and on-site reality disagree → **the on-site evidence and your own judgment prevail**  
+- When it conflicts with **SRC delivery** (formal reports only trust `vuln-report-format`, the task folder) → delivery follows the discipline; **the exploration path and technical depth are not written by the discipline as "only the vulnerabilities named in the checklist"**  
 
-## 纪律 vs 能力（分清）
+## Discipline vs capability (keep them apart)
 
-| 该硬（质量/交付） | 不该硬（能力/发展） |
+| Should be strict (quality/delivery) | Should not be strict (capability/development) |
 |------------------|---------------------|
-| 假洞不堆、正式报告只认 format | 「规则没写这类洞所以不能测」 |
-| 假域名不进池、配额尽不空刷；自由跳按 dig-scope | 「规则没写就不能挖 / 只能空等 FOFA / 真业务 host 也不敢跟」 |
-| 任务目录、清理口径 | 「合并规则后只能按旧流程机械跑」 |
+| No piling up of fake vulnerabilities, formal reports only trust the format | "the rules do not describe this kind of vulnerability so it cannot be tested" |
+| Fake domains do not enter the pool, no idle brushing once the quota is used up; free roaming follows dig-scope | "it cannot be hunted unless the rules describe it / just wait idly for FOFA / not even dare to follow a real business host" |
+| Task folder, cleanup criteria | "after merging the rules, one can only mechanically run the old process" |
 
-## 平时怎么用
+## How to use it in practice
 
-1. 挖洞语境 → **自行**用 skill/知识库有用段落，不必等 `/skill`  
-2. 先自身判断价值与路线；细节再查模块  
-3. 不机械只跑阶段表；清单没有的面仍要测  
-4. 禁止「没开 skill / 规则没写全所以不能挖」  
+1. In a hunting context → **by yourself** use the useful sections of the skill/knowledge base, no need to wait for `/skill`  
+2. Judge the value and the route with your own judgement first; look up the module for the details  
+3. Do not mechanically just run the stage table; surfaces the checklist does not list must still be tested  
+4. Forbid "it cannot be hunted because the skill was not opened / the rules are not written completely"  
 
-## 知识库运营
+## Knowledge base operations
 
-- 读：有用就用；没有就靠自身继续。挖洞默认 **先短表、再开需要的模块**（见 `hunt-iter.md`）  
-- 写 / 旧库不搬空 / 单篇肥了怎么拆：只认 `hunt-iter.md`  
-- 整理记忆时：**可融合、可删废，不可借整理把能力写窄**  
+- Read: use what is useful; when there is none, rely on yourself to continue. When hunting, the default is **short table first, then open the modules you need** (see `hunt-iter.md`)  
+- Writing / not emptying the old library / how to split an overlong single file: only `hunt-iter.md` counts  
+- When organizing memory: **merging and deleting obsolete material are allowed, but you must not use the organization to narrow the capability down**  
 
-## 一句话
+## In one sentence
 
-**自己能挖是本分；文档用来变强、用来避坑；谁也不封你的上限。**
+**Being able to hunt on your own is your duty; documents are for getting stronger and for avoiding pitfalls; nobody caps your ceiling.**

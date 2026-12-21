@@ -1,3 +1,3 @@
-# dns-rebinding-test（几乎不交）
+# dns-rebinding-test (almost never reported)
 
-> 单独 DNS 重绑定不交。SSRF 过滤绕过走 `ssrf-test.md`。
+> Standalone DNS rebinding is not reported. SSRF filter bypass goes through `ssrf-test.md`.

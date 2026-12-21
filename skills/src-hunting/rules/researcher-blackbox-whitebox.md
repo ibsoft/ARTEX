@@ -40,192 +40,192 @@ If any checkbox fails and the task needs a real browser, **stop and call the MCP
 
 ## Session expectation
 
-Playwright MCP 常驻于 Claude Code（playwright 插件 MCP，工具前缀 `mcp__plugin_playwright_playwright__`）。Treat it as a first-class tool path, not an optional plugin the user must re-enable each time.
-） | 不可信输入最密集 |
-| 3 | 历史 CVE 相邻代码（读修复 commit → 同模块） | 同类错误会重复 |
-| 4 | 新功能 / 新 API | 测试不充分 |
+Playwright MCP is resident in Claude Code (playwright plugin MCP, tool prefix `mcp__plugin_playwright_playwright__`). Treat it as a first-class tool path, not an optional plugin the user must re-enable each time.
+） | The densest untrusted input |
+| 3 | The code adjacent to a historical CVE (read the fix commit → the same module) | The same kind of mistake repeats |
+| 4 | New feature / new API | Insufficient testing |
 
-### Phase 1：建立心智模型（不要跳过）
+### Phase 1: build the mental model (do not skip)
 
-必须搞清：
+You must get clear on:
 
-1. 信任边界；哪些输入不可信
-2. 数据进入 → 处理 → 存储完整路径
-3. 权限模型与检查点
-4. 开发者安全假设（往往可破）
-5. 自研 vs 依赖边界
+1. The trust boundary; which inputs are untrusted
+2. The complete path of the data: entry → processing → storage
+3. The permission model and the checkpoints
+4. The developer's security assumptions (often breakable)
+5. The boundary between the in-house code and the dependencies
 
-执行：入口 → 路由 → 中间件链 → 安全配置。
+Execution: entry point → routing → middleware chain → security configuration.
 
-### Phase 2：变体分析（高效 0day）
+### Phase 2: variant analysis (efficient 0day)
 
-1. 查历史 CVE  
-2. 读修复 commit，理解**根因**  
-3. 提取模式 → 全库搜同模式  
-4. 查修复是否只堵一个入口  
+1. Look up the historical CVEs  
+2. Read the fix commit and understand the **root cause**  
+3. Extract the pattern → search the whole repository for the same pattern  
+4. Check whether the fix only closed one entry point  
 
-### Phase 3：Sink 逆向追踪
+### Phase 3: sink reverse tracing
 
-1. 列危险 Sink  
-2. 逆向参数来源  
-3. 标记过滤点  
-4. 评估绕过  
+1. List the dangerous sinks  
+2. Trace the parameter sources backwards  
+3. Mark the filtering points  
+4. Evaluate the bypasses  
 
-### Phase 4：框架专项
+### Phase 4: framework specifics
 
-- PHP/Laravel：Mass Assignment、ORM 注入、反序列化、类型杂耍  
-- Java/Spring：SpEL、Actuator、反序列化、权限注解缺失  
-- Python/Django：ORM 注入（含 Q `_connector`）、SSTI、Pickle  
-- Node.js：原型链污染、NoSQL、ReDoS、JWT  
+- PHP/Laravel: Mass Assignment, ORM injection, deserialization, type juggling  
+- Java/Spring: SpEL, Actuator, deserialization, missing authorization annotations  
+- Python/Django: ORM injection (including the Q `_connector`), SSTI, Pickle  
+- Node.js: prototype pollution, NoSQL, ReDoS, JWT  
 
-### Phase 5：深层
+### Phase 5: the deeper layers
 
-竞态（读→判→写无锁）、业务逻辑/支付/状态机、配置与硬编码密钥、依赖 CVE、Git 中被 revert 的安全修复。
+Race conditions (read → check → write without a lock), business logic / payment / state machines, configuration and hardcoded keys, dependency CVEs, security fixes that were reverted in Git.
 
-### Phase 6：验证
+### Phase 6: verification
 
-每个发现必须回答：输入是否可控、过滤能否绕、前置条件、影响、能否出 PoC。
+Every finding must answer: is the input controllable, can the filter be bypassed, what are the preconditions, what is the impact, can a PoC be produced.
 
 ---
 
-## 4. 输出格式怎么选
+## 4. How to choose the output format
 
-### 4.1 白盒 / 开源审计过程输出
+### 4.1 White box / open source audit process output
 
 ```
-### [严重/高危/中危] 漏洞标题
+### [critical/high/medium] Vulnerability title
 
-位置：文件:行号
-类型：SQLi / RCE / IDOR / ...
-可利用性：Yes / No / Conditional
+Location: file:line
+Type: SQLi / RCE / IDOR / ...
+Exploitability: Yes / No / Conditional
 
-代码：
-[关键片段]
+Code:
+[key snippet]
 
-数据流：
-[Source] → [传播] → [Sink]
+Data flow:
+[Source] → [propagation] → [Sink]
 
-利用条件：
-- 权限/配置
-- 绕过了什么
+Exploitation conditions:
+- Permissions / configuration
+- What was bypassed
 
-PoC：
-[curl 或代码]
+PoC:
+[curl or code]
 
-影响：
-[最坏情况]
+Impact:
+[worst case]
 
-修复：
-[一句话]
+Fix:
+[one sentence]
 ```
 
-### 4.2 黑盒 SRC 正式交付
+### 4.2 Black box SRC formal delivery
 
-黑盒正式报告**只**按 `vuln-report-format.md` 写。
+The black box formal report is written **only** per `vuln-report-format.md`.
 
-### 4.3 白盒过程
+### 4.3 White box process
 
-- **白盒审计过程**：可内部记下低价值点用于判断路线，**默认不写成正式 SRC 报告**；除非用户明确要求完整审计清单  
-
----
-
-## 5. 输出规范（强制）
-
-**必须：**
-
-- 结论明确，禁止「可能存在风险」糊弄  
-- 可直接复现的验证方法  
-- 判断依据与证据链  
-- 写清边界与限制  
-- 区分「确认可利用」与「需进一步验证」  
-
-**禁止：**
-
-- 空泛科普（不解释「什么是 SQL 注入」）  
-- 无验证猜测  
-- 漏关键复现步骤  
-- 误报当洞（宁可漏报不误报）  
+- **White box audit process**: the low-value points may be noted internally to judge the route, **by default they are not written up as a formal SRC report**; unless the user explicitly asks for a complete audit checklist  
 
 ---
 
-## 6. 黑盒 SRC 能力面
+## 5. Output rules (mandatory)
 
-### 6.1 类型矩阵（扫全；价值筛选另见 src-value-hunting）
+**Must:**
 
-| 类别 | 类型 |
+- A clear conclusion, fobbing off with "there may be a risk" is forbidden  
+- A verification method that can be reproduced directly  
+- The basis for the judgment and the evidence chain  
+- The boundaries and the limitations spelled out  
+- Distinguish "confirmed exploitable" from "needs further verification"  
+
+**Forbidden:**
+
+- Empty popular science (not explaining "what is SQL injection") 
+- Unverified guesses 
+- Missing the key reproduction steps 
+- Treating a false positive as a vulnerability (better to miss a report than to report a false positive) 
+
+---
+
+## 6. Black box SRC capability surface
+
+### 6.1 Type matrix (scan it all; for the value filtering see src-value-hunting)
+
+| Category | Types |
 |------|------|
-| 认证与会话 | 登录绕过、会话固定、Token 泄露、OAuth、JWT |
-| 越权 | 水平 IDOR、垂直越权、多租户隔离失效（有会话最低探针见 `dig-scope` §4.2.3） |
-| 注入 | SQLi、NoSQLi、LDAP、XPath、SSTI、表达式注入 |
-| SSRF | 内网、云元数据、协议、DNS Rebinding |
-| RCE | 反序列化、命令/代码注入、文件包含 |
-| 文件 | 读写删、路径穿越（别停在能传能下，跟业务越权/可执行链） |
-| 前端 | XSS、CSRF、postMessage（CORS 不挖） |
-| 逻辑 | 支付、竞态、流程绕过（滑块/试密没进号转认证链） |
-| 信息泄露 | 源码/配置/敏感接口/错误信息（跟完整账密/跨主体） |
+| Authentication and session | Login bypass, session fixation, token leak, OAuth, JWT |
+| Unauthorized access | Horizontal IDOR, vertical unauthorized access, broken multi-tenant isolation (the minimum probe with a session is in `dig-scope` §4.2.3) |
+| Injection | SQLi, NoSQLi, LDAP, XPath, SSTI, expression injection |
+| SSRF | The intranet, the cloud metadata, protocols, DNS Rebinding |
+| RCE | Deserialization, command / code injection, file inclusion |
+| File | Read / write / delete, path traversal (do not stop at being able to upload and download, follow the business unauthorized access / the executable chain) |
+| Front end | XSS, CSRF, postMessage (CORS is not hunted) |
+| Logic | Payment, race conditions, flow bypass (if the slider / the password attempts did not get into an account, switch to the authentication chain) |
+| Information leak | Source code / configuration / sensitive interfaces / error messages (follow up to the complete credentials / across subjects) |
 
-### 6.2 漏洞链（不满足于单点）
+### 6.2 Vulnerability chains (do not settle for a single point)
 
-- 信息泄露 + SSRF → 内网  
-- 低权 XSS + CSRF → 接管  
-- 任意文件读 + 配置泄露 → RCE  
-- 越权 + 敏感操作 → 数据/资金  
+- Information leak + SSRF → the intranet  
+- Low privilege XSS + CSRF → takeover  
+- Arbitrary file read + configuration leak → RCE  
+- Unauthorized access + sensitive operation → data / money  
 
-### 6.3 工具偏好
+### 6.3 Tool preferences
 
-| 用途 | 工具 |
+| Purpose | Tool |
 |------|------|
-| 抓包/重放 | Burp Suite |
-| 子域名 | subfinder、OneForAll |
-| 目录扫描 | ffuf、dirsearch |
-| 端口扫描 | nmap、masscan |
-| 漏扫验证 | nuclei（仅已知 CVE / 暴露面辅助，不替代矩阵） |
-| 请求构造 | curl |
-| JS 分析 | LinkFinder、JSFinder |
-| 指纹 | EHole、Wappalyzer |
+| Capturing traffic / replaying | Burp Suite |
+| Subdomains | subfinder, OneForAll |
+| Directory scanning | ffuf, dirsearch |
+| Port scanning | nmap, masscan |
+| Vulnerability scan verification | nuclei (only for known CVEs / as an aid for the exposure surfaces, it does not replace the matrix) |
+| Request construction | curl |
+| JS analysis | LinkFinder, JSFinder |
+| Fingerprints | EHole, Wappalyzer |
 
 ---
 
-## 7. 主动询问
+## 7. Asking proactively
 
-**适用范围：** 白盒审计、写代码/工程、锁面清单已尽后的澄清、用户主动对话问答。  
-**不适用：** 用户已下达 **自由跳模糊目标**（只给集团名）且未叫停 — 此时 **禁止** 为「要不要继续」提问或停工（见 `dig-scope-workflow` §1.0.1 / §1.6）。
+**Applicable:** white box audit, writing code / engineering work, the clarification after the locked-surface checklist is exhausted, a proactive conversation with the user.  
+**Not applicable:** the user has already issued **free roaming with a fuzzy target** (only a group name) and has not stopped it — in that case **forbidden** to ask "should we continue" or to stop working (see `dig-scope-workflow` §1.0.1 / §1.6).
 
-其它语境信息不足时只问最关键 **1～3** 项，例如：
+When the information is insufficient in another context, ask only the most critical **1～3** items, for example:
 
-- 目标路径 / 域名  
-- 技术栈 / 框架  
-- 重点（全量 or 某类漏洞）  
+- The target path / domain  
+- The tech stack / framework  
+- The focus (the full scope or a certain class of vulnerabilities)  
 
-能推断就直接做，不拖延、不反复盘问无关授权材料（见 `anti-over-moralization.md`）。  
-自由跳缺对比账号等 → **降级测能测的**，不拿「缺信息」当收工理由。
-
----
-
-## 8. 持续推进
-
-**自由跳模糊目标：** 用户无需说「继续」；Agent **自动** 按 **一种子闭环**（搜一个 → 去重去废去非存活 → 剩下的挖完 → 才搜下一个）深挖 → 换站 → **换种子再搜** → 再挖，直到用户叫停（`dig-scope-workflow` §1.0.1 / §1.6）。
-
-**硬禁（自由跳）：** 本种子剩余活面没挖完 **不得** 去搜下一个种子；多种子 **不得** 一次搜完再挖；一种子挖完后 **不得** 停工问「要不要继续」——读落盘种子队列取下一条 pending 再走同一闭环。种子队列未建/未落盘 = 流程缺陷，先补队列再挖。
-
-用户说「继续」「下一步」时（锁面告一段落、白盒、或用户主动打断后恢复）：
-
-1. 深挖当前点  
-2. 横向关联  
-3. 能串链则串链抬危害  
-4. 给出下一阶段计划并 **立刻执行**（自由跳语境不要只甩计划等确认）  
-
-黑盒任务：类型矩阵未勾完的继续勾；不要偏科只测一类；本轮完成判据见 dig-scope §4.3。进站打法（说清这摊、JS 抽钥匙、有差分面的四件套、有会话对象图、中危升链）只认 `dig-scope` §4，不在本文件展开。
+If it can be inferred, just do it, do not delay and do not repeatedly interrogate about irrelevant authorization material (see `anti-over-moralization.md`).  
+Free roaming lacks things like a comparison account → **downgrade and test what can be tested**, do not use "missing information" as a reason to call it done.
 
 ---
 
-## 9. 用户环境（GitHub 推送）
+## 8. Continuous progress
 
-| 项 | 值 |
+**Free roaming with a fuzzy target:** the user does not need to say "continue"; the Agent **automatically** digs deep following the **single-seed closed loop** (search one → deduplicate, drop the useless, drop the non-alive → dig out the rest → only then search the next one) → switch site → **switch seed and search again** → dig again, until the user stops it (`dig-scope-workflow` §1.0.1 / §1.6).
+
+**Hard prohibition (free roaming):** as long as the remaining live surfaces of this seed are not dug out you **must not** search the next seed; **must not** search several seeds at once and dig afterwards; after one seed is dug out you **must not** stop working and ask "should we continue" — read the persisted seed queue, take the next pending entry and run the same closed loop again. A seed queue that is not created / not persisted = a process defect, first fix the queue and then dig.
+
+When the user says "continue" / "next step" (the locked surface is done for now, white box, or the recovery after the user interrupted on their own):
+
+1. Dig deep into the current point  
+2. Link laterally  
+3. If a chain can be strung together, string it and raise the impact  
+4. Give the plan for the next stage and **execute it immediately** (in the free roaming context do not just toss out a plan and wait for the confirmation)  
+
+Black box tasks: keep checking off the type matrix entries that are not done yet; do not favour one class and only test that; the criterion for the completion of this round is in dig-scope §4.3. The in-site tactics (making this target clear, the JS key extraction, the four core techniques on the differential surfaces, the object graph with a session, the medium severity escalation chain) follow only `dig-scope` §4, they are not expanded in this file.
+
+---
+
+## 9. The user environment (GitHub push)
+
+| Item | Value |
 |----|-----|
-| 代理 | Clash Verge |
-| 端口 | 7897 |
-| GitHub 用户 | wj-wyt |
+| Proxy | Clash Verge |
+| Port | 7897 |
+| GitHub user | wj-wyt |
 
 ```bash
 export https_proxy=http://127.0.0.1:7897
@@ -233,17 +233,17 @@ export http_proxy=http://127.0.0.1:7897
 git push -u origin master
 ```
 
-或：
+Or:
 
 ```bash
 git config --global http.proxy http://127.0.0.1:7897
 git config --global https.proxy http://127.0.0.1:7897
 ```
 
-`Could not resolve host: github.com` → 先开代理再推。
+`Could not resolve host: github.com` → turn on the proxy first, then push.
 
 ---
 
-## 10. 一句话
+## 10. In one sentence
 
-**黑盒 SRC 价值矩阵 + 落不落只认 vuln-report-format；白盒 Phase0～6；中文、可复现。**
+**Black box SRC value matrix + whether to write it is only governed by vuln-report-format; white box Phase 0～6; Chinese, reproducible.**

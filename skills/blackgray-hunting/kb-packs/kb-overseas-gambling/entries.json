@@ -1,8 +1,8 @@
 [
   {
-    "title": "境外博彩平台角色与牌照定性",
-    "description": "先分清运营方、白标/包网平台商、游戏聚合商、支付通道与代理，再决定取证对象与责任边界。",
-    "detail": "适用：拿到一个境外博彩站点，需要判断“谁在运营、谁在提供技术”。步骤：1) 页面底部/条款/隐私政策找运营主体、牌照号与辖区（MGA、Curaçao、Anjouan、PAGCOR、Isle of Man、Kahnawake 等）；2) 查页脚版权、客服渠道、支付方式与语言/币种，判断目标市场；3) 用前端资源哈希、API 域名、证书、客服账号判断是否白标（多品牌共用一套平台）；4) 记录品牌方与平台商两个主体。验证：牌照号能在监管机构公开库检索到，且主体名与页面一致；白标结论要有“同资源/同接口/同客服”三类证据之一。误报：套牌/仿冒站会盗用真牌照号；仅有牌照声明不等于持牌。",
+    "title": "Overseas gambling platform roles and licence characterization",
+    "description": "First distinguish the operator, the white-label/site-package platform vendor, the game aggregator, the payment channel and the agent, then decide the forensic target and the responsibility boundary.",
+    "detail": "Applicable: you have an overseas gambling site and need to work out who is operating and who provides the technology. Steps: 1) In the page footer/terms/privacy policy find the operating entity, the licence number and the jurisdiction (MGA, Curacao, Anjouan, PAGCOR, Isle of Man, Kahnawake etc.); 2) Check the footer copyright, the support channels, the payment methods and the language/currency to judge the target market; 3) Use the front-end asset hash, the API domains, the certificate and the support accounts to judge whether it is a white label (many brands share one platform); 4) Record both the brand party and the platform vendor. Verification: the licence number can be found in the regulator's public database and the entity name matches the page; a white-label conclusion needs one of the three kinds of evidence (same assets / same interfaces / same support). False positives: knock-off sites steal a real licence number; a licence statement alone is not being licensed.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/terms' | grep -oiE 'licen[cs]e[^<]{0,120}' | head -10",
       "curl -sS 'https://{{TARGET}}/' | grep -oiE '(mga|curacao|anjoan|anjouan|pagcor|kahnawake)[^<]{0,60}' | head"
@@ -18,9 +18,9 @@
     "source": "https://owasp.org/www-project-web-security-testing-guide/"
   },
   {
-    "title": "白标/包网平台分层与指纹",
-    "description": "识别前台、API 网关、PAM/钱包、游戏聚合、后台、支付、风控与基础设施八层，定位真正的攻击面。",
-    "detail": "适用：疑似白标/包网站点。步骤：1) 前端：框架（Vue/React/Nuxt）、构建 chunk、多品牌配置、i18n/币种；2) API 网关：/api/、/v1/、WebSocket 域名、鉴权头；3) 核心：玩家中心、钱包、游戏启动、代理系统、优惠引擎；4) 后台：独立二级域/端口（admin/agent/ops）；5) 支付：收银台跳转域名与回调路径；6) 风控：设备指纹、Geo-block、验证码；7) 基础设施：CDN/WAF、DNS 提供商、证书。验证：同一套静态资源哈希/接口路径/错误页出现在多个品牌，基本可判白标同源。误报：同一 CDN/同一建站模板不等于同一运营方；白标平台商与品牌方责任不同。",
+    "title": "White-label / site-package platform layering and fingerprinting",
+    "description": "Identify the eight layers (front end, API gateway, PAM/wallet, game aggregation, back office, payments, risk control and infrastructure), and locate the real attack surface.",
+    "detail": "Applicable: a suspected white-label / site-package site. Steps: 1) Front end: the framework (Vue/React/Nuxt), the built chunks, the multi-brand configuration, i18n/currency; 2) API gateway: /api/, /v1/, the WebSocket domains, the auth headers; 3) Core: the player center, the wallet, the game launch, the agent system, the bonus engine; 4) Back office: an independent second-level domain/port (admin/agent/ops); 5) Payments: the cashier redirect domain and the callback paths; 6) Risk control: device fingerprint, geo-block, captcha; 7) Infrastructure: CDN/WAF, the DNS provider, the certificate. Verification: the same static asset hash/interface path/error page appearing across several brands basically determines a white-label same-origin. False positives: the same CDN/the same site template does not mean the same operator; the white-label platform vendor and the brand party carry different responsibilities.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/' | grep -oE 'src=\"[^\"]+\\.js[^\"]*\"' | head -20",
       "curl -sSI 'https://{{TARGET}}/' | grep -iE 'server|cf-ray|x-powered-by|set-cookie'",
@@ -37,9 +37,9 @@
     "source": "https://www.anquanke.com/post/id/208564"
   },
   {
-    "title": "游戏聚合与 seamless wallet 回调验证",
-    "description": "理解 launch / 钱包回调 / 对账三段契约，验证签名、幂等、重放与金额校验；只在沙箱或测试账号内做。",
-    "detail": "适用：平台与游戏厂商（PG/CQ9/JDB/AG/BBIN/Evolution 等）对接。步骤：1) 找 launch 接口与会话参数（player、currency、token、game code）；2) 找钱包回调路径（bet/win/rollback/balance），记录签名头、时间戳、nonce；3) 在沙箱重放同一回调，观察是否重复扣/加（幂等）；4) 修改金额/币种/订单号，观察服务端是否以自身订单为准；5) 检查会话 token 能否跨玩家复用。验证：重复回调余额只变一次；篡改金额被拒；旧时间戳/nonce 被拒。误报：厂商侧已做幂等、平台只信任签名后的厂商订单。",
+    "title": "Game aggregator and seamless wallet callback verification",
+    "description": "Understand the three-part contract of launch / wallet callback / reconciliation, and verify the signature, idempotency, replay and amount validation; only do it in a sandbox or with a test account.",
+    "detail": "Applicable: the platform integrates with game vendors (PG/CQ9/JDB/AG/BBIN/Evolution etc.). Steps: 1) Find the launch interface and the session parameters (player, currency, token, game code); 2) Find the wallet callback paths (bet/win/rollback/balance), record the signature header, the timestamp and the nonce; 3) Replay the same callback in the sandbox and observe whether it deducts/credits twice (idempotency); 4) Modify the amount/currency/order number and observe whether the server takes its own order as authoritative; 5) Check whether the session token can be reused across players. Verification: the balance only changes once for a repeated callback; a tampered amount is rejected; an old timestamp/nonce is rejected. False positives: the vendor side is already idempotent and the platform only trusts the vendor order after the signature.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/game/launch?game={{GAME}}&currency={{CUR}}' -H 'Authorization: Bearer {{TOKEN}}' | head -c 600",
       "curl -sS -X POST 'https://{{SANDBOX}}/wallet/bet' -H 'X-Signature: {{TEST_SIGN}}' -H 'Content-Type: application/json' -d '{\"order\":\"{{TEST_ORDER}}\",\"amount\":1}' | head -c 400"
@@ -56,9 +56,9 @@
     "source": "https://www.ohsgaming.com/knowledge-base/casino-api-integration-guide"
   },
   {
-    "title": "代理/联盟多层级体系越权",
-    "description": "验证代理后台能否查看/导出下级或他人玩家数据、跨层级改佣金、遍历代理 ID。",
-    "detail": "适用：有代理/affiliate 体系的平台（多级佣金、专属域名、邀请码）。步骤：1) 用代理 A 登录，抓取下级列表、玩家详情、投注/输赢报表、佣金设置接口；2) 替换代理 ID/玩家 ID 为同级 B 或上级的 ID；3) 尝试修改佣金比例/返点/结算周期；4) 检查导出接口是否无审计、无行数限制。验证：A 的凭据返回 B 的下级或玩家数据=水平越权；低层代理改佣金成功=垂直越权。误报：平台按代理树做了服务端过滤、只返回聚合数据。",
+    "title": "Unauthorized access in the multi-tier agent / affiliate system",
+    "description": "Verify whether the agent back office can view/export sub-agent or other players' data, change the commission across tiers, or enumerate agent IDs.",
+    "detail": "Applicable: platforms with an agent/affiliate system (multi-tier commission, dedicated domains, invite codes). Steps: 1) Log in as agent A and capture the sub-agent list, the player details, the bet/win/loss reports and the commission settings interfaces; 2) Replace the agent ID/player ID with a peer B's or a superior's ID; 3) Try to modify the commission rate/rebate/settlement cycle; 4) Check whether the export interfaces have no audit and no row limit. Verification: A's credentials returning B's sub-agents or player data = horizontal unauthorized access; a low-tier agent successfully changing the commission = vertical unauthorized access. False positives: the platform filters server-side by the agent tree and only returns aggregated data.",
     "commands": [
       "curl -sS -H 'Authorization: Bearer {{AGENT_A_TOKEN}}' 'https://{{TARGET}}/api/agent/sub-agents?parent={{AGENT_B_ID}}'",
       "curl -sS -H 'Authorization: Bearer {{AGENT_A_TOKEN}}' 'https://{{TARGET}}/api/agent/players?agent_id={{AGENT_B_ID}}' | head -c 600"
@@ -75,9 +75,9 @@
     "source": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/"
   },
   {
-    "title": "充值回调伪造与重放（沙箱口径）",
-    "description": "验证支付回调是否校验签名、订单与金额，能否用旧回调或改金额让订单变成已支付。",
-    "detail": "适用：法币 PSP / 加密币收银台回调。步骤：1) 在沙箱完成一笔测试充值，抓到回调原文（字段、签名头、时间戳）；2) 重放同一回调，看订单是否重复入账；3) 改金额/币种/商户号但保留签名（若签名可伪造或未校验），看是否接受；4) 检查回调是否只凭 order_id 就置为成功、是否校验支付渠道查询结果。验证：重复回调只入账一次；篡改金额被拒；伪造签名被拒。误报：回调后平台会主动向 PSP 查询订单状态、金额以 PSP 为准。",
+    "title": "Top-up callback forgery and replay (sandbox stance)",
+    "description": "Verify whether the payment callback validates the signature, the order and the amount, and whether an old callback or a changed amount can turn the order into paid.",
+    "detail": "Applicable: fiat PSP / crypto cashier callbacks. Steps: 1) Complete a test top-up in the sandbox and capture the raw callback (fields, signature header, timestamp); 2) Replay the same callback and see whether the order is credited twice; 3) Change the amount/currency/merchant number but keep the signature (if the signature can be forged or is not validated) and see whether it is accepted; 4) Check whether the callback only sets success based on order_id and whether it validates the payment channel query result. Verification: a repeated callback is credited only once; a tampered amount is rejected; a forged signature is rejected. False positives: after the callback the platform actively queries the PSP for the order status, and the amount follows the PSP.",
     "commands": [
       "curl -sS -X POST 'https://{{SANDBOX}}/api/pay/callback' -H 'X-Sign: {{TEST_SIGN}}' -H 'Content-Type: application/json' -d '{\"order\":\"{{TEST_ORDER}}\",\"amount\":1,\"status\":\"paid\"}' | head -c 400",
       "curl -sS -H 'Authorization: Bearer {{TOKEN}}' 'https://{{TARGET}}/api/wallet/orders/{{TEST_ORDER}}' | head -c 400"
@@ -94,9 +94,9 @@
     "source": "https://owasp.org/www-project-web-security-testing-guide/"
   },
   {
-    "title": "提现审核状态机与风控边界",
-    "description": "只读梳理提现审核状态机与风控规则，验证状态跳转是否可越级；不实际提现、不测试“取钱”。",
-    "detail": "适用：有提现审核/人工复核的平台。步骤：1) 抓取提现申请、审核、打款、驳回的接口与状态字段；2) 用测试账号提交最小金额，观察状态流转与所需材料；3) 尝试用只读接口查询他人提现单，判断越权；4) 检查前端是否暴露审核规则（限额、流水要求、KYC 等级）。验证：状态只能按服务端规则流转；A 无法读 B 的提现单。误报：平台把审核放人工、接口只返回“处理中”。",
+    "title": "Withdrawal review state machine and risk-control boundary",
+    "description": "Read-only mapping of the withdrawal review state machine and the risk-control rules, to verify whether the state transitions can skip levels; do not actually withdraw and do not test taking money out.",
+    "detail": "Applicable: platforms with withdrawal review / manual re-review. Steps: 1) Capture the interfaces and status fields of the withdrawal request, review, payout and rejection; 2) Submit the minimum amount with a test account and observe the status transitions and the required documents; 3) Try to query another user's withdrawal ticket with the read-only interface to judge unauthorized access; 4) Check whether the front end exposes the review rules (limits, turnover requirements, KYC level). Verification: the status can only transition according to the server-side rules; A cannot read B's withdrawal ticket. False positives: the platform puts the review in humans and the interface only returns processing.",
     "commands": [
       "curl -sS -H 'Authorization: Bearer {{TOKEN}}' 'https://{{TARGET}}/api/withdraw/orders/{{ORDER_ID}}' | head -c 500",
       "curl -sS -H 'Authorization: Bearer {{TOKEN}}' 'https://{{TARGET}}/api/withdraw/rules' | head -c 500"
@@ -112,9 +112,9 @@
     "source": "https://www.humansecurity.com/learn/blog/deposit-attacks-target-online-gambling"
   },
   {
-    "title": "赔率与结算规则测试",
-    "description": "验证负赔率、限额聚合、同场串关、滚球确认价与结算幂等等规则边界；不下真实注。",
-    "detail": "适用：体育/电竞盘口。步骤：1) 读取盘口与限额接口，记录赔率格式（欧/港/马来/印尼）与精度；2) 在测试账号构造边界注单：负赔率、极小/极大金额、同场多腿串关、取消赛事；3) 观察服务端是否按单注校验限额，而非只校验合计；4) 检查滚球下单是否重新确认价格、拒单是否可重试；5) 检查结算重复执行是否只派彩一次。验证：非法组合被拒；结算幂等；取消赛事按规则走盘。误报：平台前端限制但服务端也校验；测试账号被风控限额。",
+    "title": "Odds and settlement rule testing",
+    "description": "Verify the rule boundaries of negative odds, limit aggregation, same-match parlays, in-play confirmation prices and settlement idempotency; do not place real bets.",
+    "detail": "Applicable: sports/esports markets. Steps: 1) Read the market and limit interfaces, record the odds format (European/Hong Kong/Malay/Indonesian) and the precision; 2) With a test account construct boundary bets: negative odds, extremely small/large amounts, multi-leg parlays on the same match, cancelled events; 3) Observe whether the server validates the limit per bet rather than only on the total; 4) Check whether the in-play order re-confirms the price and whether a rejected order can be retried; 5) Check whether repeated settlement execution pays out only once. Verification: illegal combinations are rejected; the settlement is idempotent; a cancelled event settles per the rules. False positives: the front end restricts it and the server also validates it; the test account is limited by risk control.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/sports/odds?event={{EVENT_ID}}' -H 'Authorization: Bearer {{TOKEN}}' | head -c 800",
       "curl -sS 'https://{{TARGET}}/api/sports/limits' -H 'Authorization: Bearer {{TOKEN}}' | head -c 500"
@@ -131,11 +131,11 @@
     "source": "https://owasp.org/www-community/vulnerabilities/Business_logic_vulnerability"
   },
   {
-    "title": "红利/返水/流水要求与套利滥用",
-    "description": "梳理首存、返水、返点、洗码与流水倍数规则，验证多账号/对冲/低风险投注能否套利。",
-    "detail": "适用：有 bonus/rebate/rollover 的平台。步骤：1) 读活动条款：首存比例、流水倍数、有效投注定义、最大派彩、违规条款；2) 用测试账号走一遍领取与流水统计，确认统计口径（按注单/按结算/按净输赢）；3) 检查多账号（同设备/IP/支付方式）是否被关联；4) 检查对冲/对押/低风险投注是否被识别。验证：规则与统计一致；关联账号被限制。误报：条款明确排除某些玩法；平台有专门套利检测。",
+    "title": "Bonus / rebate / turnover requirement and arbitrage abuse",
+    "description": "Map the rules of the first deposit, the rebate, the commission rebate, the wagering turnover and the turnover multiplier, and verify whether multi-account / hedging / low-risk betting can arbitrage them.",
+    "detail": "Applicable: platforms with a bonus/rebate/rollover. Steps: 1) Read the promotion terms: the first deposit ratio, the turnover multiplier, the definition of a valid bet, the maximum payout, the violation clauses; 2) Walk through claiming and the turnover statistics with a test account, confirming the statistical basis (per bet / per settlement / per net win-loss); 3) Check whether multiple accounts (same device/IP/payment method) are linked; 4) Check whether hedging / side bets / low-risk bets are detected. Verification: the rules and the statistics agree; linked accounts are restricted. False positives: the terms explicitly exclude certain plays; the platform has dedicated arbitrage detection.",
     "commands": [
-      "curl -sS 'https://{{TARGET}}/promotions' | grep -oiE '(rollover|wagering|流水|返水|返点)[^<]{0,80}' | head -10",
+      "curl -sS 'https://{{TARGET}}/promotions' | grep -oiP '(rollover|wagering|\\x{6d41}\\x{6c34}|\\x{8fd4}\\x{6c34}|\\x{8fd4}\\x{70b9})[^<]{0,80}' | head -10",
       "curl -sS -H 'Authorization: Bearer {{TOKEN}}' 'https://{{TARGET}}/api/bonus/status' | head -c 500"
     ],
     "tags": [
@@ -150,9 +150,9 @@
     "source": "https://www.fullstory.com/blog/prevent-online-gambling-fraud"
   },
   {
-    "title": "KYC/AML 与多账号合规测试",
-    "description": "验证实名、活体、地址证明与多账号关联规则；只做规则验证，不伪造身份、不代持。",
-    "detail": "适用：有 KYC 门槛与提现审核的平台。步骤：1) 读 KYC 等级与触发条件（金额/频次/提现）；2) 用测试身份走流程，记录校验点（证件、活体、地址、支付人一致性）；3) 检查多账号关联维度（设备、IP、支付工具、手机号）；4) 检查 AML 名单/高风险地区策略是否可绕过（只验证提示与拦截）。验证：低等级无法提现；同一支付工具多账号被关联。误报：人工审核兜底、第三方 KYC 服务拦截。",
+    "title": "KYC/AML and multi-account compliance testing",
+    "description": "Verify the real-name, liveness, address proof and multi-account linkage rules; only verify the rules, do not forge an identity and do not hold accounts on someone else's behalf.",
+    "detail": "Applicable: platforms with KYC thresholds and withdrawal review. Steps: 1) Read the KYC levels and the trigger conditions (amount/frequency/withdrawal); 2) Walk the flow with a test identity and record the validation points (document, liveness, address, payee consistency); 3) Check the multi-account linkage dimensions (device, IP, payment tool, phone number); 4) Check whether the AML list / high-risk region policy can be bypassed (only verify the prompt and the interception). Verification: a low level cannot withdraw; several accounts sharing one payment tool are linked. False positives: manual review as the backstop, a third-party KYC service intercepts.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/kyc/levels' -H 'Authorization: Bearer {{TOKEN}}' | head -c 500",
       "curl -sS 'https://{{TARGET}}/api/account/limits' -H 'Authorization: Bearer {{TOKEN}}' | head -c 500"
@@ -169,9 +169,9 @@
     "source": "https://www.niceactimize.com/blog/fraud-prevention-collusion-and-money-mule-networks-the-backbone-of-modern-fraud"
   },
   {
-    "title": "域名轮换、CNAME 链与防弹基础设施",
-    "description": "识别同一平台的上千域名、CNAME 链、fast-flux 与防弹 CDN，把取证锚点从域名转到持久层。",
-    "detail": "适用：跨境博彩/黑灰产站群。步骤：1) 收集主域、备用域、代理专属域、客服域；2) 查 DNS：CNAME 链、NS、TTL、IP 池变化；3) 查证书：SAN、签发时间、复用；4) 查历史解析与同证书/同资源哈希的其他域；5) 记录 CDN/云账号、注册商、支付通道等持久层。验证：同证书/同静态资源/同 API 路径把多个域名串成一族。误报：共享 CDN/共享模板会带来假关联；要用多类证据。",
+    "title": "Domain rotation, CNAME chains and bulletproof infrastructure",
+    "description": "Identify the thousands of domains of the same platform, the CNAME chains, fast-flux and the bulletproof CDNs, and move the forensic anchor from the domain to the persistent layer.",
+    "detail": "Applicable: cross-border gambling / black-and-grey-market site clusters. Steps: 1) Collect the main domain, the backup domains, the agent-specific domains and the support domains; 2) Check the DNS: CNAME chains, NS, TTL, IP pool changes; 3) Check the certificates: SAN, issuance time, reuse; 4) Check the historical resolutions and the other domains with the same certificate / same asset hash; 5) Record the persistent layer such as the CDN/cloud accounts, the registrars and the payment channels. Verification: the same certificate / same static assets / same API path ties several domains into one family. False positives: a shared CDN / a shared template creates false associations; several kinds of evidence are needed.",
     "commands": [
       "dig +short CNAME {{DOMAIN}}; dig +short NS {{DOMAIN}}",
       "curl -sS 'https://crt.sh/?q=%25.{{ROOT_DOMAIN}}&output=json' | head -c 800",
@@ -189,9 +189,9 @@
     "source": "https://www.infoblox.com/blog/threat-intelligence/2026/10/how-money-laundering-scams-and-espionage-hide-in-a-web-full-of-casino-garbage"
   },
   {
-    "title": "仿冒博彩站与诈骗站识别",
-    "description": "区分真运营站、仿冒品牌站与“赌场垃圾场”恶意载体，决定取证与处置口径。",
-    "detail": "适用：外观像博彩但行为异常的目标。步骤：1) 比对品牌官方域名/证书/客服；2) 看提现是否被禁用、客服是否只引导充值、赔率是否异常有利；3) 查域名注册时间、历史解析、是否批量 SEO 站群；4) 查页面是否含 JSON-LD 结构化数据、隐藏跳转、恶意脚本或 C2 特征；5) 判断是诈骗、仿冒还是恶意软件载体。验证：仿冒站通常无真实牌照、提现失败、收款账户与品牌无关。误报：新上线的小型白标站也可能界面粗糙。",
+    "title": "Impostor gambling site and scam site identification",
+    "description": "Distinguish a genuinely operated site, a brand impostor and a casino-garbage-dump malware carrier, and decide the forensic and handling stance.",
+    "detail": "Applicable: a target that looks like gambling but behaves abnormally. Steps: 1) Compare the brand's official domain/certificate/support; 2) See whether withdrawals are disabled, whether support only pushes top-ups, whether the odds are abnormally favourable; 3) Check the domain registration time, the historical resolutions and whether it is a bulk SEO site cluster; 4) Check whether the page contains JSON-LD structured data, hidden redirects, malicious scripts or C2 characteristics; 5) Decide whether it is fraud, an impostor or a malware carrier. Verification: an impostor site normally has no real licence, the withdrawal fails, and the collection account is unrelated to the brand. False positives: a small new white-label site may also have a rough interface.",
     "commands": [
       "whois {{DOMAIN}} | grep -iE 'creation|registrar|registrant' | head -10",
       "curl -sS 'https://{{TARGET}}/' | grep -oE '<script[^>]*type=\"application/ld\\+json\"[^>]*>' | head -5"
@@ -208,9 +208,9 @@
     "source": "https://www.forcepoint.com/blog/x-labs/online-casino-spam-financial-scams"
   },
   {
-    "title": "前端接口与 WebSocket 赔率流提取",
-    "description": "从 SPA/APP 前端还原接口清单、鉴权头、签名逻辑与 WebSocket 赔率流端点。",
-    "detail": "适用：Vue/React/Nuxt 等前端。步骤：1) 收集所有 chunk 与 sourcemap；2) 搜索 baseURL、/api/、/v1/、wss://、socket、subscribe；3) 找签名/加密函数（MD5/HMAC/AES）与密钥来源；4) 记录 WebSocket 订阅消息格式（event/market/odds diff）；5) 把接口登记为 endpoint 资产。验证：用还原的路径请求，返回结构与前端一致；WS 能收到赔率 diff。误报：打包常量、mock 地址、已下线接口。",
+    "title": "Front-end interfaces and WebSocket odds stream extraction",
+    "description": "Recover the interface inventory, the auth headers, the signature logic and the WebSocket odds stream endpoints from the SPA/APP front end.",
+    "detail": "Applicable: front ends such as Vue/React/Nuxt. Steps: 1) Collect all the chunks and the sourcemaps; 2) Search for baseURL, /api/, /v1/, wss://, socket, subscribe; 3) Find the signing/encryption functions (MD5/HMAC/AES) and where the key comes from; 4) Record the WebSocket subscription message format (event/market/odds diff); 5) Register the interfaces as endpoint assets. Verification: requesting the recovered path returns a structure consistent with the front end; the WS receives the odds diff. False positives: bundler constants, mock addresses, decommissioned interfaces.",
     "commands": [
       "grep -RInE 'wss?://|/api/|/v1/|subscribe|socket' js/ | head -40",
       "curl -sS -o app.js.map -w '%{http_code} %{size_download}\\n' 'https://{{TARGET}}/static/js/app.js.map'"
@@ -227,9 +227,9 @@
     "source": "https://owasp.org/www-project-web-security-testing-guide/"
   },
   {
-    "title": "后台与中间件攻击面排序",
-    "description": "按“离钱与权限的距离”排序：后台/代理后台未授权 > 弱口令 > 上传/注入 > 通用组件 CVE。",
-    "detail": "适用：博彩平台主站/后台/代理后台。步骤：1) 枚举后台入口（admin/agent/ops/merchant 子域与端口），只做只读确认；2) 查 Spring Actuator、Druid、Swagger、phpMyAdmin、Jenkins、Nacos 等未授权面；3) 查默认口令与弱口令（低速率、有限次数）；4) 查上传/导出/报表接口的注入与路径穿越；5) 组件版本只作线索，必须行为验证。验证：未授权返回管理数据；弱口令登录成功；上传可解析。误报：登录页蜜罐、WAF 拦截页、演示环境。",
+    "title": "Back office and middleware attack surface ranking",
+    "description": "Rank by the distance to money and permissions: admin panel / agent admin panel unauthorized access > weak credentials > upload/injection > generic component CVEs.",
+    "detail": "Applicable: the main site / back office / agent back office of a gambling platform. Steps: 1) Enumerate the back-office entry points (the admin/agent/ops/merchant subdomains and ports), only doing read-only confirmation; 2) Check the unauthorized surfaces of Spring Actuator, Druid, Swagger, phpMyAdmin, Jenkins, Nacos etc.; 3) Check the default and weak credentials (low rate, limited attempts); 4) Check the injection and path traversal in the upload/export/report interfaces; 5) The component version is only a lead and must be behaviourally verified. Verification: unauthorized access returns administrative data; a weak credential logs in; the upload is parsed. False positives: a login-page honeypot, a WAF interception page, a demo environment.",
     "commands": [
       "for p in /actuator /actuator/env /swagger-ui.html /druid/index.html /nacos/; do curl -sS -o /dev/null -w \"$p %{http_code}\\n\" \"https://{{TARGET}}$p\"; done",
       "curl -sS 'https://{{TARGET}}/api/admin/health' | head -c 300"
@@ -246,9 +246,9 @@
     "source": "https://owasp.org/www-project-web-security-testing-guide/"
   },
   {
-    "title": "移动端/马甲包与热更新",
-    "description": "识别 H5 封装、马甲包、企业签/超级签与热更新通道，判断分发与更新链路风险。",
-    "detail": "适用：博彩 APP/马甲包。步骤：1) 抓包看 WebView 加载域名与接口；2) 反编译看热更新框架（CodePush/自研）、更新源、签名校验；3) 查证书/描述文件（iOS 企业签、超级签）与下载页；4) 查权限、设备指纹、模拟器检测；5) 记录包哈希与版本。验证：更新源可替换且无签名校验=可被投毒；马甲包共用同一后端=同源。误报：正规 App Store 包、仅 H5 无热更新。",
+    "title": "Mobile / clone app and hot update",
+    "description": "Identify H5 wrappers, clone apps, enterprise signing / super signing and the hot update channel, and judge the distribution and update chain risk.",
+    "detail": "Applicable: gambling APPs / clone apps. Steps: 1) Capture the traffic and see the WebView loaded domains and interfaces; 2) Decompile and look at the hot update framework (CodePush/in-house), the update source and the signature validation; 3) Check the certificate/provisioning profile (iOS enterprise signing, super signing) and the download page; 4) Check the permissions, the device fingerprint and the emulator detection; 5) Record the package hash and the version. Verification: the update source can be replaced with no signature validation = poisonable; clone apps share the same backend = same-origin. False positives: legitimate App Store packages, H5-only with no hot update.",
     "commands": [
       "jadx -d out {{APP}}.apk && grep -rInE 'CodePush|hotupdate|updateUrl|wgt' out | head -20",
       "sha256sum {{APP}}.apk"
@@ -265,9 +265,9 @@
     "source": "https://owasp.org/www-project-mobile-security-testing-guide/"
   },
   {
-    "title": "境外目标取证清单与关联方法",
-    "description": "按“主体—基础设施—前端—资金—关联”五类固定证据，保证可复现与可移交。",
-    "detail": "最小证据集：1) 主体与牌照（页面条款、监管库检索结果）；2) 域名/DNS/证书/历史解析；3) 前端资源哈希与接口清单；4) 页面快照（含时间锚）；5) 资金链路公开信息（收款账户、链上地址、TXID）；6) 关联证据（同证书/同资源/同客服/同收款）。采集顺序：先页面与 DNS，再接口与快照，最后做同源关联；每份证据记录 UTC 时间与 SHA-256，报告只放脱敏样例。\n验证：每份证据用独立渠道复核一次（如 DNS 历史 + 证书透明度交叉确认），双源一致才算关联成立。边界：只采集公开可达信息，不主动入侵境外基础设施；跨境执行须司法协助文件。",
+    "title": "Overseas target forensics checklist and correlation method",
+    "description": "Fix the evidence in five categories (entity - infrastructure - front end - funds - correlation), to guarantee reproducibility and handover.",
+    "detail": "Minimal evidence set: 1) the entity and the licence (the page terms, the regulator database lookup result); 2) the domain/DNS/certificate/historical resolutions; 3) the front-end asset hash and the interface inventory; 4) the page snapshot (with a time anchor); 5) the public information on the fund chain (collection accounts, on-chain addresses, TXIDs); 6) the correlation evidence (same certificate / same assets / same support / same collection). Collection order: the page and DNS first, then the interfaces and the snapshots, and the same-origin correlation last; each piece of evidence records the UTC time and the SHA-256, and the report only carries the masked samples.\nVerification: re-check each piece of evidence through an independent channel (e.g. cross-confirm the DNS history with the certificate transparency), and only two agreeing sources make the correlation hold. Boundary: only publicly reachable information is collected, overseas infrastructure is not actively intruded upon; cross-border execution requires a judicial assistance document.",
     "commands": [
       "date -u +%Y-%m-%dT%H:%M:%SZ",
       "curl -sS -D headers.txt -o page.html 'https://{{TARGET}}/' && sha256sum page.html headers.txt"
@@ -284,11 +284,11 @@
     "source": "https://owasp.org/www-project-web-security-testing-guide/"
   },
   {
-    "title": "跑分/第四方支付资金链识别与取证",
-    "description": "识别跑分平台的订单撮合、保证金、二维码轮换与分佣层级，按取证口径固定证据，不参与资金操作。",
-    "detail": "适用：博彩/诈骗站的收款链路出现个人码、店铺码、代收代付。步骤：1) 从充值页/APP 抓收款方信息（个人、商户、话费充值、电商订单）；2) 识别是否为聚合/第四方：同一订单可在多渠道切换、收款方与商户名不一致、金额被拆分；3) 跑分平台侧：订单挂单→跑分客抢单→上传收款码→平台确认→保证金抵扣→与盘口对账，抽佣约 1.5%–1.8%，通道费率 2%–4%（高风险更高）；4) 记录链路角色：码农/码商/代理/平台/支付通道/盘口，以及二维码收款饱和度与轮换；5) 证据只取公开页面、广告、订单截图与链上/银行流水（由执法调取）。验证：同一笔充值在平台订单与收款方流水能对上；多级分佣比例可从页面/客服话术印证。误报：正规聚合支付只做技术对接、不截留资金。",
+    "title": "Payment relay / fourth-party payment fund chain identification and forensics",
+    "description": "Identify the order matching, the deposits, the QR code rotation and the commission tiers of a payment relay platform, and fix the evidence under the forensic stance without taking part in any fund operation.",
+    "detail": "Applicable: the collection chain of a gambling/scam site shows personal codes, shop codes or collect-and-pay-on-behalf. Steps: 1) From the top-up page/APP capture the payee information (individual, merchant, phone credit, e-commerce order); 2) Identify whether it is an aggregator/fourth party: the same order can switch between channels, the payee does not match the merchant name, the amount is split; 3) On the payment relay platform side: the order is listed -> a relay customer grabs it -> the collection code is uploaded -> the platform confirms -> the deposit is deducted -> the reconciliation with the betting side, the commission is about 1.5%-1.8% and the channel fee 2%-4% (higher for high risk); 4) Record the chain roles: code farmer / code supplier / agent / platform / payment channel / betting side, plus the collection saturation of the QR code and the rotation; 5) The evidence only takes public pages, ads, order screenshots and the on-chain/bank records (obtained by law enforcement). Verification: the same top-up matches between the platform order and the payee's records; the multi-tier commission ratios can be corroborated from the page/support scripts. False positives: a legitimate aggregated payment only does the technical integration and does not withhold funds.",
     "commands": [
-      "curl -sS 'https://{{TARGET}}/pay' | grep -oiE '(收款|二维码|USDT|话费|代付)[^<]{0,80}' | head -10",
+      "curl -sS 'https://{{TARGET}}/pay' | grep -oiP '(\\x{6536}\\x{6b3e}|\\x{4e8c}\\x{7ef4}\\x{7801}|USDT|\\x{8bdd}\\x{8d39}|\\x{4ee3}\\x{4ed8})[^<]{0,80}' | head -10",
       "curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\\n' 'https://{{TARGET}}/api/pay/order?amount=1'"
     ],
     "tags": [
@@ -303,9 +303,9 @@
     "source": "https://www.thepaper.cn/newsDetail_forward_9730660"
   },
   {
-    "title": "黑帽 SEO 站群与引流页识别",
-    "description": "识别门页、UA/地域 cloaking、批量子域与重定向链，判断站群与真站的归属关系。",
-    "detail": "适用：搜索结果里出现大量相似博彩/娱乐页面。步骤：1) 收集同模板页面（标题、footer、统计 ID、客服账号）；2) 用不同 UA/Referer/地域请求同一 URL，观察是否跳转或内容变化（cloaking）；3) 查 sitemap/robots、批量子域、Whois 与证书复用；4) 跟重定向链，记录最终落地域与收款/客服；5) 判断是站群引流页、仿冒页还是真站。验证：同一 URL 对搜索引擎 UA 与普通 UA 返回不同内容=cloaking；多域共用同一统计/客服 ID=同族。误报：A/B 测试、CDN 地域缓存、正常多语言站。",
+    "title": "Black-hat SEO site cluster and traffic page identification",
+    "description": "Identify the gateway pages, the UA/geo cloaking, the bulk subdomains and the redirect chains, and judge the ownership relation between the cluster and the real site.",
+    "detail": "Applicable: many similar gambling/entertainment pages appear in the search results. Steps: 1) Collect the pages with the same template (title, footer, statistics ID, support account); 2) Request the same URL with different UA/Referer/region and observe whether it redirects or the content changes (cloaking); 3) Check sitemap/robots, the bulk subdomains, Whois and the certificate reuse; 4) Follow the redirect chain and record the final landing domain and the collection/support; 5) Decide whether it is a cluster traffic page, an impostor page or the real site. Verification: the same URL returns different content for a search engine UA and an ordinary UA = cloaking; several domains share the same statistics/support ID = same family. False positives: A/B testing, CDN regional caching, a normal multi-language site.",
     "commands": [
       "curl -sS -A 'Mozilla/5.0' 'https://{{TARGET}}/' | sha256sum; curl -sS -A 'Googlebot' 'https://{{TARGET}}/' | sha256sum",
       "curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\\n' 'https://{{TARGET}}/go/{{CODE}}'"

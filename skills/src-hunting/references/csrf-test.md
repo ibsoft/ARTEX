@@ -1,7 +1,7 @@
 # csrf
 
-> **SRC 纪律：** 本文测 **CSRF 写成功** 等仍可作中高（有跨用户/敏感写才报）。  
-> 文中出现的 CORS 仅作链路基座理解；**禁止**把 CORS 单独写成主洞报告（`cors-vuln-report-priority`：不挖不写）。
+> **SRC discipline:** what this file tests, **the CSRF write succeeds** and the like, can still be medium or high severity (only report it when there is a cross-user / sensitive write).  
+> The CORS that appears here is only there to understand the chain as a base; it is **forbidden** to write CORS on its own as the main finding report (`cors-vuln-report-priority`: do not dig it, do not write it up).
 
 # CSRF — Cross-Site Request Forgery
 
@@ -226,9 +226,9 @@ OAuth flow without `state` parameter → CSRF on the OAuth authorization:
 □ Check if GET version of POST endpoint exists
 □ Check SameSite attribute of session cookie
 □ Test if Content-Type change (json → form → text/plain) still processes
-□ JSON CSRF：以「写操作是否跨站成功」为证；勿单独交 CORS 报告（SRC 不挖不写 CORS）
+□ JSON CSRF: prove it with "does the write succeed cross-site"; do not hand in a separate CORS report (SRC does not dig CORS, does not write it up)
 □ Check OAuth flows for missing state parameter
-□ QR / 扫码登录：token 能否进 URL、已登录点开是否等于确认（§18）
+□ QR / scan-code login: can the token get into the URL, does opening it while logged in equal the confirmation (§18)
 □ Test referrer-based protection: send request with no Referer header
 □ Test referrer-based protection: spoof subdomain in referer
 ```
@@ -414,8 +414,8 @@ If the server processes `role=admin&user_id=123` the same as `{"role":"admin","u
 
 ## 15. CSRF + CORS MISCONFIGURATION CHAINS
 
-> **SRC：** 本节只帮助理解「读 token → 再 CSRF 写」。  
-> 主洞写 **CSRF / 越权写**；**不要**另交 CORS 报告。
+> **SRC:** this section only helps to understand "read the token → then CSRF the write".  
+> The main finding writes **CSRF / unauthorized write**; **do not** hand in a separate CORS report.
 
 ### Reflected Origin + Credentials
 
@@ -519,75 +519,75 @@ When CSRF protections are solid but `X-Frame-Options` / `frame-ancestors` is mis
 
 ---
 
-## 18. 扫码登录 CSRF → 用户接管（短表有指针）
+## 18. Scan-code Login CSRF → User Takeover (there is a short table pointer)
 
-> 本质：已登录用户被骗打开一条 URL，Cookie 自己带过去，等于帮攻击者点了「确认扫码」。  
-> 和改密/转账 CSRF 同类，打在「确认扫码」这一下。短表一行指向本节。  
-> 进库的是手法，不是某个站的 token 实值。
+> Essence: an already logged in user is tricked into opening a URL, the Cookie goes along by itself, that is the same as helping the attacker click "confirm the scan".  
+> It is the same kind as the password change / transfer CSRF, it hits the "confirm the scan" step. One short table row points to this section.  
+> What goes into the library is the technique, not the real token value of some site.
 
-### 18.1 认什么（开场就能认）
+### 18.1 What to recognise (recognisable right at the opening)
 
-同时出现就当开场几枪：
+When they appear together, treat them as the opening shots:
 
-- 登录页有二维码 / 「用 App 扫码」
-- 不登录调生成接口，回包里有 `token`（或 ticket / scene / sid），常带过期时间
-- 同一站还有登录 URL 吃 query：`/login?token=`、`?ticket=`、`agentType=` 之类
+- the login page has a QR code / "scan with the App"
+- the generation endpoint works without logging in, the response carries a `token` (or ticket / scene / sid), usually with an expiry time
+- the same site also has a login URL that eats a query: `/login?token=`, `?ticket=`, `agentType=` and the like
 
-### 18.2 链怎么穿（两边浏览器）
-
-```
-攻击者（无痕、未登录）
-  → 打开扫码登录
-  → 抓住生成 token 的请求/响应（常见 path 含 qrcode / qr / gen_login_token / is_token_login）
-  → 把 token 塞进登录页 URL
-
-受害者（已登录同一站点）
-  → 打开这条 URL（顶栏跳转即可，和 SameSite=Lax 顶栏 GET 对得上）
-  → 服务端把该 token 绑到他的号上（等于扫码确认）
-
-攻击者无痕
-  → 轮询/刷新后变成受害者的号
-```
-
-构造形态（字段名按现场改，不要死抄）：
+### 18.2 How the chain threads through (two browsers)
 
 ```
-https://目标登录页?token=刚才拿到的token
-https://目标登录页?agentType=数字&token=...&lang=...
+attacker (incognito, not logged in)
+  → open the scan-code login
+  → catch the request / response that generates the token (the common path contains qrcode / qr / gen_login_token / is_token_login)
+  → put the token into the login page URL
+
+victim (already logged in to the same site)
+  → open this URL (a top bar redirect is enough, it matches the SameSite=Lax top bar GET)
+  → the server binds that token to his account (the same as the scan confirmation)
+
+attacker incognito
+  → after polling / refreshing it becomes the victim's account
 ```
 
-### 18.3 出什么算成
+Construction shape (change the field names to the scene, do not copy them blindly):
 
-攻击者**未登录**的那一端出现对方头像/账号，能当对方用。  
-只证明「已登录的人打开了链接」不算；必须无痕那边登录态过来。
+```
+https://target-login-page?token=the-token-just-obtained
+https://target-login-page?agentType=number&token=...&lang=...
+```
 
-### 18.4 假点（形态不是洞，不是「这站没打穿」）
+### 18.3 What counts as confirmed
 
-- token 过期后再点，两边都没登录
-- 点开只重新出一张码，不把 token 绑到当前已登录号
-- 必须手机 App 真扫，URL 打开不算确认
+On the attacker's **not logged in** side the other party's avatar / account appears, and it can be used as that person.  
+Only proving "the logged in person opened the link" does not count; the login state must come over to the incognito side.
 
-这站 401 / token 换了一串没中 → 只说明这站不行，**下一站同类照样打**，不删短表这行。
+### 18.4 False positives (the shape is not a hole, it is not "this site was not broken")
 
-### 18.5 和邻近手法别混
+- the token expired before the click, neither side is logged in
+- opening it only produces a new code, it does not bind the token to the currently logged in account
+- it needs the mobile App to really scan, opening the URL is not a confirmation
 
-| 本条 | 别当成 |
+This site returns 401 / the token is a different string and it does not hit → that only means this site does not work, **the next site of the same kind is still attacked the same way**, this short table row is not deleted.
+
+### 18.5 Do not mix it up with the neighbouring techniques
+
+| This entry | Do not mistake it for |
 |------|--------|
-| 确认扫码这一下的 CSRF | 不登录直接读业务接口 |
-| 受害者要已登录（要会话） | 无密码登录绕过、空密进后台 |
-| GET 登录 URL 就能确认 | 必须 POST + 自定义头才改状态的 CSRF（那种还要另测） |
+| the CSRF of the "confirm the scan" click | reading the business interface directly without logging in |
+| the victim has to be logged in (a session is needed) | passwordless login bypass, entering the admin console with an empty password |
+| a GET login URL is enough to confirm | the CSRF that needs POST + a custom header to change the state (that kind still has to be tested separately) |
 
-OAuth 缺 `state` 把 code 丢给受害者（§9）是近亲：都是「已登录的人打开攻击者准备好的回调」。扫码这条认的是 **QR token**，不是 authorization code。
+The missing `state` in OAuth that hands the code to the victim (§9) is a close relative: both are "a logged in person opens the callback the attacker prepared". This scan-code entry recognises a **QR token**, not an authorization code.
 
-### 18.6 开场探针（有入口就打，半分钟级）
+### 18.6 Opening probe (attack it when there is an entry point, half a minute level)
 
-1. 不登录打开扫码登录，抓生成 token 的接口  
-2. 看响应有没有 token / 过期字段；看前端会不会拼 `/login?token=`  
-3. 自己已登录的另一个配置打开拼好的 URL  
-4. 回未登录端看是否变成自己的号  
+1. Open the scan-code login without logging in, catch the endpoint that generates the token  
+2. See whether the response has a token / expiry field; see whether the frontend builds `/login?token=`  
+3. Open the assembled URL in another configuration where you are logged in  
+4. Go back to the not logged in side and see whether it becomes your own account  
 
-第 4 步成立 → 按 `src-value` 写接管报告。密钥/token 实值只写报告，不写进短表。
+Step 4 holds → write the takeover report according to `src-value`. The real key / token value only goes into the report, not into the short table.
 
-### 18.7 社交 App 内置浏览器（见了再打）
+### 18.7 The built-in browser of a social App (attack it when you see it)
 
-页是在社交 App WebView 里打开、且会按域自动带 `pskey` / 静默 OAuth 时：同域 XSS 可以顺手把凭证带出去，或替已登录用户点确认扫码。**不是每站必打**；没有这层壳，仍只打上面的扫码 CSRF。不进短表。
+When the page is opened in a social App WebView and it automatically carries `pskey` per domain / does a silent OAuth: a same-domain XSS can take the credentials out along the way, or click the scan confirmation for the already logged in user. **It is not a must for every site**; without this shell you still only attack the scan-code CSRF above. It does not enter the short table.

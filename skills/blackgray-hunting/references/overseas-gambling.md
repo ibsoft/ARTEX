@@ -1,135 +1,135 @@
-# 境外博彩 / 黑灰产平台：角色、技术栈与评估要点
+# Overseas gambling / black-and-grey-market platforms: roles, tech stack and assessment points
 
-> 适用：评估、取证固证、威胁情报与防御研究。
-> 本文件只写识别、架构理解、可验证的方法与判据；不含真实站点、域名、凭据。
-> 公开资料见文末；比例、规模与厂商说法仅作背景，不作为事实断言。
+> Applicable: assessment, evidence preservation, threat intelligence and defensive research.
+> This file only describes recognition, architecture understanding, verifiable methods and criteria; no real sites, domains or credentials.
+> Public material is listed at the end; ratios, scale figures and vendor claims are background only, not factual assertions.
 
-## 1. 角色与牌照：先分清“谁在运营”
+## 1. Roles and licences: first work out "who is operating"
 
-| 角色 | 做什么 | 评估含义 |
+| Role | What it does | Assessment meaning |
 |---|---|---|
-| Operator（运营方） | 持牌/挂靠、负责品牌、玩家、客服、资金 | 真正的数据与资金主体，后台通常在这里 |
-| White Label（白标/包网） | 提供牌照、平台、游戏、支付、后台，运营方贴牌 | 多家站点共用一套基础设施，**同源判断优先看平台而非品牌** |
-| Turnkey（交钥匙） | 卖整套系统与源码，运营方自持牌照与运维 | 代码同源、部署独立；版本指纹更明显 |
-| Game Aggregator / Studio | 聚合游戏厂商（PG/CQ9/JDB/AG/BBIN/Evolution 等） | 钱包回调与启动会话的主要对端 |
-| PSP / 支付通道 | 卡、电子钱包、本地转账、加密币 | 回调签名与对账是重点；第三方设施不在测试范围 |
-| Affiliate / Agent | 引流与代理分成（多层级） | 代理后台是常见越权面；代理专属域名可做同源关联 |
-| Crypto VASP / OTC | 加密币出入金、场外兑换 | 链上地址与 TXID 是取证锚点；合规义务因辖区而异 |
+| Operator | Holds the licence / is attached to one, owns the brand, players, support and funds | The real holder of data and money, the admin panel is usually here |
+| White Label | Provides the licence, platform, games, payments and admin panel; the operator puts on the brand | Many sites share one infrastructure set, **for same-origin judgement look at the platform, not the brand** |
+| Turnkey | Sells the complete system and source code, the operator holds the licence and runs it | Same source code, independent deployment; version fingerprints are more obvious |
+| Game Aggregator / Studio | Aggregates game vendors (PG/CQ9/JDB/AG/BBIN/Evolution etc.) | The main counterpart for wallet callbacks and launch sessions |
+| PSP / payment channel | Cards, e-wallets, local transfers, crypto | Callback signatures and reconciliation are the focus; third-party facilities are out of test scope |
+| Affiliate / Agent | Traffic referral and agent commission splits (multi-tier) | The agent admin panel is a common unauthorized-access surface; agent-specific domains allow same-origin correlation |
+| Crypto VASP / OTC | Crypto deposit/withdrawal and off-exchange trading | On-chain addresses and TXIDs are forensic anchors; compliance duties vary by jurisdiction |
 
-牌照辖区常见：马耳他 MGA、库拉索 Curaçao、安茹安 Anjouan、菲律宾 PAGCOR、
-英属马恩岛、卡纳瓦克等。**牌照只说明监管归属，不代表技术安全**；白标模式下
-技术责任常在平台商，取证时要同时记录品牌方与平台商。
+Common licence jurisdictions: Malta MGA, Curaçao, Anjouan, Philippines PAGCOR,
+Isle of Man, Curaçao (Curaçao), etc. **A licence only states regulatory jurisdiction, it does not imply technical security**; in white-label models the
+technical responsibility usually sits with the platform vendor, so record both the brand party and the platform vendor during forensics.
 
-## 2. 平台分层（看懂这套图，才知道打哪一层）
+## 2. Platform layering (understand this diagram before knowing which layer to attack)
 
 ```
 Client        Web / H5 / PWA / App / Telegram Bot / Kiosk
-API Gateway   REST / WebSocket / 鉴权 / 限流 / 多品牌路由
-Core          PAM（玩家账户） Wallet  Game Aggregation  CMS/CRM
+API Gateway   REST / WebSocket / auth / rate limit / multi-brand routing
+Core          PAM (player accounts) Wallet  Game Aggregation  CMS/CRM
               Bonus Engine  Agent System  Reporting  Backoffice
-Risk          KYC/AML  Fraud/多账号  Geo-block  RTP 限额
-Payments      PSP Hub  Crypto  APM  对账/结算
-Infra         Cloud / CDN / WAF / DB / CI-CD / 日志
+Risk          KYC/AML  Fraud/multi-account  Geo-block  RTP limits
+Payments      PSP Hub  Crypto  APM  reconciliation/settlement
+Infra         Cloud / CDN / WAF / DB / CI-CD / logs
 ```
 
-评估时的优先级通常与“钱和权限”距离成正比：
-**后台/代理后台 > 钱包回调 > 支付回调 > 赔率结算 > 越权/注入 > 前端**。
+Assessment priority usually scales with the distance to "money and permissions":
+**admin panel / agent admin panel > wallet callback > payment callback > odds settlement > unauthorized access / injection > front end**.
 
-## 3. 三条技术主线
+## 3. Three technical mainlines
 
-### 3.1 启动会话 + Seamless Wallet 回调
+### 3.1 Launch session + Seamless Wallet callback
 
-行业主流是“单一余额 + 回调结算”：
+The industry mainstream is "single balance + callback settlement":
 
-1. **Launch**：平台调用厂商接口开一个会话，拿到一次性启动 URL（含 token/currency/player）。
-2. **Authenticate**：双向调用都签名（HMAC/SHA/token），部分厂商要求 IP 白名单。
-3. **Transact**：厂商在每笔下注/派彩时回调平台钱包，平台返回最新余额；要求**幂等**
-   （重复回调不能重复扣/加），并能处理断线重连与“双花/重复领奖”。
-4. **Report**：按局/按日对账，财务侧核对钱包流水与厂商记录。
+1. **Launch**: the platform calls the vendor interface to open a session and receives a one-time launch URL (containing token/currency/player).
+2. **Authenticate**: both directions of the call are signed (HMAC/SHA/token), some vendors require an IP allowlist.
+3. **Transact**: the vendor calls back the platform wallet on every bet / payout, the platform returns the latest balance; **idempotency** is required
+   (a repeated callback must not deduct or credit twice), and it must handle reconnects and "double spend / duplicate prize claiming".
+4. **Report**: reconciliation per round / per day, the finance side checks the wallet records against the vendor records.
 
-测试关注点：签名算法与密钥管理、时间戳/nonce 重放窗口、会话 token 是否可跨玩家复用、
-回调是否校验金额与币种、幂等键、错误码是否泄露内部信息、沙箱与生产是否隔离。
-**只在沙箱或测试账号验证；不制造真实资金变动。**
+Test focus: signature algorithm and key management, timestamp/nonce replay window, whether a session token can be reused across players,
+whether callbacks validate amount and currency, idempotency keys, whether error codes leak internal information, whether sandbox and production are isolated.
+**Verify only in a sandbox or with a test account; do not create real fund movements.**
 
-### 3.2 赔率与结算
+### 3.2 Odds and settlement
 
-- 盘口类型：欧洲盘/香港盘/马来盘/印尼盘；赛前 vs 滚球（in-play）。
-- 滚球赔率高频变化（一场比赛可达上千次），主流用 WebSocket/SSE 推 diff，REST 只做快照与恢复。
-- 下单时通常有 “in-play review”：展示价不等于成交价，服务端会重新校验/拒单。
-- 常见逻辑缺陷：负赔率与限额聚合校验、同场串关、结算幂等、赛事延期/取消的走盘规则、
-  部分退款与流水重算、赔率精度（浮点）与四舍五入。
+- Market types: European / Hong Kong / Malaysian / Indonesian; pre-match vs in-play (live).
+- Live odds change very frequently (a single match can change thousands of times), the mainstream uses WebSocket/SSE to push diffs, REST only does snapshots and recovery.
+- At bet placement there is usually an "in-play review": the displayed price is not the filled price, the server re-validates or rejects the bet.
+- Common logic flaws: negative odds and limit aggregation validation, same-match parlays, settlement idempotency, the void rules for postponed/cancelled events,
+  partial refunds and record recomputation, odds precision (floating point) and rounding.
 
-测试只验证“规则是否被错误接受/结算”，不实际下注真实资金；用测试账号与最小金额。
+Testing only verifies "whether the rules are wrongly accepted / settled", it does not actually bet real money; use a test account and the minimum amount.
 
-### 3.3 代理 / 联盟体系
+### 3.3 Agent / affiliate system
 
-- 多层级代理（一级/二级/…）、代理专属域名/邀请码、佣金与返点、返水（按流水）、
-  洗码/返点（按流水或输赢）、负盈利分成。
-- 常见面：代理可查下级玩家资料/投注/输赢；层级越权、ID 遍历、导出接口无审计、
-  代理后台与主站共用鉴权但权限模型不同。
-- 关联价值：代理专属域名、客服账号、收款账户、模板资源哈希，是把多个站点串成一族的强标识。
+- Multi-tier agents (tier 1 / tier 2 / …), agent-specific domains / invite codes, commission and rebates, turnover rebates (on volume),
+  wagering turnover / rebates (on volume or wins/losses), negative-profit sharing.
+- Common surfaces: an agent can look up sub-agent player profiles / bets / wins and losses; tier unauthorized access, ID enumeration, export interfaces without auditing,
+  the agent admin panel shares authentication with the main site but has a different permission model.
+- Correlation value: agent-specific domains, support accounts, receiving accounts and template asset hashes are strong identifiers for tying several sites into one family.
 
-## 4. 资金与支付
+## 4. Money and payments
 
-- 法币：卡收单、电子钱包、银行转账、本地 APM；加密币：BTC/ETH/USDT（TRC-20/ERC-20）等。
-- 白标平台常预集成大量 PSP；运营方与 PSP 直签，平台只做对接。
-- **非法变体**：第四方/聚合支付中“截留资金、代收代付”的部分；跑分平台用大量个人/商户
-  收款码做“化整为零”，订单撮合、保证金、二维码按收款饱和度轮换，参与方层层分佣。
-  识别时按“订单—码—保证金—对账”四段固定证据，资金流水由有权机关调取。
-- 链上：地址聚类、TXID、交易所充值地址、跨链桥；记录时间与金额，不做混币/规避建议。
-- 充值/提现逻辑的测试点：回调伪造与重放、金额/币种篡改、负数与精度、并发重复回调、
-  提现审核状态机、KYC 门槛绕过（只验证规则，不实际提现）。
+- Fiat: card acquiring, e-wallets, bank transfers, local APM; crypto: BTC/ETH/USDT (TRC-20/ERC-20) etc.
+- White-label platforms often pre-integrate many PSPs; the operator contracts directly with the PSP, the platform only does the integration.
+- **Illegal variants**: the "withholding of funds, collecting and paying on behalf" part of fourth-party / aggregated payment; payment-relay platforms use large numbers of personal/merchant
+  collection codes to "break the total into small amounts", with order matching, deposits, QR codes rotated by collection saturation, and each participant taking a cut.
+  When recognizing them, fix the evidence along the four segments "order — code — deposit — reconciliation"; the fund records are obtained by the authorized authorities.
+- On-chain: address clustering, TXIDs, exchange deposit addresses, cross-chain bridges; record the time and amount, do not provide mixing or evasion advice.
+- Test points for the top-up / withdrawal logic: callback forgery and replay, amount/currency tampering, negative values and precision, concurrent duplicate callbacks,
+  the withdrawal review state machine, KYC threshold bypass (verify the rule only, do not actually withdraw).
 
-## 5. 对抗基础设施
+## 5. Anti-analysis infrastructure
 
-- **域名轮换**：同一套前端/接口挂在成千上万个域名上，被封即换；单域名封禁效果有限。
-- **CNAME 链 / fast-flux**：DNS 层层指向、短 TTL、IP 池快速变化，注册商/NS/CDN 账号比域名更稳定。
-- **Bulletproof / 基础设施洗白**：把恶意基础设施租进正规云（AWS/Azure 等）或经“防弹 CDN”
-  转租，滥用投诉被层层转嫁；公开研究（Infoblox 2026-09）统计约 170 万个中文博彩域名，
-  前四个行为体占 99.5%，其中 FUNNULL 防弹 CDN 与 Vigorish Viper 合计约 81%。
-- **推论**：取证与打击优先固定“持久层”——CDN/云账号、注册商、证书、支付通道、客服账号、
-  代码指纹，而不是逐域名追。
+- **Domain rotation**: the same front end / interfaces hang on thousands of domains, replaced when blocked; blocking single domains has limited effect.
+- **CNAME chains / fast-flux**: layered DNS pointing, short TTL, fast-changing IP pools, registrar / NS / CDN accounts are more stable than the domains.
+- **Bulletproof / infrastructure laundering**: renting malicious infrastructure into legitimate clouds (AWS/Azure etc.) or subleasing it through "bulletproof CDNs",
+  with abuse complaints passed along the chain; public research (Infoblox 2026-09) counts about 1.7 million Chinese-language gambling domains,
+  the top four actors account for 99.5% of them, of which the FUNNULL bulletproof CDN and Vigorish Viper together hold about 81%.
+- **Deduction**: forensics and takedown should fix the "persistent layer" first — CDN/cloud accounts, registrars, certificates, payment channels, support accounts,
+  code fingerprints — instead of chasing domain by domain.
 
-## 6. 真站 vs 仿冒/诈骗站（scambling）
+## 6. Real site vs impostor / scam site (scambling)
 
-仿冒站常伪装成知名品牌：模板近似、JSON-LD 结构化数据齐全、SEO 堆词；差异在于
-提现被禁用/无限审核、客服只引导充值、赔率异常有利于“先赢后杀”、域名新注册且无历史。
-另有“赌场垃圾场”被用作恶意软件 C2 或 APT 诱饵的载体——**看到博彩外观不等于就是博彩运营方**，
-要先判断它属于哪条产业链。
+Impostor sites often mimic famous brands: near-identical templates, complete JSON-LD structured data, SEO keyword stuffing; the differences are
+withdrawals disabled or reviewed infinitely, support only pushing top-ups, abnormal odds favouring "win first then kill", and newly registered domains with no history.
+There are also "casino spam dumps" used as carriers for malware C2 or APT lures — **seeing a gambling look does not mean it is a gambling operator**,
+first work out which industry chain it belongs to.
 
-## 7. 评估流程
+## 7. Assessment workflow
 
-1. **定性**：品牌/牌照/平台商/语言/币种/支付方式/客服渠道；判断是运营站、白标、仿冒还是载体。
-2. **资产**：主域、子域、APP、代理域名、客服域名、静态资源域；DNS/证书/WHOIS/历史解析。
-3. **前端**：JS 接口清单、sourcemap、WebSocket 端点、签名逻辑、多品牌配置。
-4. **账户与权限**：注册/登录/KYC、A/B 双账号、代理层级、后台入口与鉴权方式。
-5. **钱包与支付**：沙箱回调、签名校验、幂等/重放、对账；用测试账号验证。
-6. **赔率与结算**：规则边界、限额聚合、串关、结算幂等；用测试账号与最小金额验证规则。
-7. **证据**：请求/响应、页面快照、DNS/证书、链上 TXID、代理树、支付配置（脱敏）；
-   统一时钟与哈希登记，按最小必要脱敏。
+1. **Characterize**: brand / licence / platform vendor / language / currency / payment method / support channel; decide whether it is an operator site, white label, impostor or a carrier.
+2. **Assets**: main domain, subdomains, apps, agent domains, support domains, static asset domains; DNS / certificate / WHOIS / historical resolution.
+3. **Front end**: JS interface inventory, sourcemap, WebSocket endpoints, signature logic, multi-brand configuration.
+4. **Accounts and permissions**: registration / login / KYC, dual A/B accounts, agent tiers, admin panel entry points and how they are authenticated.
+5. **Wallet and payments**: sandbox callbacks, signature validation, idempotency / replay, reconciliation; verify with a test account.
+6. **Odds and settlement**: rule boundaries, limit aggregation, parlays, settlement idempotency; verify the rules with a test account and the minimum amount.
+7. **Evidence**: request/response, page snapshots, DNS / certificates, on-chain TXIDs, the agent tree, payment configuration (masked);
+   unify the clock and register hashes, mask according to the minimum necessary.
 
-## 8. 弱点排序（这个垂直的“性价比”）
+## 8. Weakness ranking (the cost-benefit of this vertical)
 
-1. 后台/代理后台未授权、弱口令、默认口令（一步到底）。
-2. 钱包/支付回调签名缺失、可重放、金额不校验（直接影响资金）。
-3. 代理/玩家对象越权（ID 遍历、导出无审计）。
-4. 赔率/结算规则缺陷（负赔率、同场串关、结算幂等）。
-5. 上传/注入/SSRF/反序列化（通用面，按组件版本与行为验证）。
-6. 红利/返水/多账号套利（业务规则类，报告口径要写清“规则缺陷”而非“已获利”）。
+1. Admin panel / agent admin panel unauthorized access, weak credentials, default credentials (one step all the way).
+2. Missing wallet / payment callback signatures, replayable, amount not validated (directly affects money).
+3. Agent / player object unauthorized access (ID enumeration, exports without auditing).
+4. Odds / settlement rule flaws (negative odds, same-match parlays, settlement idempotency).
+5. Upload / injection / SSRF / deserialization (generic surfaces, verify by component version and behaviour).
+6. Bonus / turnover rebate / multi-account arbitrage (business rule class, the report must say "rule defect", not "profit obtained").
 
-## 9. 误报与陷阱
+## 9. False positives and traps
 
-- 白标共用基础设施：同 IP/同模板不代表同一运营方，关联结论要写证据强度。
-- 只凭版本号报 RCE：必须有行为验证或 OOB。
-- “后台登录页”可能是蜜罐/诱饵；不要爆破，先看证书、静态资源与错误页。
-- 辖区差异：同一套代码在不同牌照下合规配置不同，不能把 A 站结论直接套到 B 站。
-- 仿冒站可能是诈骗或恶意软件载体，取证口径与真运营站不同（受害人优先）。
+- White label shares infrastructure: the same IP / template does not mean the same operator, the correlation conclusion must state the evidence strength.
+- Reporting RCE on a version number alone: behavioural verification or OOB is required.
+- The "admin login page" may be a honeypot / decoy; do not brute force, look at the certificate, static assets and error pages first.
+- Jurisdiction differences: the same code base has different compliance configuration under different licences, a conclusion on site A cannot be applied directly to site B.
+- An impostor site may be fraud or a malware carrier, the forensic stance differs from a real operator site (victims take priority).
 
-## 来源（公开资料，仅作 TTP 参考）
+## Sources (public material, for TTP reference only)
 
-- Infoblox Threat Intel：非法中文博彩域名与 FUNNULL/Vigorish Viper 基础设施（2026-09/10）
-- UNODC 东南亚跨国有组织犯罪报告（域名轮换与封禁效果）
-- Silent Push：infrastructure laundering / bulletproof CDN
-- OWASP / iGaming 行业公开的 white-label、seamless wallet、PSP 集成资料
-- 公开的 iGaming 渗透测试范围说明（RNG/KYC/奖金/支付/后台）
-- 国内公开报道：包网、跑分、第四方支付的产业链与司法案例（仅作背景）
+- Infoblox Threat Intel: illegal Chinese-language gambling domains and FUNNULL/Vigorish Viper infrastructure (2026-09/10)
+- UNODC Southeast Asia transnational organized crime report (domain rotation and the effect of blocking)
+- Silent Push: infrastructure laundering / bulletproof CDN
+- OWASP / iGaming industry public material on white-label, seamless wallet and PSP integration
+- Public iGaming penetration testing scope statements (RNG / KYC / bonus / payment / back office)
+- Chinese public reporting: the industry chains and judicial cases of site packages, payment relay and fourth-party payment (background only)

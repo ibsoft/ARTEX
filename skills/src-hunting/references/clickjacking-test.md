@@ -1,3 +1,3 @@
-# clickjacking-test（缺头不写）
+# clickjacking-test (missing header, do not write it up)
 
-> 点击劫持缺安全头 **不交报告**。点到改绑 / 付钱 / 授权按那个写口写，不靠本篇教材。
+> Clickjacking without the security header is **not reported**. If the click reaches rebinding / payment / authorization, write it up in that write-up format, do not rely on this tutorial.

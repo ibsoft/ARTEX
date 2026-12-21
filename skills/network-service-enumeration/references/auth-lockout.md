@@ -1,52 +1,52 @@
-# 口令验证与锁定策略
+# Password verification and lockout policy
 
-## 1. 先读策略，再尝试
+## 1. Read the policy first, then attempt
 
-| 目标 | 命令/来源 | 读什么 |
+| Target | Command/source | What to read |
 |---|---|---|
-| AD 域 | `nxc smb <dc> -u <user> -p <pass> --pass-pol` | 锁定阈值、观察窗口、锁定时长、密码策略 |
-| 本地 Windows | `net accounts` | 同上（本机策略） |
-| Linux | `pam_tally2`/`faillock` 配置、`/etc/pam.d/common-auth` | 失败计数与解锁时间 |
-| 应用登录 | 响应文案/验证码/429/延迟 | 失败计数、IP/账号维度、验证码触发 |
+| AD domain | `nxc smb <dc> -u <user> -p <pass> --pass-pol` | lockout threshold, observation window, lockout duration, password policy |
+| Local Windows | `net accounts` | same (local machine policy) |
+| Linux | `pam_tally2`/`faillock` configuration, `/etc/pam.d/common-auth` | failure count and unlock time |
+| Application login | response text/captcha/429/latency | failure count, IP/account dimension, captcha trigger |
 
-把「阈值 / 窗口 / 锁定时间 / 计数维度（账号/IP/设备）」写进 fact，后续所有尝试按它算。
+Write "threshold / window / lockout time / counting dimension (account/IP/device)" into a fact; every later attempt is computed from it.
 
-## 2. 低噪口令验证
+## 2. Low-noise password verification
 
-1. **单账号少量**：同一账号在一个窗口内最多尝试 `阈值-1` 次；不确定阈值时先 1–2 次。
-2. **多账号单口令**（密码喷洒）：每个账号 1 次，优先用季节/公司名/产品名变体；
-   观察是否出现 `locked`、`disabled`、`must change` 差异。
-3. **固定间隔**：请求间加 1–3 秒抖动；批量用 `nxc --delay` 或脚本 sleep。
-4. **按响应分类**：
-   - `STATUS_LOGON_FAILURE` = 口令错；
-   - `STATUS_ACCOUNT_LOCKED_OUT` = 已锁，立刻停；
-   - `STATUS_PASSWORD_EXPIRED` / `STATUS_PASSWORD_MUST_CHANGE` = 口令对但需改；
-   - `STATUS_ACCOUNT_DISABLED` = 账号禁用。
-5. **Kerberos 预认证**：`GetNPUsers` 只对“不需要预认证”的账号返回 AS-REP，不会触发锁定；
-   适合先枚举。
-6. **NTLM 哈希**：PtH 不触发口令失败计数（但会受账号禁用/保护组影响）。
+1. **Few attempts per account**: at most `threshold-1` attempts for the same account within one window; if the threshold is unknown, start with 1–2 attempts.
+2. **Many accounts, one password** (password spraying): 1 attempt per account, prefer variants of the season/company name/product name;
+   observe whether `locked`, `disabled`, `must change` differences appear.
+3. **Fixed interval**: add 1–3 seconds of jitter between requests; in bulk use `nxc --delay` or a script sleep.
+4. **Classify by response**:
+   - `STATUS_LOGON_FAILURE` = wrong password;
+   - `STATUS_ACCOUNT_LOCKED_OUT` = already locked, stop immediately;
+   - `STATUS_PASSWORD_EXPIRED` / `STATUS_PASSWORD_MUST_CHANGE` = the password is right but must be changed;
+   - `STATUS_ACCOUNT_DISABLED` = the account is disabled.
+5. **Kerberos pre-authentication**: `GetNPUsers` only returns an AS-REP for accounts that "do not require pre-authentication", so it does not trigger a lockout;
+   it is suitable for enumeration first.
+6. **NTLM hashes**: PtH does not trigger the password failure counter (but it is still affected by disabled accounts/protected groups).
 
-## 3. 常见认证面
+## 3. Common authentication surfaces
 
-| 服务 | 工具 | 备注 |
+| Service | Tool | Note |
 |---|---|---|
-| SMB | `nxc smb` | `--continue-on-success` 找同口令多主机 |
-| WinRM | `nxc winrm` | 成功即可 `-x` 执行 |
-| LDAP | `nxc ldap` | 可读描述字段里的口令提示 |
-| MSSQL | `nxc mssql` | `sa` 空口令常见于内网 |
-| MySQL | `nxc mysql` | root 空口令/只允许 localhost |
-| SSH | `nxc ssh`/`hydra` | 优先密钥；口令尝试受 fail2ban 影响 |
-| RDP | `nxc rdp` | NLA 错误与口令错误可区分 |
-| Web | `http_request`/`session_login` | 看验证码/429/响应差异 |
+| SMB | `nxc smb` | `--continue-on-success` finds many hosts with the same password |
+| WinRM | `nxc winrm` | on success `-x` can execute |
+| LDAP | `nxc ldap` | can read password hints in the description field |
+| MSSQL | `nxc mssql` | `sa` with an empty password is common inside a network |
+| MySQL | `nxc mysql` | root empty password / only localhost allowed |
+| SSH | `nxc ssh`/`hydra` | prefer keys; password attempts are affected by fail2ban |
+| RDP | `nxc rdp` | NLA errors and password errors can be distinguished |
+| Web | `http_request`/`session_login` | look at captcha/429/response differences |
 
-## 4. 判定成功
+## 4. Determine success
 
-- 服务返回明确的登录成功（SMB `Pwn3d!`、WinRM `whoami` 输出、SQL `SELECT` 结果）；
-- 能读到该身份可见的对象（共享/库/表/命令）；
-- 记录：账号、来源口令/哈希、目标、服务、成功响应、权限级别。
+- The service returns an explicit login success (SMB `Pwn3d!`, WinRM `whoami` output, SQL `SELECT` result);
+- Objects visible to that identity can be read (share/database/table/command);
+- Record: account, source password/hash, target, service, success response, privilege level.
 
-## 5. 失败也留证
+## 5. Keep the evidence of failures too
 
-- 记录尝试的账号/口令模式、次数、时间窗、响应分类；
-- `locked/disabled/expired` 是不同结论，不要都写成“口令错误”；
-- 同一口令在多个服务的结果可组成“口令复用”证据链。
+- Record the attempted account/password pattern, the number of attempts, the time window and the response classification;
+- `locked/disabled/expired` are different conclusions, do not write them all as "wrong password";
+- the results of the same password across several services can form a "password reuse" evidence chain.

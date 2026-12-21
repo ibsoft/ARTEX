@@ -1,57 +1,57 @@
 ---
 name: api-security-testing
-description: 已有接口清单/流量/前端 JS 里的 API 时做接口安全测试调用——契约提取(api_contract)、双身份对照(auth_request)、响应差分(diff_responses)、越权/未授权/参数污染的验证路径。当意图涉及「测接口/越权/未授权访问/API」时使用。
+description: Call this skill when doing API security testing on APIs already known from an interface inventory / traffic / frontend JS — contract extraction (api_contract), dual-identity comparison (auth_request), response diffing (diff_responses), and verification paths for unauthorized access / missing authorization / parameter pollution. Use when the intent involves API testing / unauthorized access / unauthenticated access / API work.
 tags:
   cwe: [CWE-639, CWE-862, CWE-306, CWE-284, CWE-915]
   attack: [T1190, T1078]
   class: [api-security, idor, broken-authz, contract, differential]
 ---
 
-# API 安全测试（围绕平台三个接口工具）
+# API Security Testing (built on the platform's three interface tools)
 
-## 平台工具怎么配合
+## How the platform tools work together
 
-| 工具 | 用途 |
+| Tool | Purpose |
 |---|---|
-| `api_contract` | 从前端 JS / 流量里提取接口契约（路径/方法/参数/是否带鉴权） |
-| `auth_request` | 用**资产上已登记的凭据**组装带认证请求命令（只组命令，Bash 执行） |
-| `diff_responses` | 对比两个响应的结构/字段差异（越权与信息泄露的判据） |
+| `api_contract` | Extract the interface contract from frontend JS / traffic (path / method / parameters / whether authorization is carried) |
+| `auth_request` | Assemble an authenticated request command with **the credentials already registered on the asset** (it only assembles the command, Bash executes it) |
+| `diff_responses` | Compare the structure / field differences of two responses (the criterion for unauthorized access and information leakage) |
 
-## 流程
+## Workflow
 
-1. **建契约清单**：`api_contract` 提取接口；没有前端时从流量/JS 里手工补；
-2. **分类打标**：公开 / 需登录 / 需特权 / 内部（看响应特征与 JS 调用上下文）；
-3. **双身份对照**：
-   - 身份 A（低权/无凭据）→ 身份 B（另一账号或已登记凭据）；
-   - 同一资源分别请求，`diff_responses` 看数据是否相同/字段是否泄露；
-4. **验证四类缺陷**：
-   - 未授权访问：无 token 直接 200 + 业务数据；
-   - 水平越权（IDOR）：A 的 token 读 B 的对象；
-   - 垂直越权：低权账号打高权接口（返回 200 或仅前端隐藏）；
-   - 参数污染/批量赋值：多传 `role/isAdmin/tenantId/userId` 看是否被采纳。
+1. **Build the contract inventory**: extract the interfaces with `api_contract`; when there is no frontend, fill them in manually from traffic/JS;
+2. **Classify and tag**: public / requires login / requires privilege / internal (look at the response characteristics and the JS call context);
+3. **Dual-identity comparison**:
+   - Identity A (low privilege / no credentials) → Identity B (another account or registered credentials);
+   - Request the same resource with each, use `diff_responses` to see whether the data is identical / whether fields leak;
+4. **Verify four classes of flaws**:
+   - Unauthorized access: no token, directly 200 + business data;
+   - Horizontal unauthorized access (IDOR): A's token reads B's object;
+   - Vertical unauthorized access: a low-privilege account hits a high-privilege interface (returns 200, or is only hidden by the frontend);
+   - Parameter pollution / mass assignment: pass extra `role/isAdmin/tenantId/userId` and see whether they are accepted.
 
-## 判定标准（写报告用）
+## Verdict criteria (for writing the report)
 
-- **L3 证据**：不同身份的响应体差异（含他人数据字段）、或未授权拿到业务数据；
-- 仅返回 200 但无业务数据 → 不算越权，最多记为「接口存在」；
-- 前端隐藏 ≠ 后端校验：必须直接调用接口确认；
-- `diff_responses` 结果里指出具体差异字段（时间戳/ID/姓名等），不要只说「有差异」。
+- **L3 evidence**: a response body difference between identities (including other people's data fields), or business data obtained without authorization;
+- Only 200 with no business data → does not count as unauthorized access, at most record it as "the interface exists";
+- Frontend hiding ≠ backend validation: you must confirm by calling the interface directly;
+- In the `diff_responses` result, point out the specific differing fields (timestamp/ID/name etc.), do not just say "there is a difference".
 
-## 常见绕过
+## Common bypasses
 
-- 路径：`/api/v1/user/1` vs `/api/v1/user/1/`（尾斜杠）、大小写、`//`、`%2e`；
-- 方法：GET↔POST 互换、`X-HTTP-Method-Override`、OPTIONS 探 Allow；
-- 参数位置：query↔body↔header 三处都试（很多后端只校验一处）；
-- 批量/分页：`size=1000`、`page=0`、`fields=*`、`expand=all` 拿全量；
-- 签名/时间戳：参数排序、空值、时间窗重放（看服务端是否只查非空）。
+- Path: `/api/v1/user/1` vs `/api/v1/user/1/` (trailing slash), case, `//`, `%2e`;
+- Method: GET↔POST swap, `X-HTTP-Method-Override`, OPTIONS to probe Allow;
+- Parameter location: try all three of query↔body↔header (many backends only validate one);
+- Bulk/pagination: `size=1000`, `page=0`, `fields=*`, `expand=all` to get the full set;
+- Signature/timestamp: parameter ordering, empty values, time-window replay (see whether the server only checks the non-empty ones).
 
-## 流量与证据
+## Traffic and evidence
 
-- 每个验证请求确认被 MITM 代理记录（HTTP 请求都会留流量 ID）；
-- `report_finding` 绑定 baseline（正常请求）/proof（越权请求）两类流量；
-- 敏感数据只取最小样本（一条记录），不批量拉取。
+- Confirm that every verification request is recorded by the MITM proxy (every HTTP request leaves a traffic ID);
+- `report_finding` binds two kinds of traffic: baseline (normal request) / proof (unauthorized request);
+- Take only the smallest sample of sensitive data (one record), do not pull it in bulk.
 
-## 与侦察的分工
+## Division of labour with recon
 
-- 接口**发现**归 `api-recon`（前端路由/JS/参数）；本 skill 负责拿到清单后的**验证**；
-- 发现新接口/新参数顺手 `record_fact`，供后续意图复用。
+- Interface **discovery** belongs to `api-recon` (frontend routes/JS/parameters); this skill is responsible for the **verification** once the inventory is in hand;
+- When you find a new interface / new parameter, record it with `record_fact` along the way, for later intents to reuse.

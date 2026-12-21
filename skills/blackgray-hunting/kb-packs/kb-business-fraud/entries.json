@@ -1,8 +1,8 @@
 [
   {
-    "title": "新人资格复用：账号/手机号/设备/支付工具关联测试",
-    "description": "验证新人礼、首单优惠、试用额度是否只按 user_id 判定，换账号/手机号/设备/支付工具后能否重复领取。",
-    "detail": "适用：电商、外卖、出行、订阅等有新人礼/首单优惠/试用额度的业务。步骤：1) 用测试账号 A 领取新人权益，记录资格接口、券/权益 ID、绑定手机号、设备、支付工具、收货地址；2) 用测试账号 B 分别更换手机号、设备、支付工具、地址，逐项尝试领取；3) 再测试注销后重注册、换绑手机号、解绑再绑、同设备多账号；4) 观察服务端判定依据是 user_id、手机号、设备、实名、支付工具还是地址。验证：只有 user_id 一个维度、且换绑/注销可重置资格=可复用；多维度关联或人工审核=控制有效。误报：活动规则允许同设备家庭成员各领一次；权益不可提现、仅抵用；风控在结算/提现时才拦截。边界：只用测试账号和测试权益，不触碰真实用户；不为绕过而购买号码/设备/支付工具。",
+    "title": "Newcomer eligibility reuse: account / phone / device / payment tool association testing",
+    "description": "Verify whether the newcomer bonus, first-order discount and trial credit are judged only by user_id, and whether changing the account / phone / device / payment tool allows repeated claims.",
+    "detail": "Applicable: e-commerce, food delivery, ride-hailing, subscription and other businesses with newcomer bonuses / first-order discounts / trial credits. Steps: 1) Claim the newcomer benefit with test account A, record the eligibility interface, the coupon/benefit ID, and the bound phone number, device, payment tool and shipping address; 2) With test account B change the phone number, device, payment tool and address one by one and try to claim; 3) Then test re-registration after deregistration, changing the bound phone number, unbinding then binding again, and multiple accounts on the same device; 4) Observe whether the server judges by user_id, phone number, device, real-name verification, payment tool or address. Verification: only one dimension (user_id) and rebinding/deregistration resets the eligibility = reusable; multi-dimension association or manual review = the control is effective. False positives: the campaign rules allow each family member on the same device to claim once; the benefit cannot be withdrawn and only offsets usage; the risk control only intercepts at settlement/withdrawal. Boundary: only test accounts and test benefits, do not touch real users; do not buy phone numbers/devices/payment tools to bypass.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/new-user/claim' -H 'Cookie: {{COOKIE_A}}' -o claim_a.json -w '%{http_code}\\n'",
       "curl -sS 'https://{{TARGET}}/api/new-user/claim' -H 'Cookie: {{COOKIE_B}}' -H 'X-Device-Id: {{DEVICE_A}}' -o claim_b.json -w '%{http_code}\\n'",
@@ -28,9 +28,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "邀请自邀：同设备/同支付/同地址闭环",
-    "description": "验证邀请奖励是否只按账号关系发放，同设备、同支付工具、同地址或 A→B→A 闭环能否套取奖励。",
-    "detail": "适用：邀请返现、拉新奖励、裂变红包、代理分销。步骤：1) 用测试账号 A 生成邀请码/链接，B 接受邀请，记录邀请关系、奖励时点（注册/首单/活跃/结算）；2) 用 A 邀请 A（同账号、同设备、同支付工具、同地址、同手机号）逐项尝试；3) 构造 A→B→A 闭环、批量测试小号互邀、邀请后立即退款/注销；4) 检查奖励是否要求被邀请人真实活跃、是否可提现。验证：同设备/同支付/同地址仍可互邀并提现=缺失关联控制；奖励只在真实活跃/结算后发放=控制较强。误报：活动允许家庭成员互邀；奖励仅抵用不可提现；人工审核拦截批量提现。边界：只用测试账号；不购买账号/号码；不向真实用户发送邀请。 证据：邀请关系、设备/支付/地址绑定、奖励流水。",
+    "title": "Invite self-invitation: same device / same payment / same address closed loop",
+    "description": "Verify whether the invite reward is granted only by account relationship, and whether the same device, same payment tool, same address or an A->B->A closed loop can harvest the reward.",
+    "detail": "Applicable: invite cashback, new-user acquisition rewards, referral red packets, agent distribution. Steps: 1) Use test account A to generate an invite code/link, have B accept the invite, record the invite relationship and the reward timing (registration / first order / activity / settlement); 2) Use A to invite A (same account, same device, same payment tool, same address, same phone number) and try each one; 3) Construct an A->B->A closed loop, have test accounts invite each other in bulk, and refund/deregister right after the invite; 4) Check whether the reward requires real activity from the invitee and whether it can be withdrawn. Verification: the same device/payment/address can still invite each other and withdraw = the association control is missing; the reward is only granted after real activity/settlement = the control is strong. False positives: the campaign allows family members to invite each other; the reward only offsets usage and cannot be withdrawn; manual review blocks bulk withdrawal. Boundary: only test accounts; do not buy accounts/numbers; do not send invites to real users. Evidence: the invite relationship, the device/payment/address binding, the reward records.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/invite/accept' -H 'Cookie: {{COOKIE_B}}' -H 'Content-Type: application/json' --data '{\"code\":\"{{INVITE_CODE}}\",\"device_id\":\"{{DEVICE_A}}\"}' -o invite.json -w '%{http_code}\\n'",
       "jq '{ok,reward,status}' invite.json"
@@ -55,9 +55,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "注册验证码复用与并发提交",
-    "description": "验证短信/邮箱验证码是否一次性、是否绑定手机号与用途，能否重复、跨账号或并发使用。",
-    "detail": "适用：注册、登录、找回、改绑、支付确认等验证码场景。步骤：1) 获取一次验证码，记录有效期、绑定手机号/邮箱、用途（注册/登录/改绑）；2) 同一验证码重复提交、跨账号提交、改手机号后提交；3) 对同一验证码做有界并发提交（≤10），观察成功次数；4) 检查失败次数限制、验证码是否在服务端消费、是否区分用途。验证：同一码可多次/跨账号使用=缺陷；并发只有一个成功、失败次数受限=幂等有效。误报：前端提示模糊但服务端已一次性消费；短信厂商侧拦截；验证码在客户端加密但服务端仍校验。边界：只用测试手机号/邮箱；不购买接码资源；不对真实用户发验证码。 证据：两次验证响应、服务端时间、失败计数。 验证时同时记录验证码发送与消费时间。",
+    "title": "Registration verification code reuse and concurrent submission",
+    "description": "Verify whether the SMS/email verification code is one-time, whether it is bound to the phone number and purpose, and whether it can be reused, used across accounts or used concurrently.",
+    "detail": "Applicable: verification code scenarios in registration, login, password recovery, rebinding and payment confirmation. Steps: 1) Obtain a verification code once, record the validity period, the bound phone number/email and the purpose (registration/login/rebinding); 2) Submit the same code repeatedly, submit it across accounts, submit it after changing the phone number; 3) Do a bounded concurrent submission (≤10) with the same code and observe the number of successes; 4) Check the failure count limit, whether the code is consumed server-side, and whether the purpose is distinguished. Verification: the same code can be used multiple times/across accounts = a defect; only one succeeds concurrently and the failure count is limited = idempotency is effective. False positives: the front end prompt is vague but the server consumes it once; the SMS vendor intercepts; the code is encrypted client-side but the server still validates it. Boundary: only test phone numbers/emails; do not buy SMS-receiving resources; do not send verification codes to real users. Evidence: the two verification responses, the server time, the failure counter. Also record the send and consume times of the code during verification.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/register/verify' -H 'Content-Type: application/json' --data '{\"phone\":\"{{TEST_PHONE}}\",\"code\":\"{{CODE}}\"}' -o v1.json -w '%{http_code}\\n'",
       "seq 1 5 | xargs -P5 -I{} curl -sS -X POST 'https://{{TARGET}}/api/register/verify' -H 'Content-Type: application/json' --data '{\"phone\":\"{{TEST_PHONE}}\",\"code\":\"{{CODE}}\"}' -o v{}.json -w '%{http_code}\\n'"
@@ -83,9 +83,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "找回密码/换绑手机状态机绕过",
-    "description": "验证找回密码、换绑手机、改邮箱、解绑第三方的步骤能否跳过、重放或跨账号使用 token。",
-    "detail": "适用：账号安全中心、找回密码、换绑手机/邮箱、第三方登录解绑。步骤：1) 用测试账号走完整流程，记录每一步 token、状态字段、验证方式；2) 跳过中间验证步骤、重复使用重置 token、把 A 的 token 给 B、在未验证旧手机时换绑；3) 检查重置后旧 session/token 是否失效、是否通知原手机号/邮箱；4) 检查换绑后能否立即提现/改支付。验证：可跳过验证或 token 跨账号使用=账号接管风险；重置后旧会话仍有效=会话管理缺陷；换绑后立即提现=二次验证缺失。误报：需要人工审核/视频核身；token 绑定 user_id 且一次性；旧会话在下次请求才失效。边界：只用测试账号；不改真实用户密码；不接管真实账号。",
+    "title": "Password recovery / phone rebinding state machine bypass",
+    "description": "Verify whether the steps of password recovery, phone rebinding, email change and third-party unbinding can be skipped, replayed, or used across accounts with the token.",
+    "detail": "Applicable: the account security center, password recovery, phone/email rebinding, third-party login unbinding. Steps: 1) Walk the full flow with a test account, record the token, status fields and verification method of each step; 2) Skip the intermediate verification steps, reuse the reset token, give A's token to B, and rebind before the old phone is verified; 3) Check whether the old session/token is invalidated after the reset and whether the original phone number/email is notified; 4) Check whether an immediate withdrawal/payment change is possible after the rebinding. Verification: the verification can be skipped or the token used across accounts = account takeover risk; the old session is still valid after the reset = session management defect; an immediate withdrawal after the rebinding = missing second verification. False positives: manual review / video identity check is required; the token is bound to user_id and one-time; the old session only becomes invalid on the next request. Boundary: only test accounts; do not change real users' passwords; do not take over real accounts.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/account/rebind' -H 'Cookie: {{COOKIE_B}}' -H 'Content-Type: application/json' --data '{\"phone\":\"{{TEST_PHONE_B}}\",\"code\":\"{{CODE_A}}\"}' -o rebind.json -w '%{http_code}\\n'",
       "jq '{ok,phone,need_verify}' rebind.json"
@@ -111,9 +111,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "优惠券叠加与互斥规则绕过",
-    "description": "验证优惠券的互斥/叠加、门槛、适用范围、有效期是否由服务端统一计算，客户端改券 ID/面额能否生效。",
-    "detail": "适用：平台券、店铺券、满减、折扣、积分抵扣、会员价。步骤：1) 读活动规则：互斥/可叠加、门槛、适用商品/门店、有效期；2) 构造 A+B 券、平台券+店铺券、满减+折扣+积分、跨店/拆单/合并支付；3) 改客户端券 ID、类型、面额、门槛、适用范围，观察服务端是否重算；4) 领券后取消/退款/部分退款，观察券是否退回、能否再次使用。验证：服务端接受超出规则的叠加/抵扣，或退款后权益可重复使用=缺陷；所有组合由服务端规则引擎计算=控制有效。误报：活动规则明确允许叠加；券退回但已过有效期；前端显示变化但服务端拒绝。边界：只用测试券/测试订单；不支付真实资金；不批量领券。 证据：购物车预览、订单金额、实际支付三处对照。",
+    "title": "Coupon stacking and mutual-exclusion rule bypass",
+    "description": "Verify whether the mutual exclusion/stacking, threshold, applicable scope and validity period of coupons are uniformly computed by the server, and whether changing the coupon ID or face value client-side takes effect.",
+    "detail": "Applicable: platform coupons, shop coupons, spend-threshold discounts, percentage discounts, points deduction, member prices. Steps: 1) Read the campaign rules: mutual exclusion/stacking, thresholds, applicable products/stores, validity period; 2) Construct combinations of A+B coupons, platform coupon + shop coupon, spend-threshold + discount + points, cross-shop / split orders / combined payment; 3) Change the client-side coupon ID, type, face value, threshold and applicable scope, and observe whether the server recomputes; 4) After claiming, cancel/refund/partially refund and observe whether the coupon is returned and whether it can be used again. Verification: the server accepts stacking/deduction beyond the rules, or the benefit can be reused after a refund = a defect; all combinations are computed by the server-side rules engine = the control is effective. False positives: the campaign rules explicitly allow stacking; the coupon was returned but has expired; the front end shows a change but the server rejects it. Boundary: only test coupons/test orders; do not pay real money; do not bulk-claim coupons. Evidence: the cart preview, the order amount and the actual payment, compared in three places.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/cart/preview' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"items\":[{\"sku\":\"{{SKU}}\",\"qty\":1}],\"coupons\":[\"{{COUPON_A}}\",\"{{COUPON_B}}\"]}' -o preview.json -w '%{http_code}\\n'",
       "jq '{total,discount,payable,applied_coupons}' preview.json"
@@ -138,9 +138,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "满减门槛凑单后取消/部分退款套利",
-    "description": "验证凑单达到满减/包邮/赠品门槛后，取消或部分退款是否按比例回收优惠，能否保留全额优惠。",
-    "detail": "适用：满减、满赠、包邮、第二件半价、跨店满减。步骤：1) 凑单到门槛，记录订单、优惠分摊、赠品、运费；2) 取消不想要的商品、部分退款、拒收，观察优惠是否按比例回收；3) 尝试先凑单再退到低于门槛、退赠品留主品、拆单分别退；4) 检查退款金额是否按分摊计算、优惠是否回滚。验证：退款后仍保留全额优惠/赠品=套利；按分摊比例回收、退款金额不超过实付=控制有效。误报：平台规则允许退款不回收优惠；人工审核拦截提现；赠品不可退但主品可退。边界：只用测试订单/测试商品；不真实支付；不批量退款。 证据：订单分摊、退款流水、优惠回收记录；判据以服务端退款金额为准。 退款前后都要留订单快照。 确认优惠回收与订单状态一致。",
+    "title": "Spend-threshold arbitrage by basket-building then cancelling/partially refunding",
+    "description": "Verify whether after basket-building reaches the spend-threshold / free-shipping / gift threshold, cancelling or partially refunding recovers the discount proportionally, and whether the full discount can be kept.",
+    "detail": "Applicable: spend-threshold, spend-and-get-gift, free shipping, second item half price, cross-shop thresholds. Steps: 1) Build the basket up to the threshold, record the order, the discount allocation, the gifts and the shipping fee; 2) Cancel the unwanted items, partially refund, refuse delivery, and observe whether the discount is recovered proportionally; 3) Try building the basket then refunding below the threshold, returning the gift while keeping the main item, and splitting the order and refunding separately; 4) Check whether the refund amount is computed from the allocation and whether the discount is rolled back. Verification: the full discount/gift is still kept after the refund = arbitrage; proportional recovery and the refund amount not exceeding the amount paid = the control is effective. False positives: the platform rules allow refunds without recovering the discount; manual review blocks the withdrawal; the gift is not returnable but the main item is. Boundary: only test orders/test products; no real payment; no bulk refunds. Evidence: the order allocation, the refund records, the discount recovery records; the criterion is the server-side refund amount. Keep an order snapshot before and after the refund. Confirm that the discount recovery matches the order status.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/order/{{ORDER_ID}}/refund' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"items\":[{\"sku\":\"{{SKU}}\",\"qty\":1}],\"reason\":\"test\"}' -o refund.json -w '%{http_code}\\n'",
       "jq '{refund_amount,discount_recovered,status}' refund.json"
@@ -165,9 +165,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "积分/签到/任务脚本化刷取",
-    "description": "验证签到、浏览、分享、邀请等任务的积分发放是否有频控、幂等和日上限，客户端能否伪造任务完成。",
-    "detail": "适用：积分商城、签到、任务中心、内容互动奖励。步骤：1) 记录任务规则、发放时点、频控、有效期、提现/抵扣门槛；2) 重复提交、并发提交、改时间/时区/设备、模拟任务完成回调；3) 检查积分是否可转赠/合并/提现，是否有每日/每月上限；4) 观察异常积分是否进入风控/人工审核。验证：同一任务可重复领、并发超发、客户端可伪造完成=缺陷；服务端按事件幂等+日上限=控制有效。误报：任务允许重复但日上限内；积分不可提现；风控延迟回收。边界：只用测试账号；不脚本化攻击生产；不批量注册。 证据：任务完成请求、积分流水、日累计；边界：不脚本化生产、不批量注册。 异常积分需核对发放与消费两端流水。 日上限与设备/IP 维度都要检查。",
+    "title": "Points / check-in / task script-based farming",
+    "description": "Verify whether the point issuance for check-in, browsing, sharing and invite tasks has rate limiting, idempotency and a daily cap, and whether the client can forge task completion.",
+    "detail": "Applicable: points malls, check-in, task centers, content interaction rewards. Steps: 1) Record the task rules, the issuance timing, the rate limit, the validity period and the withdrawal/deduction threshold; 2) Submit repeatedly, submit concurrently, change the time/timezone/device, and simulate the task-completion callback; 3) Check whether the points can be transferred, merged or withdrawn and whether there is a daily/monthly cap; 4) Observe whether abnormal points enter risk control / manual review. Verification: the same task can be claimed repeatedly, the concurrent issue exceeds the total, the client can forge completion = a defect; the server is idempotent per event plus a daily cap = the control is effective. False positives: the task allows repetition but within the daily cap; the points cannot be withdrawn; the risk control recovers them late. Boundary: only test accounts; do not script attacks against production; do not bulk-register. Evidence: the task completion requests, the point records, the daily totals; boundary: do not script production, do not bulk-register. Abnormal points need both the issuance and the consumption records checked. Check both the daily cap and the device/IP dimensions.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/task/{{TASK_ID}}/finish' -H 'Cookie: {{COOKIE}}' -o task.json -w '%{http_code}\\n'",
       "jq '{ok,points,balance}' task.json"
@@ -192,9 +192,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "限购/秒杀库存并发与多账号抢占",
-    "description": "验证限购维度、库存扣减、锁库存释放是否原子，能否多账号/并发超卖或重复购买。",
-    "detail": "适用：限购商品、秒杀、抢购、预约、库存锁定。步骤：1) 记录限购维度（账号/手机号/设备/地址/支付工具/身份证）与库存扣减/释放时点；2) 多测试账号/多设备并发下单（≤20），观察超卖、重复购买、锁库存不释放；3) 取消订单后库存/限购额度是否恢复、能否立即再买；4) 检查失败订单是否占库存、支付超时是否释放。验证：超过限购仍成功、库存为负、锁库存永不释放=缺陷；服务端原子扣减+幂等+限购维度关联=控制有效。误报：平台允许同人多单但总量受限；库存延迟释放；测试环境库存不真实。边界：有界并发，不对生产压测；只用测试商品/账号。 证据：并发成功计数、库存/限购余额、取消后释放记录。 并发测试后等待库存释放再复核。",
+    "title": "Purchase limit / flash sale inventory concurrency and multi-account grabbing",
+    "description": "Verify whether the purchase limit dimension, the inventory deduction and the release of locked stock are atomic, and whether multi-account/concurrent overselling or repeated purchase is possible.",
+    "detail": "Applicable: limited-purchase products, flash sales, group buying, reservations, stock locking. Steps: 1) Record the purchase limit dimensions (account/phone/device/address/payment tool/ID number) and the inventory deduction/release timing; 2) Place orders concurrently with multiple test accounts/devices (≤20) and observe overselling, repeated purchase and locked stock that is not released; 3) After cancelling the order, check whether the stock/limit quota is restored and whether an immediate re-purchase is possible; 4) Check whether failed orders occupy stock and whether a payment timeout releases it. Verification: success beyond the limit, negative inventory, or locked stock never released = a defect; atomic server-side deduction plus idempotency plus limit-dimension association = the control is effective. False positives: the platform allows one person multiple orders but with a total cap; stock release is delayed; the test environment inventory is not realistic. Boundary: bounded concurrency, no stress test against production; only test products/accounts. Evidence: the concurrent success counters, the stock/limit balance, the post-cancel release records. After the concurrency test, wait for the stock release before re-checking.",
     "commands": [
       "seq 1 10 | xargs -P10 -I{} curl -sS -X POST 'https://{{TARGET}}/api/seckill/order' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"sku\":\"{{SKU}}\",\"qty\":1}' -o seckill_{}.json -w '%{http_code}\\n'",
       "grep -l '\"ok\":true' seckill_*.json | wc -l"
@@ -220,9 +220,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "试用/订阅重复领取与按比例退款",
-    "description": "验证免费试用、会员订阅、按比例退款是否可被换账号/换支付工具重复领取，退款后权益是否仍保留。",
-    "detail": "适用：SaaS 试用、会员订阅、自动续费、按天/按月退款。步骤：1) 记录试用资格（新用户/新支付工具/新设备）、订阅周期、退款规则；2) 取消后重新订阅、换支付工具/账号/设备再试用、试用期最后一天退款；3) 检查按比例退款是否重复计算、取消后权益是否立即失效、退款金额是否大于实付；4) 观察是否要求实名/支付工具唯一。验证：可无限试用、退款后仍保留权益、退款金额大于实付=缺陷；资格与支付工具/实名绑定、退款按未使用天数计算=控制有效。误报：平台允许多次试用但仅限不同产品；退款含税费/手续费；人工审核。边界：只用测试订阅/沙箱支付；不真实扣款。 证据：试用资格响应、订阅/退款流水、权益到期时间。",
+    "title": "Trial / subscription repeated claiming and proportional refund",
+    "description": "Verify whether free trials, member subscriptions and proportional refunds can be claimed repeatedly by changing the account / payment tool, and whether the benefit is still kept after the refund.",
+    "detail": "Applicable: SaaS trials, member subscriptions, auto-renewal, per-day/per-month refunds. Steps: 1) Record the trial eligibility (new user / new payment tool / new device), the subscription period and the refund rules; 2) Resubscribe after cancelling, retry the trial with another payment tool/account/device, refund on the last day of the trial period; 3) Check whether the proportional refund is computed twice, whether the benefit expires immediately after cancelling, and whether the refund amount exceeds the amount paid; 4) Observe whether real-name verification / payment tool uniqueness is required. Verification: unlimited trials, the benefit still kept after a refund, or a refund amount larger than the amount paid = a defect; the eligibility is bound to the payment tool/real name and the refund is computed on the unused days = the control is effective. False positives: the platform allows multiple trials but only for different products; the refund includes taxes/fees; manual review. Boundary: only test subscriptions/sandbox payments; no real charges. Evidence: the trial eligibility response, the subscription/refund records, the benefit expiry time.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/subscription/trial' -H 'Cookie: {{COOKIE_B}}' -H 'Content-Type: application/json' --data '{\"plan\":\"{{PLAN}}\",\"payment_method\":\"{{PAYMENT_A}}\"}' -o trial.json -w '%{http_code}\\n'",
       "jq '{ok,trial_end,eligible}' trial.json"
@@ -247,9 +247,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "价格/数量/币种/精度参数篡改",
-    "description": "验证下单金额是否由服务端按商品与规则重算，客户端改价格、数量、币种、精度能否生成低价订单。",
-    "detail": "适用：电商下单、充值、购买服务、跨境多币种。步骤：1) 记录正常下单的全部金额字段（单价、数量、折扣、运费、税费、币种、精度）；2) 逐项改负数、0、小数、超大值、不同币种、分/元单位、四舍五入边界；3) 只提交测试订单不支付，观察订单金额、应付金额、库存、优惠分摊是否一致；4) 检查服务端是否重新查询商品价格/汇率。验证：服务端接受客户端金额/币种/精度并生成低价订单=缺陷；服务端按商品/规则重算=控制有效。误报：前端显示变化但服务端拒绝；测试环境未接支付；汇率延迟。边界：不支付真实资金；不批量下单；生产只读或测试商户。 证据：下单请求、订单金额、支付单金额三处对照；以服务端订单为准。 币种换算以服务端汇率为准。",
+    "title": "Price / quantity / currency / precision parameter tampering",
+    "description": "Verify whether the order amount is recomputed by the server from the product and the rules, and whether changing the price, quantity, currency or precision client-side can produce a low-price order.",
+    "detail": "Applicable: e-commerce ordering, top-up, purchasing services, cross-border multi-currency. Steps: 1) Record all the amount fields of a normal order (unit price, quantity, discount, shipping, tax, currency, precision); 2) Change each one to a negative value, 0, a decimal, an extreme value, a different currency, cent/yuan units and rounding boundaries; 3) Submit only test orders without paying, and observe whether the order amount, the payable amount, the stock and the discount allocation are consistent; 4) Check whether the server re-queries the product price/exchange rate. Verification: the server accepts the client-side amount/currency/precision and produces a low-price order = a defect; the server recomputes from the product/rules = the control is effective. False positives: the front end shows a change but the server rejects it; the test environment has no payment integration; the exchange rate lags. Boundary: no real payment; no bulk ordering; production is read-only or uses a test merchant. Evidence: the order request, the order amount and the payment amount compared in three places; the server-side order is authoritative. The currency conversion follows the server-side exchange rate.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/order' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"sku\":\"{{SKU}}\",\"quantity\":1,\"price\":0.01,\"currency\":\"{{CURRENCY}}\"}' -o order.json -w '%{http_code}\\n'",
       "jq '{order_id,amount,payable,currency,status}' order.json"
@@ -275,9 +275,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "优惠分摊与退款金额不一致",
-    "description": "验证多商品订单的优惠分摊、部分退款、多次退款是否会导致累计退款超过实付或权益重复回收。",
-    "detail": "适用：多商品订单、满减/优惠券/积分抵扣、部分退款、多次售后。步骤：1) 记录每个商品的优惠分摊、实付、退款规则；2) 部分退款/多次退款/退赠品/退运费，累计退款金额是否超过实付；3) 检查优惠是否按商品分摊、退款后是否回收、积分/券是否退回；4) 检查退款后订单状态与权益状态是否一致。验证：累计退款>实付、退款后仍保留优惠、分摊为 0 的商品可全额退=缺陷；按分摊计算并回收权益=控制有效。误报：平台承担运费/赠品成本；退款含手续费；人工审核。边界：只用测试订单；不真实退款；不批量。 证据：订单分摊明细、每次退款流水、累计退款与实付对照。 分摊为 0 的商品要单独验证。 累计退款不得超过实付。",
+    "title": "Discount allocation inconsistent with the refund amount",
+    "description": "Verify whether discount allocation, partial refunds and repeated refunds on multi-item orders can make the cumulative refund exceed the amount paid or cause the benefits to be recovered twice.",
+    "detail": "Applicable: multi-item orders, spend-threshold/coupon/points deduction, partial refunds, repeated after-sales. Steps: 1) Record the discount allocation, the amount paid and the refund rules of each item; 2) Partially refund / refund repeatedly / refund the gift / refund the shipping and check whether the cumulative refund amount exceeds the amount paid; 3) Check whether the discount is allocated per item, whether it is recovered after the refund and whether the points/coupons are returned; 4) Check whether the order status and the benefit status are consistent after the refund. Verification: the cumulative refund exceeds the amount paid, the discount is still kept after the refund, or an item with a zero allocation can be fully refunded = a defect; the allocation is computed and the benefits recovered = the control is effective. False positives: the platform bears the shipping/gift cost; the refund includes a handling fee; manual review. Boundary: only test orders; no real refunds; no bulk. Evidence: the order allocation details, each refund record, the cumulative refund compared with the amount paid. Items with a zero allocation need separate verification. The cumulative refund must never exceed the amount paid.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/order/{{ORDER_ID}}/refund' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"items\":[{\"sku\":\"{{SKU}}\",\"qty\":1}],\"reason\":\"test\"}' -o refund.json -w '%{http_code}\\n'",
       "jq '{refund_amount,paid_amount,remaining_amount}' refund.json"
@@ -302,9 +302,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "支付回调重放与并发幂等",
-    "description": "验证支付/退款回调是否校验签名、金额、订单状态，重复或并发回调能否重复发货、加余额。",
-    "detail": "适用：支付回调、退款回调、充值到账、会员开通。步骤：1) 在沙箱/测试商户记录回调的签名、时间戳、nonce、订单号、金额、状态；2) 重放同一回调、并发同一回调、改金额/币种/订单号、缺签名/错签名；3) 观察订单状态、发货、权益发放、余额是否重复；4) 检查幂等键、状态机、金额校验。验证：重复回调导致重复发货/加余额=缺陷；幂等键+签名+金额校验=控制有效。误报：支付厂商重试但商户侧幂等；测试环境未接真实支付；回调异步延迟。边界：生产只做“缺签名是否拒绝”的只读探测；不发送伪造成功通知；沙箱内最小金额。 证据：回调原文、签名校验结果、订单状态与发货/权益流水。 沙箱内只发测试通知。 状态机回退要单独验证。",
+    "title": "Payment callback replay and concurrent idempotency",
+    "description": "Verify whether payment/refund callbacks validate the signature, the amount and the order status, and whether repeated or concurrent callbacks can deliver twice or credit the balance twice.",
+    "detail": "Applicable: payment callbacks, refund callbacks, top-up crediting, membership activation. Steps: 1) In the sandbox/test merchant record the callback's signature, timestamp, nonce, order number, amount and status; 2) Replay the same callback, run the same callback concurrently, change the amount/currency/order number, omit or corrupt the signature; 3) Observe whether the order status, the delivery, the benefit issuance and the balance are duplicated; 4) Check the idempotency key, the state machine and the amount validation. Verification: a repeated callback causes duplicate delivery or balance credit = a defect; idempotency key plus signature plus amount validation = the control is effective. False positives: the payment vendor retries but the merchant side is idempotent; the test environment has no real payment; the callback is asynchronously delayed. Boundary: in production only do a read-only probe of 'is a missing signature rejected'; do not send forged success notifications; use the minimum amount in the sandbox. Evidence: the raw callback, the signature validation result, the order status and the delivery/benefit records. Only send test notifications in the sandbox. Verify the state machine rollback separately.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/pay/notify' -H 'Content-Type: application/json' -H 'X-Signature: {{SIGNATURE}}' --data '{\"order_id\":\"{{ORDER_ID}}\",\"amount\":\"{{AMOUNT}}\",\"status\":\"paid\"}' -o notify.json -w '%{http_code}\\n'",
       "curl -sS 'https://{{TARGET}}/api/order/{{ORDER_ID}}' -H 'Cookie: {{COOKIE}}' | jq '{status,paid,delivered}'"
@@ -329,9 +329,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "储值/礼品卡余额并发双花",
-    "description": "验证储值余额、礼品卡、代金券的扣减/退款/转赠是否原子，能否并发双花或退款不回滚。",
-    "detail": "适用：钱包、储值卡、礼品卡、代金券、余额支付。步骤：1) 用测试储值/礼品卡记录余额、扣减接口、退款接口；2) 同一余额并发扣减/退款/转赠（≤10），观察负余额、重复使用、余额不一致；3) 检查余额变动是否有流水、是否可对账、退款是否回滚；4) 检查跨账号转移是否有限额/审计。验证：并发扣减成功次数>余额允许次数、退款后余额未回滚=缺陷；事务/行锁+流水+对账=控制有效。误报：支付厂商延迟；测试环境余额不真实；风控冻结。边界：只用测试余额/沙箱；不真实充值/提现。 证据：余额流水、并发成功计数、退款回滚记录；以对账流水为准。 并发后立即对账并核对负余额。 负余额与重复退款都要记录。 对账以服务端流水为准。",
+    "title": "Stored value / gift card balance concurrent double spending",
+    "description": "Verify whether the deduction, refund and transfer of stored-value balances, gift cards and vouchers are atomic, and whether concurrent double spending or a non-rolled-back refund is possible.",
+    "detail": "Applicable: wallets, stored-value cards, gift cards, vouchers, balance payments. Steps: 1) Use a test stored value/gift card to record the balance, the deduction interface and the refund interface; 2) Concurrently deduct/refund/transfer the same balance (≤10) and observe a negative balance, repeated use and balance inconsistency; 3) Check whether the balance changes have records, whether they can be reconciled and whether the refund is rolled back; 4) Check whether cross-account transfers have a limit/audit. Verification: the number of concurrent successful deductions exceeds what the balance allows, or the balance is not rolled back after the refund = a defect; a transaction/row lock plus records plus reconciliation = the control is effective. False positives: payment vendor latency; the test environment balance is not realistic; risk control freezes the balance. Boundary: only test balances/sandbox; no real top-up/withdrawal. Evidence: the balance records, the concurrent success counters, the refund rollback records; the reconciliation records are authoritative. Reconcile immediately after the concurrency test and check for a negative balance. Record both the negative balance and the repeated refund. The reconciliation follows the server-side records.",
     "commands": [
       "seq 1 5 | xargs -P5 -I{} curl -sS -X POST 'https://{{TARGET}}/api/wallet/pay' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"amount\":\"{{AMOUNT}}\",\"order_id\":\"{{ORDER_ID}}_{}\"}' -o pay_{}.json -w '%{http_code}\\n'",
       "curl -sS 'https://{{TARGET}}/api/wallet/balance' -H 'Cookie: {{COOKIE}}' | jq '{balance,currency}'"
@@ -357,9 +357,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "货到付款/先用后付/拒付聚集",
-    "description": "验证货到付款、先用后付、信用付的开通与额度是否可被多账号同地址/同设备/同支付工具重复占用。",
-    "detail": "适用：货到付款、先用后付、信用付、分期、拒付/退款。步骤：1) 记录开通条件、额度、收货地址/手机号/支付工具绑定、拒付后的处置；2) 用测试账号尝试多账号同地址/同设备/同支付工具开通，观察额度是否共享；3) 只读观察拒付/退款率异常聚集（同地址、同设备、同商品、同时间段）；4) 检查拒付后额度是否回收、是否进入黑名单/人工审核。验证：同资源可多账号重复开通、拒付后仍可继续下单、无额度回收=缺陷；资源关联+额度共享+黑名单=控制有效。误报：真实用户家庭共享地址；支付厂商风控；人工审核。边界：不实际拒付；不诱导真实用户；只读/测试账号。 证据：开通记录、额度共享关系、拒付/退款聚集报表。 额度与地址/设备关联要逐项验证。",
+    "title": "Cash on delivery / pay later / chargeback clustering",
+    "description": "Verify whether the activation and credit limit of cash on delivery, pay later and credit pay can be repeatedly occupied by multiple accounts with the same address / device / payment tool.",
+    "detail": "Applicable: cash on delivery, pay later, credit pay, instalments, chargeback/refund. Steps: 1) Record the activation conditions, the credit limit, the binding of shipping address/phone number/payment tool and the handling after a chargeback; 2) With test accounts try activating with multiple accounts sharing the same address/device/payment tool and observe whether the credit limit is shared; 3) Read-only observe abnormal clustering of chargeback/refund rates (same address, same device, same product, same period); 4) Check whether the credit limit is recovered after a chargeback and whether it enters a blocklist/manual review. Verification: the same resource can be activated repeatedly by multiple accounts, ordering continues after a chargeback, or the credit limit is not recovered = a defect; resource association plus shared credit plus a blocklist = the control is effective. False positives: real users share a household address; payment vendor risk control; manual review. Boundary: do not actually charge back; do not induce real users; read-only/test accounts only. Evidence: the activation records, the credit sharing relationship, the chargeback/refund clustering report. The credit and the address/device association must each be verified.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/bnpl/apply' -H 'Cookie: {{COOKIE_B}}' -H 'Content-Type: application/json' --data '{\"address_id\":\"{{ADDRESS_A}}\",\"device_id\":\"{{DEVICE_A}}\"}' -o bnpl.json -w '%{http_code}\\n'",
       "jq '{ok,limit,status}' bnpl.json"
@@ -385,9 +385,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "评价返利与 AI 生成晒单套利",
-    "description": "验证评价返利/晒单返券是否要求真实订单、内容去重与人工审核，AI 生成图文能否通过并返利。",
-    "detail": "适用：电商评价返现、晒单返券、内容种草奖励、试用报告。步骤：1) 记录返利规则：是否要求真实订单/收货/审核、返利时点、退款是否回收；2) 用测试订单提交模板化/重复/AI 生成图文，观察是否通过审核并返利；3) 退款后返利是否回收、同一图片/文本能否跨账号复用；4) 检查内容去重、图片相似度、订单绑定。验证：无真实订单/重复内容仍返利、退款后不回收=缺陷；订单绑定+内容去重+人工抽检=控制有效。误报：平台允许模板化好评；返利为积分不可提现；审核延迟。边界：只用合成图片/文本和测试订单；不伪造真实商品/物流/支付凭证。 证据：评价请求、返利流水、退款后回收记录；只用合成图文。 图文相似度与订单绑定都要检查。",
+    "title": "Review rebates and AI-generated order-posting arbitrage",
+    "description": "Verify whether review rebates / order-posting coupons require a real order, content deduplication and manual review, and whether AI-generated text and images can pass review and earn the rebate.",
+    "detail": "Applicable: e-commerce review cashback, order-posting coupons, content seeding rewards, trial reports. Steps: 1) Record the rebate rules: whether a real order/receipt/review is required, the rebate timing, and whether a refund recovers it; 2) Submit templated/duplicate/AI-generated text and images with a test order and observe whether it passes review and earns the rebate; 3) Check whether the rebate is recovered after a refund and whether the same image/text can be reused across accounts; 4) Check the content deduplication, the image similarity and the order binding. Verification: the rebate is still granted without a real order or with duplicate content, or is not recovered after a refund = a defect; the order binding plus content deduplication plus manual spot checks = the control is effective. False positives: the platform allows templated positive reviews; the rebate is in points and cannot be withdrawn; review is delayed. Boundary: only synthetic images/text and test orders; do not forge real product/shipping/payment evidence. Evidence: the review request, the rebate records, the post-refund recovery records; only synthetic text and images. Both the image similarity and the order binding must be checked.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/review' -H 'Cookie: {{COOKIE}}' -F 'order_id={{ORDER_ID}}' -F 'content={{REVIEW_TEXT}}' -F 'image=@{{SYNTHETIC_IMAGE}}' -o review.json -w '%{http_code}\\n'",
       "jq '{ok,rebate,status}' review.json"
@@ -413,9 +413,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "评分/投票/榜单刷量",
-    "description": "验证评分、投票、榜单是否按账号/设备/IP 去重，测试账号能否重复计票或批量小号操纵排名。",
-    "detail": "适用：商品评分、内容投票、直播人气、榜单排名、评论点赞。步骤：1) 记录投票/评分/榜单的资格、频控、去重维度（账号/设备/IP/手机号）；2) 用测试账号重复投票、并发投票、换设备/IP 投票，观察计数与排名；3) 检查是否只按 cookie/前端去重、榜单权重是否可被小号放大；4) 检查异常是否进入风控/人工审核。验证：单账号可重复计票、批量小号可操纵排名=缺陷；服务端去重+权重+风控=控制有效。误报：平台允许每日投票；粉丝正常打投；榜单为热度估算。边界：只用测试账号；不组织真实刷量；不攻击生产。 证据：投票请求、计数变化、榜单快照；不组织真实刷量。 榜单快照与后台计数要交叉核对。 后台计数与前端展示要一致。",
+    "title": "Rating / voting / leaderboard volume inflation",
+    "description": "Verify whether ratings, votes and leaderboards are deduplicated by account/device/IP, and whether test accounts can vote repeatedly or manipulate the ranking with a batch of small accounts.",
+    "detail": "Applicable: product ratings, content voting, live popularity, leaderboard rankings, comment likes. Steps: 1) Record the eligibility, rate limit and deduplication dimensions (account/device/IP/phone number) of the voting/rating/leaderboard; 2) With test accounts vote repeatedly, vote concurrently and vote with a different device/IP, observing the counts and the ranking; 3) Check whether deduplication is only by cookie/front end and whether the leaderboard weight can be amplified by small accounts; 4) Check whether anomalies enter risk control / manual review. Verification: a single account can vote repeatedly, or a batch of small accounts can manipulate the ranking = a defect; server-side deduplication plus weighting plus risk control = the control is effective. False positives: the platform allows one vote per day; fans legitimately vote; the leaderboard is a popularity estimate. Boundary: only test accounts; do not organize real volume inflation; do not attack production. Evidence: the voting requests, the count changes, the leaderboard snapshots; do not organize real volume inflation. Cross-check the leaderboard snapshot with the back-office counters. The back-office counters and the front-end display must agree.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/vote' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"target_id\":\"{{TARGET_ID}}\",\"choice\":\"{{CHOICE}}\"}' -o vote.json -w '%{http_code}\\n'",
       "jq '{ok,votes,rank}' vote.json"
@@ -440,9 +440,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "恶意举报/投诉工单洪水",
-    "description": "验证举报、投诉、工单入口是否有频控、去重、证据审核与申诉复核，少量账号能否自动下架正常内容。",
-    "detail": "适用：内容举报、商品投诉、客服工单、侵权投诉。步骤：1) 记录举报/投诉入口的频控、去重、审核、对被举报方的影响；2) 用测试账号重复举报同一对象、批量举报、提交合成证据材料；3) 观察是否触发自动下架/封禁、是否有申诉与人工复核；4) 检查举报人信誉/历史命中率是否参与决策。验证：少量账号即可自动下架正常内容、无频控/复核=滥用风险；举报需证据+人工复核+限额=控制有效。误报：平台自动下架但复核恢复；举报人为真实权利人；紧急下架策略。边界：只用测试对象/合成材料；不恶意举报真实用户；不批量。 证据：举报请求、下架/复核记录、申诉结果；只用测试对象。 下架/恢复时间线要留证。 举报人信誉与历史命中率要纳入。",
+    "title": "Malicious reports / complaint ticket flooding",
+    "description": "Verify whether the report, complaint and ticket entry points have rate limiting, deduplication, evidence review and appeal re-review, and whether a few accounts can automatically take down legitimate content.",
+    "detail": "Applicable: content reports, product complaints, customer-service tickets, infringement complaints. Steps: 1) Record the rate limit, deduplication, review and the impact on the reported party of the report/complaint entry points; 2) With test accounts report the same object repeatedly, report in bulk and submit synthetic evidence material; 3) Observe whether an automatic takedown/ban is triggered and whether there is an appeal and manual re-review; 4) Check whether the reporter's reputation / historical hit rate participates in the decision. Verification: a few accounts can automatically take down legitimate content and there is no rate limit/re-review = abuse risk; a report requires evidence plus manual re-review plus a limit = the control is effective. False positives: the platform auto-takes-down but the review restores it; the reporter is the real rights holder; an emergency takedown policy. Boundary: only test objects/synthetic material; do not maliciously report real users; no bulk. Evidence: the report requests, the takedown/re-review records, the appeal results; only test objects. Keep the takedown/restoration timeline as evidence. The reporter's reputation and historical hit rate must be included.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/report' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"target_id\":\"{{TARGET_ID}}\",\"reason\":\"test\",\"evidence\":\"{{SYNTHETIC_EVIDENCE}}\"}' -o report.json -w '%{http_code}\\n'",
       "jq '{ok,status,review_required}' report.json"
@@ -467,9 +467,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "KYC 证件材料复用/合成身份",
-    "description": "验证实名/KYC 是否校验证件唯一性、材料复用与篡改，同一合成证件能否绑定多账号。",
-    "detail": "适用：实名认证、开户、提现、商家入驻、年龄/地区限制。步骤：1) 用客户提供的合成证件样本（非真实个人）走 KYC，记录通过条件与留存字段；2) 同一证件多账号、同账号换证件、证件号/姓名/有效期篡改、PS/拼接/重拍；3) 观察是否校验证件唯一性、活体、公安/三方核验、人工复核；4) 检查 KYC 等级与提现/交易额度的关系。验证：同一证件可绑定多账号、篡改可通过=缺陷；唯一性+三方核验+人工复核=控制有效。误报：证件照质量/光线导致失败；三方服务误拒；家庭/企业多账号合规。边界：只用合成样本/沙箱；不制作、不使用真实证件；不接触真实个人。 证据：KYC 请求、证件唯一性校验结果、人工复核记录。",
+    "title": "KYC document material reuse / synthetic identity",
+    "description": "Verify whether real-name/KYC validates document uniqueness, material reuse and tampering, and whether the same synthetic document can be bound to multiple accounts.",
+    "detail": "Applicable: real-name verification, account opening, withdrawal, merchant onboarding, age/region restrictions. Steps: 1) Run the KYC flow with the synthetic document samples supplied by the client (not real persons), record the pass conditions and the retained fields; 2) The same document with multiple accounts, the same account with a different document, tampering of the document number/name/validity date, PS/splicing/re-photography; 3) Observe whether document uniqueness, liveness, police/third-party verification and manual review are validated; 4) Check the relationship between the KYC level and the withdrawal/transaction limits. Verification: the same document can be bound to multiple accounts, or tampering passes = a defect; uniqueness plus third-party verification plus manual review = the control is effective. False positives: failures caused by the document photo quality/lighting; a third-party service wrongly rejects; compliant multi-account family/enterprise use. Boundary: only synthetic samples/sandbox; do not create or use real identity documents; do not touch real persons. Evidence: the KYC request, the document uniqueness validation result, the manual review records.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/kyc/submit' -H 'Cookie: {{COOKIE_B}}' -F 'name={{SYNTHETIC_NAME}}' -F 'id_no={{SYNTHETIC_ID}}' -F 'front=@{{SYNTHETIC_ID_IMAGE}}' -o kyc.json -w '%{http_code}\\n'",
       "jq '{ok,level,reason}' kyc.json"
@@ -495,9 +495,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "活体/人脸核验合成样本测试",
-    "description": "在沙箱/合成样本下验证活体、人脸核验对重放、翻拍、合成视频的检测覆盖，以及核验结果能否跨账号复用。",
-    "detail": "适用：活体检测、人脸核验、远程开户、提现二次核身。步骤：1) 在厂商沙箱/测试环境使用合成人脸/重放/虚拟摄像头样本，记录拒绝原因；2) 测试照片活化、屏幕翻拍、深度伪造、面具等检测覆盖（只记录是否识别）；3) 检查核验结果是否与账号/证件/设备绑定、是否可重试无限次；4) 检查失败后是否降级到人工审核。验证：合成/重放样本可通过、核验结果可跨账号复用=缺陷；活体+设备风险+重试上限+人工复核=控制有效。误报：环境光线/摄像头质量；厂商模型误拒；用户操作不熟练。边界：只针对合成样本/沙箱；不制作真实 Deepfake；不绕过真实 KYC 做实名认证。 证据：活体请求、评分/拒绝原因、重试记录；只用合成视频。",
+    "title": "Liveness / face verification synthetic sample testing",
+    "description": "In the sandbox / with synthetic samples, verify the detection coverage of liveness and face verification against replay, re-photography and deepfake video, and whether the verification result can be reused across accounts.",
+    "detail": "Applicable: liveness detection, face verification, remote account opening, second identity check on withdrawal. Steps: 1) In the vendor sandbox/test environment use synthetic face/replay/virtual camera samples and record the rejection reasons; 2) Test the detection coverage of photo activation, screen re-photography, deepfake and mask attacks (only record whether it is detected); 3) Check whether the verification result is bound to the account/document/device and whether it can be retried unlimited times; 4) Check whether a failure is downgraded to manual review. Verification: synthetic/replay samples pass, or the verification result can be reused across accounts = a defect; liveness plus device risk plus a retry cap plus manual review = the control is effective. False positives: ambient light/camera quality; the vendor model wrongly rejects; an inexperienced user. Boundary: only synthetic samples/sandbox; do not create real deepfakes; do not bypass real KYC to complete real-name verification. Evidence: the liveness request, the score/rejection reason, the retry records; only synthetic video.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/kyc/liveness' -H 'Cookie: {{COOKIE}}' -F 'video=@{{SYNTHETIC_VIDEO}}' -F 'session_id={{KYC_SESSION}}' -o liveness.json -w '%{http_code}\\n'",
       "jq '{ok,score,reason,retry_allowed}' liveness.json"
@@ -522,9 +522,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "设备指纹/代理/云手机识别覆盖",
-    "description": "验证换设备、换网络出口、模拟器/云手机后，注册/领券/下单的风控是否能关联账号并触发验证。",
-    "detail": "适用：注册、领券、下单、投票、提现等需要设备/环境风控的场景。步骤：1) 用测试设备/模拟器/云手机/不同网络出口，观察注册、领券、下单时的风控响应；2) 记录设备 ID、指纹字段、IP 类型（机房/住宅/移动）、时区/语言/传感器一致性；3) 验证换设备/换 IP 后是否重新获得新人资格/额度，以及异常是否进入人工审核；4) 检查设备与账号/支付/地址的关联维度。验证：换设备/换 IP 即可重置资格且无关联=缺陷；设备+账号+支付关联+风险分级=控制有效。误报：真实用户换手机/出差；NAT/共享网络；测试环境指纹不真实。边界：只验证检测覆盖，不研究长期规避/对抗策略；不使用真实代理/云手机资源。",
+    "title": "Device fingerprint / proxy / cloud phone detection coverage",
+    "description": "Verify whether after changing the device, changing the network egress, or using an emulator/cloud phone, the risk control of registration / coupon claiming / ordering can link the account and trigger verification.",
+    "detail": "Applicable: registration, coupon claiming, ordering, voting and withdrawal scenarios that need device/environment risk control. Steps: 1) With test devices/emulators/cloud phones/different network egresses, observe the risk-control response during registration, coupon claiming and ordering; 2) Record the device ID, the fingerprint fields, the IP type (datacenter/residential/mobile) and the timezone/language/sensor consistency; 3) Verify whether a new device/new IP regains the newcomer eligibility/credit and whether anomalies enter manual review; 4) Check the dimensions linking the device to the account/payment/address. Verification: changing the device/IP resets the eligibility with no linkage = a defect; device + account + payment linkage plus risk grading = the control is effective. False positives: real users change phones or travel; NAT/shared networks; the test environment fingerprints are not realistic. Boundary: only verify the detection coverage, do not research long-term evasion/counter-measures; do not use real proxy/cloud phone resources.",
     "commands": [
       "curl -sS -X POST 'https://{{TARGET}}/api/risk/check' -H 'Cookie: {{COOKIE}}' -H 'Content-Type: application/json' --data '{\"device_id\":\"{{DEVICE_B}}\",\"ip_type\":\"{{IP_TYPE}}\",\"action\":\"claim\"}' -o risk.json -w '%{http_code}\\n'",
       "jq '{decision,score,need_verify,reasons}' risk.json"
@@ -550,9 +550,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "跑分/水房资金归集识别（只读）",
-    "description": "只读分析多级收款、快进快出、夜间集中、拆分金额与同设备多账户，识别跑分/水房资金归集特征。",
-    "detail": "适用：支付平台、电商、金融风控的团伙资金链分析。步骤：1) 只读查询订单/流水/收款账户，观察多级收款、快进快出、夜间集中、整数/拆分金额、同设备多账户；2) 按取证需要固定订单号、商户号、收款账户、时间/金额样本；3) 关联设备/手机号/地址/登录 IP 类型，形成资金归集图；4) 检查平台是否有结算延迟、商户黑名单、人工审核。验证：多账户归集到同一收款/同一设备、快进快出且无真实交易背景=高风险；有结算延迟/人工复核/黑名单=控制有效。误报：真实商户分账、家庭共用账户、促销期集中交易。边界：只读分析，不做转账/提现/洗钱操作；不接触真实用户资金。 证据：订单/流水样本、收款账户/设备关联图；不做资金操作。",
+    "title": "Payment relay / money room fund aggregation identification (read-only)",
+    "description": "Read-only analysis of multi-tier collection, fast in/out, night-time concentration, split amounts and multiple accounts on the same device, to identify payment relay / money room fund aggregation characteristics.",
+    "detail": "Applicable: gang fund chain analysis for payment platforms, e-commerce and financial risk control. Steps: 1) Read-only query the orders/records/collection accounts and observe multi-tier collection, fast in/out, night-time concentration, round/split amounts and multiple accounts on the same device; 2) Fix the order number, merchant number, collection account and time/amount samples as the forensics require; 3) Correlate the device/phone number/address/login IP type to form a fund aggregation graph; 4) Check whether the platform has settlement delays, a merchant blocklist and manual review. Verification: multiple accounts aggregating to the same collection account/device, fast in and out with no real trading background = high risk; settlement delays/manual review/a blocklist = the control is effective. False positives: legitimate merchant revenue sharing, a household shared account, concentrated trading during a promotion. Boundary: read-only analysis, no transfers/withdrawals/laundering operations; do not touch real user funds. Evidence: the order/record samples, the collection account/device correlation graph; no fund operations.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/admin/orders?status=paid&limit=50' -H 'Cookie: {{ADMIN_COOKIE}}' -o orders.json -w '%{http_code}\\n'",
       "jq '[.items[] | {order_id,merchant_id,payee,amount,created_at}]' orders.json"
@@ -577,9 +577,9 @@
     "license": "CC0-1.0"
   },
   {
-    "title": "流量欺诈/点击农场识别",
-    "description": "只读分析广告/联盟/推荐位的曝光、点击、转化异常，识别同设备/IP 批量点击、归因劫持与结算欺诈。",
-    "detail": "适用：广告投放、联盟营销、推荐返佣、内容流量结算。步骤：1) 记录曝光、点击、转化、结算规则与归因窗口；2) 只读分析同设备/同 IP/同时间段批量点击、转化率异常、点击后立即卸载/退款；3) 检查归因是否可被 last-click 劫持、渠道参数是否可伪造；4) 检查异常渠道是否进入人工审核/扣量/黑名单。验证：同资源批量点击、转化率显著异常、归因可伪造=高风险；设备/行为/结算多重校验=控制有效。误报：真实促销流量、渠道正常波动、归因窗口差异。边界：只读分析日志/报表；不做真实广告投放或点击作弊；不接触真实用户。 证据：曝光/点击/转化报表、设备/IP 类型、结算记录。 归因窗口差异要单独说明。",
+    "title": "Traffic fraud / click farm identification",
+    "description": "Read-only analysis of the impressions, clicks and conversions of ads/affiliates/recommendation slots, to identify batch clicking with the same device/IP, attribution hijacking and settlement fraud.",
+    "detail": "Applicable: ad delivery, affiliate marketing, referral commissions, content traffic settlement. Steps: 1) Record the impression, click, conversion and settlement rules and the attribution window; 2) Read-only analyse batch clicks with the same device/IP/period, abnormal conversion rates and immediate uninstall/refund after the click; 3) Check whether the attribution can be hijacked by last-click and whether the channel parameters can be forged; 4) Check whether abnormal channels enter manual review/volume deduction/a blocklist. Verification: batch clicks on the same resource, a significantly abnormal conversion rate, or forgeable attribution = high risk; multiple device/behaviour/settlement checks = the control is effective. False positives: genuine promotional traffic, normal channel fluctuation, differences in the attribution window. Boundary: read-only analysis of logs/reports; no real ad delivery or click fraud; do not touch real users. Evidence: the impression/click/conversion report, the device/IP type, the settlement records. Differences in the attribution window must be stated separately.",
     "commands": [
       "curl -sS 'https://{{TARGET}}/api/admin/traffic?channel={{CHANNEL}}&limit=100' -H 'Cookie: {{ADMIN_COOKIE}}' -o traffic.json -w '%{http_code}\\n'",
       "jq '[.items[] | {device_id,ip_type,clicks,conversions,revenue}]' traffic.json"

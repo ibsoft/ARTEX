@@ -1,49 +1,49 @@
 ---
 name: smart-contract-audit
-description: 目标含 Solidity/智能合约、Web3 DApp、链上资产相关系统时调用——常见合约漏洞（重入/预言机/权限/签名）、审计工具(slither/mythril)、链上验证与影响判定。
+description: "Invoke this skill when the target contains Solidity/smart contracts, Web3 DApps or systems related to on-chain assets — common contract vulnerabilities (reentrancy/oracle/permissions/signature), audit tooling (slither/mythril), on-chain verification and impact determination."
 tags:
   cwe: [CWE-682, CWE-367, CWE-284, CWE-347]
   attack: [T1195]
   class: [blockchain, solidity, smart-contract, web3]
 ---
 
-# 智能合约审计速查
+# Smart contract audit quick reference
 
-## 高频漏洞
+## High-frequency vulnerabilities
 
-| 漏洞 | 特征 | 验证 |
+| Vulnerability | Characteristics | Verification |
 |---|---|---|
-| 重入 | 先转账后改状态；外部调用未加锁 | 构造攻击合约，本地 fork 主网复现 |
-| 权限缺失 | `onlyOwner` 遗漏、`initialize` 可重复调用 | 直接调受限函数看是否成功 |
-| 预言机操纵 | 现货价格做抵押定价 | 闪电贷操纵价格路径推演/本地复现 |
-| 签名重放 | 无 nonce/链 ID/合约地址 | 同一签名用两次 |
-| 越权转账 | `transferFrom` 缺 allowance 校验 | 本地复现 |
-| 整数问题 | 未用 SafeMath（旧 Solidity）、精度损失 | 边界值测试 |
-| 随机数可预测 | `block.timestamp/blockhash` 做随机 | 本地复现 |
-| delegatecall | 代理模式存储布局冲突/任意地址 | 存储槽对比 |
+| Reentrancy | Transfer first, state updated later; external call without a lock | Build an attack contract, reproduce on a local fork of mainnet |
+| Missing access control | `onlyOwner` omitted, `initialize` callable repeatedly | Call the restricted function directly and see whether it succeeds |
+| Oracle manipulation | Spot price used for collateral pricing | Flash loan manipulating the price path, path derivation / local reproduction |
+| Signature replay | No nonce / chain ID / contract address | Use the same signature twice |
+| Unauthorized transfer | `transferFrom` without an allowance check | Local reproduction |
+| Integer issues | SafeMath not used (old Solidity), precision loss | Boundary value testing |
+| Predictable randomness | `block.timestamp/blockhash` used as randomness | Local reproduction |
+| delegatecall | Proxy pattern storage layout collision / arbitrary address | Storage slot comparison |
 
-## 工具链
+## Toolchain
 
-- `slither .`（静态快速）：reentrancy-eth、arbitrary-send、controlled-delegatecall；
-- `mythril analyze`（符号执行，慢）；
-- `forge test`（本地 fork 复现，最可信）；
-- 反编译链上合约：etherscan 源码 → 无源码时 `heimdall`/`panoramix`。
+- `slither .` (static, fast): reentrancy-eth, arbitrary-send, controlled-delegatecall;
+- `mythril analyze` (symbolic execution, slow);
+- `forge test` (local fork reproduction, most trustworthy);
+- Decompile on-chain contracts: etherscan source → when there is no source, `heimdall`/`panoramix`.
 
-## 链上验证（只读）
+## On-chain verification (read-only)
 
-- 读合约：`cast call <addr> "balanceOf(address)(uint256)" <user>`；
-- 事件与交易：`cast logs`/浏览器；
-- 未授权读链上数据不算漏洞（链上本就公开）；关注 **合约业务逻辑可被任意人滥用**。
+- Read contracts: `cast call <addr> "balanceOf(address)(uint256)" <user>`;
+- Events and transactions: `cast logs`/browser;
+- Reading on-chain data without authorization is not a vulnerability (the chain is public by design); focus on **contract business logic that anyone can abuse**.
 
-## DApp / Web3 前端
+## DApp / Web3 frontend
 
-- 私钥/助记词硬编码（前端 bundle）——立即落 fact；
-- RPC 端点未授权/可任意 `eth_sendRawTransaction`；
-- 签名钓鱼（`eth_sign` 任意消息）、`permit` 授权滥用；
-- 前端调用的合约地址与审计对象不一致（代理升级）。
+- Hardcoded private key/mnemonic (frontend bundle) — write a fact immediately;
+- RPC endpoint without authorization / arbitrary `eth_sendRawTransaction`;
+- Signature phishing (`eth_sign` of an arbitrary message), `permit` authorization abuse;
+- The contract address called by the frontend does not match the audited target (proxy upgrade).
 
-## 边界
+## Boundaries
 
-- 只在测试网或本地 fork 验证；主网只做只读调用；
-- 不发送任何会转移资产的交易；
-- 复现脚本与交易哈希写入证据。
+- Verify only on a testnet or a local fork; mainnet is read-only calls only;
+- Do not send any transaction that would transfer assets;
+- Write the reproduction script and the transaction hash into the evidence.

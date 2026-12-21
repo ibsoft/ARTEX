@@ -38,4 +38,4 @@ If any checkbox fails and the task needs a real browser, **stop and call the MCP
 
 ## Session expectation
 
-Playwright MCP 常驻于 Claude Code（playwright 插件 MCP，工具前缀 `mcp__plugin_playwright_playwright__`）。Treat it as a first-class tool path, not an optional plugin the user must re-enable each time.
+Playwright MCP is resident in Claude Code (playwright plugin MCP, tool prefix `mcp__plugin_playwright_playwright__`). Treat it as a first-class tool path, not an optional plugin the user must re-enable each time.

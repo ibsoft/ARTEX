@@ -1,126 +1,126 @@
-# 取证与固证规范
+# Forensics and evidence-preservation standards
 
-> 黑灰产场景的交付物不是「漏洞数」，而是**可移交的证据链**。
-> 本文件给出四类证据的采集规范与检查清单；具体法律程序（扣押、远程勘验）
-> 必须由有资质的机关执行，平台只负责技术侧证据的完整与可复现。
+> In black-and-grey-market scenarios the deliverable is not a "vulnerability count" but a **transferable evidence chain**.
+> This file gives the collection standards and checklists for four evidence classes; the specific legal procedures (seizure, remote inspection)
+> must be carried out by qualified authorities, the platform is only responsible for the completeness and reproducibility of the technical evidence.
 
-## 一、网页 / 应用证据
+## 1. Web page / application evidence
 
-### 采集前：环境清洁性
-法院与鉴定机构对取证环境审查严格。采集页面证据前应确认并记录：
+### Before collection: environmental cleanliness
+Courts and forensic agencies review the collection environment strictly. Before collecting page evidence, confirm and record:
 
-- 设备无恶意程序；浏览器无异常插件
-- DNS 缓存、hosts、代理设置正常（记录出口 IP）
-- 系统时间已校准（记录与标准时间偏差）
-- 使用干净的浏览器配置（无登录态污染）
+- The device carries no malware; the browser has no abnormal extensions
+- DNS cache, hosts file and proxy settings are normal (record the egress IP)
+- The system clock is calibrated (record the deviation from the reference time)
+- A clean browser profile is used (no contamination from login sessions)
 
-### 采集内容
-1. **页面快照**：完整页面（含 URL、时间、滚动全文），建议同时保留
-   - 浏览器渲染截图
-   - 原始 HTML（保存到证据附件）
-   - 关键接口的请求/响应（`record_fact` 落库）
-2. **时间锚**：页面自身的时间显示 + 采集系统时间 + 网络时间，三者同框。
-3. **完整性**：对文件计算 SHA-256，记录在案（`save_evidence` 会登记哈希）。
-4. **过程**：条件允许时录屏（内部录屏 + 外部录像），记录操作步骤。
+### Collection content
+1. **Page snapshot**: the full page (including URL, time, full scroll text), it is recommended to also keep
+   - the browser-rendered screenshot
+   - the raw HTML (saved as an evidence attachment)
+   - the request/response of the key interfaces (`record_fact` into the database)
+2. **Time anchor**: the page's own time display + the collection system time + the network time, all three in the same frame.
+3. **Integrity**: compute SHA-256 over the file and record it (`save_evidence` registers the hash).
+4. **Process**: record a screen capture when conditions allow (internal screen recording + external video), recording the operating steps.
 
-### 平台落点
-- `save_evidence` 存截图/HTML/日志 → 随报告导出
-- `record_fact` 存关键请求响应行
-- 报告中用 `![说明](artifact:<id>)` 引用
+### Platform landing points
+- `save_evidence` stores screenshots / HTML / logs → exported with the report
+- `record_fact` stores the key request and response lines
+- Reference them in the report with `![description](artifact:<id>)`
 
-## 二、服务器 / 后台证据
+## 2. Server / admin panel evidence
 
-> 本技能口径：**可以取数**（导出数据用于固证），但不得破坏可用性。
-> 真正的服务器取证（扣押、镜像、封存）由执法机关执行，
-> 这里描述的是**你被授权接触时**应遵守的规范。
+> This skill's stance: **data may be taken** (exported for evidence preservation), but availability must not be damaged.
+> Real server forensics (seizure, imaging, sealing) are carried out by law-enforcement agencies;
+> what is described here are the standards you must follow **when you are authorized to access the target**.
 
-- **原始介质**：扣押封存，制作镜像（写保护），计算完整性校验值（哈希）。
-- **在线提取**：记录访问权限来源（授权书编号/委托方）、工具版本、操作人、时间。
-- **重大案件**：全程同步录像。
-- **笔录**：操作步骤、异常情况、见证人。
+- **Original media**: seizure and sealing, make an image (write-protected), compute the integrity checksum (hash).
+- **Online extraction**: record the source of the access authorization (authorization letter number / commissioning party), tool versions, operator, time.
+- **Major cases**: continuous synchronized video recording throughout.
+- **Written record**: operating steps, anomalies, witnesses.
 
-### 获得后台访问权限后
-- 先截「证明性页面」（登录后首页、关键列表、配置页），再按取证需要**导出数据**：
-  用户/订单/通道/分账/日志表结构与样本，**不设行数或体积上限**。
-- 导出要**分批控速**（避免拖垮数据库/带宽），每批落盘后 `save_evidence` 登记 SHA-256。
-- 记录账号、入口、时间、权限范围与所用导出命令（可复现）。
-- **不做**：改密码/加账号/删数据/改配置/清日志；导出物只落证据目录，不粘进对话。
+### After gaining admin panel access
+- First capture the "evidentiary pages" (home page after login, key listings, configuration pages), then **export data** as the forensics require:
+  user / order / channel / split-settlement / log table structures and samples, **with no row-count or volume cap**.
+- Exports must be **throttled in batches** (avoid overloading the database / bandwidth), and after each batch `save_evidence` registers the SHA-256.
+- Record the account, the entry point, the time, the permission scope and the export command used (reproducible).
+- **Do not**: change passwords / add accounts / delete data / modify configuration / clear logs; exports only go into the evidence directory, never paste them into the conversation.
 
-## 三、资金证据
+## 3. Fund evidence
 
-资金链是最容易穿透的一环，也最容易越界。**可取数核对，绝不发起资金操作**。
+The fund chain is the easiest link to penetrate and also the easiest to cross the line on. **Data may be taken for reconciliation, but no fund operation may be initiated**.
 
-四要素：
-1. **订单号**（业务侧）
-2. **商户号 / 通道号**（支付侧）
-3. **收款账户**（银行卡/第三方支付账号/钱包地址）
-4. **链上 TXID**（如涉及虚拟币）
+Four elements:
+1. **Order number** (business side)
+2. **Merchant number / channel number** (payment side)
+3. **Receiving account** (bank card / third-party payment account / wallet address)
+4. **On-chain TXID** (if virtual currency is involved)
 
-采集方式：
-- 页面可见的充值/提现记录截图（含订单号、金额、时间）
-- 后台的通道/商户/分账配置与流水表：**可导出**（分批、登记哈希），用于还原资金链路
-- 公开链上浏览器查询（只查，不转账）
+Collection methods:
+- Screenshots of the top-up / withdrawal records visible on the page (including order number, amount, time)
+- The admin panel's channel / merchant / split-settlement configuration and transaction tables: **exportable** (in batches, with hash registration), used to restore the fund chain
+- Public on-chain explorer lookups (query only, no transfers)
 
-**禁止**：发起任何转账、测试提现绕过、制造真实资金变动、删除或篡改交易记录。
+**Forbidden**: initiating any transfer, testing withdrawal bypass, creating real fund movements, deleting or tampering with transaction records.
 
-## 四、关联分析
+## 4. Correlation analysis
 
-### 三类强标识（优先）
-| 标识 | 说明 | 采集方式 |
+### Three strong identifiers (priority)
+| Identifier | Description | Collection method |
 |---|---|---|
-| 模板/前端资源哈希 | 同一套包网/发卡系统的静态资源高度一致 | 保存 JS/CSS 文件并计算哈希 |
-| 证书 | 同一证书覆盖多域名，证书透明度可批量发现 | crt.sh / FOFA 证书反查 |
-| 收款账号/商户号/钱包 | 资金侧强关联 | 页面或后台导出记录 |
+| Template / front-end asset hash | the static assets of the same site-package or card-selling system are highly consistent | save the JS/CSS files and compute the hash |
+| Certificate | one certificate covers multiple domains, certificate transparency allows bulk discovery | crt.sh / FOFA certificate reverse lookup |
+| Receiving account / merchant number / wallet | strong correlation on the fund side | records exported from the page or the admin panel |
 
-### 次级标识
-- 客服 QQ / Telegram / 邮箱
-- ICP 备案主体（可能是壳公司）
-- 错误页、API 路径、变量命名等代码特征
-- 同一 CDN / 同 C 段（弱，需其他证据佐证）
+### Secondary identifiers
+- Customer-service QQ / Telegram / email
+- ICP filing entity (possibly a shell company)
+- Code characteristics such as error pages, API paths, variable naming
+- The same CDN / the same C segment (weak, needs other evidence to corroborate)
 
-### 时间线还原
+### Timeline reconstruction
 ```
-域名注册/变更 → DNS/PDNS 解析历史 → 证书签发 → 页面快照
-→ 客服账号与聊天 → 资金充值/提现 → 服务器登录/支付回调日志
+Domain registration / change → DNS/PDNS resolution history → certificate issuance → page snapshot
+→ customer-service accounts and chats → fund top-up / withdrawal → server login / payment callback logs
 ```
-所有时间统一到 **UTC+8**，并记录时钟偏差。
+Unify all times to **UTC+8** and record the clock deviation.
 
-## 五、公开情报源（线索，不是证据）
+## 5. Open-source intelligence sources (leads, not evidence)
 
-| 用途 | 来源 |
+| Purpose | Source |
 |---|---|
-| 资产测绘/反查 | FOFA、Quake、Hunter、ZoomEye |
-| 域名历史 | Whois、PDNS（微步/安全DNS）、Wayback |
-| 证书 | crt.sh、Censys |
-| 样本/哈希 | VirusTotal、微步 |
-| 页面跳转链 | URLScan |
-| 备案 | ICP 备案查询 |
+| Asset mapping / reverse lookup | FOFA, Quake, Hunter, ZoomEye |
+| Domain history | Whois, PDNS (Weibu / SafeDNS), Wayback |
+| Certificates | crt.sh, Censys |
+| Samples / hashes | VirusTotal, Weibu |
+| Page redirect chains | URLScan |
+| Filings | ICP filing lookup |
 
-**重要**：公开情报只能作为**线索与辅助印证**，不能替代依法调取的原件。
-报告里要区分「情报线索」与「固定证据」。
+**Important**: open-source intelligence can only serve as **leads and supporting corroboration**, it cannot replace originals obtained lawfully.
+The report must distinguish "intelligence leads" from "preserved evidence".
 
-## 六、报告与移交清单
+## 6. Report and handover checklist
 
-一份可移交的材料至少包含：
+A transferable set of material contains at least:
 
-1. 目标清单与授权依据（范围、时间、委托方）
-2. 每个目标的：入口、验证命令、响应证据、时间、截图/附件哈希
-3. 关联分析图（站点—基础设施—资金—人员）
-4. 时间线
-5. 证据目录（文件名 + SHA-256 + 采集时间）
-6. 未做/不能做的事项说明（边界与限制）
-7. 数据脱敏说明
+1. The target list and the authorization basis (scope, time, commissioning party)
+2. For each target: the entry point, the verification command, the response evidence, the time, screenshot / attachment hashes
+3. The correlation graph (site — infrastructure — funds — people)
+4. The timeline
+5. The evidence directory (file name + SHA-256 + collection time)
+6. A statement of the things not done / not possible (boundaries and limits)
+7. The data masking notes
 
-## 七、常见问题
+## 7. Common problems
 
-- **只截了图没留原始请求**：无法复现，证明力弱 → 必须 `record_fact` 或保存 HTML。
-- **时间没校准**：跨时区/设备时钟偏差会让时间线断裂。
-- **截图没有 URL 与时间同框**：难以证明「这张图来自这个站」。
-- **导出没控速**：全量直拉拖垮目标库/带宽 → 分批导出、登记哈希，导出量与访问日志要能对上。
-- **把情报当证据**：FOFA 结果只是线索，不能直接写进证据目录。
+- **Only took screenshots and kept no raw request**: cannot reproduce, weak evidentiary value → must use `record_fact` or save the HTML.
+- **Time was not calibrated**: cross-timezone / device clock deviations break the timeline.
+- **The screenshot has no URL and time in the same frame**: hard to prove "this image comes from this site".
+- **The export was not throttled**: pulling everything at once drags down the target's database / bandwidth → export in batches, register hashes, the export volume and the access logs must match up.
+- **Treating intelligence as evidence**: FOFA results are only leads, they cannot be written straight into the evidence directory.
 
-## 来源
+## Sources
 
-- 公安机关办理刑事案件电子数据取证规则：https://www.shanghaiinvest.com/cn/viewfile.php?id=13480
-- 电子数据证据现场获取通用规范（司法部）：https://www.moj.gov.cn/pub/sfbgw/zwfw/zwfwbgxz/202101/P020210122423022381745.pdf
-- 不同场景取证要点：https://wincon.com.cn/Develop/12703.html
+- Rules for electronic data forensics in criminal cases handled by public security organs: https://www.shanghaiinvest.com/cn/viewfile.php?id=13480
+- General specification for on-site acquisition of electronic data evidence (Ministry of Justice): https://www.moj.gov.cn/pub/sfbgw/zwfw/zwfwbgxz/202101/P020210122423022381745.pdf
+- Forensics key points for different scenarios: https://wincon.com.cn/Develop/12703.html

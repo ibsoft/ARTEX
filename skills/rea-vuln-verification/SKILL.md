@@ -1,107 +1,107 @@
 ---
 name: rea-vuln-verification
-description: 逆向或分析拿到「结论」后，把它推进成「可复算/可复现的最小验证」时使用——签名算法复算、硬编码密钥实际调用、逆向出的接口实际打一遍、可疑路径（溢出/校验绕过/加密弱点）的最小 PoC、两个版本/两个样本的行为差异验证，以及证据链收口（观察/推断/未知三分、对照记录）。与 pentest-verification 分工：pentest-verification 是落库前的影响阶梯自检，本技能是逆向→验证的技术执行链；两者先后配合。
+description: Invoke this skill when reversing or analysis has produced a "conclusion" that must be pushed to a "recomputable/reproducible minimal verification" — recomputing a signature algorithm, actually calling a hardcoded secret, actually hitting a reversed API once, a minimal PoC for a suspicious path (overflow/check bypass/weak encryption), verifying the behavior difference between two versions/two samples, and closing the evidence chain (the observation/inference/unknown split, cross-check records). Division of labor with pentest-verification — pentest-verification is the impact-ladder self-check before filing, this skill is the technical execution chain from reversing to verification; the two work one after the other.
 tags:
   cwe: [CWE-321, CWE-327, CWE-798, CWE-489]
   attack: [T1587.004, T1200, T1059]
   class: [verification, reverse, poc, evidence]
 ---
 
-# 逆向结论验证 · rea 方法论翻译
+# Reverse-engineering conclusion verification · rea methodology translation
 
-> **出处**：本技能的方法论翻译并适配自 [morluto/rea](https://github.com/morluto/rea)
-> （MIT License）的 `reverse-engineer-anything` 技能及其
-> `references/evidence-workflows.md`（上游提交 eac728f39d5daa45654ba29363b13fe45a383973）。
-> 只做方法论与工具链映射，不搬运 rea 代码。上游原文镜像在 `references/upstream/`，
-> 由 `scripts/sync-rea-skills.sh` 按 pin 版本维护。
+> **Source**: this skill's methodology is translated and adapted from the `reverse-engineer-anything`
+> skill of [morluto/rea](https://github.com/morluto/rea) (MIT License) and its
+> `references/evidence-workflows.md` (upstream commit eac728f39d5daa45654ba29363b13fe45a383973).
+> Only the methodology and the toolchain mapping are done here; no rea code is copied. The upstream source
+> mirror is in `references/upstream/`, maintained by `scripts/sync-rea-skills.sh` at the pinned version.
 
-## 触发条件
+## Trigger conditions
 
-**用本技能**：逆向拿到了密钥/算法/接口/可疑路径（来自 `rea-binary-reversing` /
-`rea-app-behavior-analysis` / `binary-mobile-reversing`），要把它变成**可复算的事实**；
-或者要证明两个版本/两个样本间的行为差异、复现崩溃/越界路径、把静态线索推进到最小 PoC。
+**Use this skill**: reversing has produced a secret/algorithm/API/suspicious path (from `rea-binary-reversing` /
+`rea-app-behavior-analysis` / `binary-mobile-reversing`) and it must be turned into a **recomputable fact**;
+or the behavior difference between two versions/two samples must be proven, a crash/out-of-bounds path reproduced, a static lead pushed to a minimal PoC.
 
-**不用本技能**：纯 Web 参数级注入/越权验证 → `web-attack-methods`；落库前的影响阶梯
-自检 → `pentest-verification`；未知漏洞面的通用挖掘 → `vuln-hunting`。
+**Do not use this skill**: pure Web parameter-level injection/unauthorized access verification → `web-attack-methods`; the impact-ladder
+self-check before filing → `pentest-verification`; general hunting of an unknown vulnerability surface → `vuln-hunting`.
 
-## 与平台的衔接
+## Integration with the platform
 
-| 场景 | 平台能力 |
+| Scenario | Platform capability |
 |---|---|
-| PoC 骨架 | `poc_scaffold`（sqli/ssti/lfi/ssrf/idor/jwt/upload/cmdi/race 类别）生成可运行骨架，改参数即跑 |
-| 复算/复现脚本 | Bash + Python（宿主）；脚本与输出落盘进 runDir |
-| 服务端验证 | 逆向出的接口 → `session_login`/`http_request`/`auth_request` 打真接口 |
-| 回连验证 | SSRF/盲打类用平台 `listener_start` 回连（禁公共 oast 域名） |
-| 证据固定 | 复算前后值、脚本、输出 → `save_evidence`；结论 → `record_fact` / `report_finding` |
-| 崩溃/溢出路径 | gdb/pwntools（宿主按需装），只对自有样本做 |
+| PoC skeleton | `poc_scaffold` (sqli/ssti/lfi/ssrf/idor/jwt/upload/cmdi/race categories) generates a runnable skeleton, change the parameters and run it |
+| Recompute/reproduce script | Bash + Python (host); the script and the output are written to disk into the runDir |
+| Server-side verification | Reversed API → `session_login`/`http_request`/`auth_request` to hit the real API |
+| Callback verification | For SSRF/blind classes use the platform `listener_start` callback (public oast domains are forbidden) |
+| Evidence fixation | Values before/after the recomputation, the script, the output → `save_evidence`; conclusions → `record_fact` / `report_finding` |
+| Crash/overflow path | gdb/pwntools (installed on the host as needed), only on your own samples |
 
-## 核心纪律（rea 翻译）
+## Core discipline (rea translation)
 
-1. **验证 = 复算，不是复述**：逆向结论只有被独立复算/复现才算数。
-   签名算法必须自己实现一遍并比对结果；密钥必须真调一次接口；「看起来像」不算验证。
-2. **最小证明优先**：先做成本最低的证明（能证明的层级见 pentest-verification 影响阶梯），
-   不为了「完整」把 PoC 写成完整利用链；利用只到证明影响为止。
-3. **每步留对照**：修改前值 / 请求 / 修改后值三件套；差异按「事实差异」记录，
-   不推断动机；验证不了的就写「未验证 + 原因」，不糊。
+1. **Verification = recomputation, not restatement**: a reversing conclusion only counts when it is independently recomputed/reproduced.
+   The signature algorithm must be implemented by you once and the results compared; the secret must actually call an API once; "it looks like it" is not verification.
+2. **Minimal proof first**: make the cheapest proof first (the levels that can be proven are in the impact ladder of pentest-verification),
+   do not write the PoC as a complete exploit chain for the sake of "completeness"; the exploitation only goes as far as proving the impact.
+3. **Keep a cross-check at every step**: the value/request before the change, the request, the value after the change; record the difference as a "fact difference",
+   do not infer motives; for what cannot be verified write "not verified + reason", do not fudge it.
 
-## 工作流
+## Workflow
 
-### 1. 结论登记（先立台账）
+### 1. Conclusion registration (set up the ledger first)
 
-从上游 skill 的 fact 里挑出待验证项，逐条登记：
-`结论 → 来源证据 → 验证方式（复算/调用/差异对照）→ 预期 → 实际 → 状态`。
-一条验证完成再开下一条，避免「结论连着结论」最后无法归因。
+Pick the items to verify from the facts of the upstream skill and register them one by one:
+`conclusion → source evidence → verification method (recompute/call/difference cross-check) → expected → actual → status`.
+Finish one verification before starting the next, to avoid "conclusion after conclusion" and ending up unable to attribute.
 
-### 2. 复算类（签名/加密/序列化）
+### 2. Recomputation kind (signature/encryption/serialization)
 
 ```python
-# 骨架：独立实现逆向出的算法，用同一输入比对输出
-# 输入：逆向 fact 里的输入样本；期望：与目标/流量中的输出一致
+# skeleton: independently implement the reversed algorithm and compare the outputs with the same input
+# input: the input samples in the reversing fact; expectation: the output matches the target/traffic output
 ```
 
-- 还原算法到「可复算」：参数补齐（盐/IV/填充模式/编码顺序），写清每一步依据；
-- 比对对象优先取**运行事实**（`rea-app-behavior-analysis` 的 hook 输出或抓包里的真实值）；
-- 不一致 → 回查逆向结论，找缺的步骤（时间戳参与？字典序？随机盐？）。
+- Restore the algorithm to a "recomputable" state: fill in the parameters (salt/IV/padding mode/encoding order), and state the basis of every step;
+- Prefer **runtime facts** as the comparison target (the hook output of `rea-app-behavior-analysis` or the real values in the capture);
+- Inconsistent → go back over the reversing conclusion and find the missing step (is a timestamp involved? lexicographic order? a random salt?).
 
-### 3. 调用类（密钥/接口实际打一遍）
+### 3. Invocation kind (actually call the secret/API once)
 
-- 硬编码密钥 → 直接调 API：能列数据/调接口 = L2/L3 证据（配合 pentest-verification 定级）；
-- 逆向出的接口 → 构造请求实际访问：无 token/低权 token/换对象 id 各打一次，记录 status 与差异；
-- 客户端才做的校验（签名/加密）→ 重点验证**服务端是否真的校验**：复算签名后篡改参数
-  再发，看服务端接受与否。
+- Hardcoded secret → call the API directly: being able to list data/call the API = L2/L3 evidence (rate it together with pentest-verification);
+- Reversed API → build a request and access it for real: hit it once with no token/a low-privilege token/a swapped object id, and record the status and the differences;
+- Checks that only the client does (signature/encryption) → focus the verification on **whether the server really validates it**: recompute the signature, tamper with the parameters
+  and send it again, and see whether the server accepts it.
 
-### 4. 路径类（溢出/校验绕过/加密弱点的最小 PoC）
+### 4. Path kind (minimal PoC for overflow/check bypass/weak encryption)
 
-- 崩溃/越界：gdb/pwntools 最小触发样本（自有样本/测试环境），记录崩溃点与栈；
-- 校验绕过（root/证书/签名）：只对自有测试包做，证明「可读到流量/可绕过」即可；
-- 加密弱点（弱算法/硬编码 IV/密钥调度）→ 证明到「可解密该通道流量」级别；
-- 一切只到**证明影响**为止，不写完整后门/持久化（红线与 pentest-verification 同源）。
+- Crash/out-of-bounds: a minimal triggering sample with gdb/pwntools (your own sample/test environment), record the crash point and the stack;
+- Check bypass (root/certificate/signature): only on your own test package, proving "the traffic can be read / the check can be bypassed" is enough;
+- Weak encryption (weak algorithm/hardcoded IV/key schedule) → prove it up to the level of "the traffic of that channel can be decrypted";
+- Everything only goes as far as **proving the impact**, no complete backdoor/persistence (the red line is the same as in pentest-verification).
 
-### 5. 差异对照类（版本/样本对比）
+### 5. Difference cross-check kind (version/sample comparison)
 
-- 同函数：两个版本各取反汇编/hook 输出，差异逐条按字节/行对照；
-- 同接口：两个样本各打一次，对照响应差异；
-- 结论写「事实差异清单」，动机解释单独标注为推断。
+- Same function: take the disassembly/hook output from each of the two versions and compare the differences line by line/byte by byte;
+- Same API: hit it once with each of the two samples and cross-check the response differences;
+- Write the conclusion as a "fact difference list"; the motive explanation is marked separately as inference.
 
-### 6. 收口（证据链与状态）
+### 6. Wrap-up (evidence chain and status)
 
-- 每条待验证项收口为：**已验证（附复算脚本+输出）/ 部分验证（说明差哪步）/ 未验证（原因）**；
-- 已验证且达到影响阶梯 → `report_finding`（先过 `pentest-verification` 清单）；
-- 全部收口后写一条 fact 汇总台账，供后续意图/报告引用。
+- Every item to verify is closed out as: **verified (with the recomputation script + output) / partially verified (state which step is missing) / not verified (reason)**;
+- Verified and reaching the impact ladder → `report_finding` (first pass the `pentest-verification` checklist);
+- After everything is closed out, write one fact summarizing the ledger, for later intents/reports to reference.
 
-## 输出规范
+## Output specification
 
-- 复算脚本 + 输入 + 输出 → `save_evidence`（脚本可重跑是硬要求）；
-- fact 必带：结论原文、验证方式、复算依据、结果与置信度（观察/推断/未知）；
-- finding 证据至少含：目标、方法、请求/命令、原始响应/输出、影响层级（L0-L4）；
-- 未验证/部分验证也要落 fact——写清卡点，比留白强。
+- Recomputation script + input + output → `save_evidence` (the script being re-runnable is a hard requirement);
+- Every fact must carry: the conclusion text, the verification method, the basis of the recomputation, the result and the confidence (observation/inference/unknown);
+- Finding evidence must contain at least: the target, the method, the request/command, the raw response/output, the impact level (L0-L4);
+- Not verified/partially verified must also be recorded as a fact — state the blocker, that is better than leaving it blank.
 
-## 工具链映射（rea bridge → 平台现有能力）
+## Toolchain mapping (rea bridge → existing platform capability)
 
-| rea 能力 | 平台落地方式 | 决策 |
+| rea capability | Platform implementation | Decision |
 |---|---|---|
-| Evidence 引用/分页/对照（evidence-workflows） | fact/evidence 体系 + 本技能的台账纪律 | 方法论映射 |
-| `compare_functions` / `match_native_functions` | r2/Ghidra 两版本对照 + diff | 直接映射 |
-| pwntools/pwndbg（bridge） | 宿主 gdb/pwntools，按需装 | 复用宿主 |
-| 崩溃转储分析（inspect_recorded_crash） | gdb 载入 core 回放 | 直接映射 |
-| 服务端验证（bridge 无对应，平台原生） | session_login/http_request/poc_scaffold/listener | 平台原生能力 |
+| Evidence referencing/paging/cross-check (evidence-workflows) | the fact/evidence system + the ledger discipline of this skill | Methodology mapping |
+| `compare_functions` / `match_native_functions` | r2/Ghidra two-version cross-check + diff | Direct mapping |
+| pwntools/pwndbg (bridge) | host gdb/pwntools, installed as needed | Reuse the host |
+| Crash dump analysis (inspect_recorded_crash) | load the core in gdb and replay | Direct mapping |
+| Server-side verification (no bridge equivalent, platform native) | session_login/http_request/poc_scaffold/listener | Platform native capability |

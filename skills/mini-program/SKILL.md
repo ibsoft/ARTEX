@@ -1,143 +1,143 @@
 ---
 name: mini-program
-description: 微信小程序渗透：wxapkg 解密解包、接口/密钥/云环境提取、登录态与越权、云开发、支付与开放能力、证据与报告
+description: WeChat mini-program penetration testing: wxapkg decryption and unpacking, extraction of interfaces / secrets / cloud environments, session state and unauthorized access, cloud development, payment and open capabilities, evidence and reporting
 license: MIT
-when_to_use: 用户上传 .wxapkg/.zip 或提到微信小程序/AppID/小程序码，要求做安全测试、代码审计、接口挖掘或越权验证
+when_to_use: The user uploads a .wxapkg/.zip or mentions a WeChat mini program / AppID / mini-program code and asks for security testing, code audit, interface hunting or unauthorized-access verification
 tags:
   cwe: [CWE-306, CWE-639, CWE-798, CWE-862]
   attack: [T1190, T1552]
   class: [mobile, api, cloud]
 ---
 
-# 微信小程序渗透
+# WeChat mini-program penetration testing
 
-小程序漏洞的主体是 **API 鉴权缺失、水平/垂直越权、业务逻辑、前端信任、云开发配置错误、硬编码密钥**，不是传统 Web 注入。核心思路：**包是入口，后端才是主战场**。
+The main body of mini-program vulnerabilities is **missing API authorization, horizontal / vertical unauthorized access, business logic, frontend trust, misconfigured cloud development, hardcoded secrets**, not traditional Web injection. Core idea: **the package is the entry point, the backend is the real battlefield**.
 
-## 0. 输入判定
+## 0. Input triage
 
-- 附件通常在 `tasks/<id>/uploads/`（任务页）或 `sessions/<id>/uploads/`（对话页），任务描述/消息里带绝对路径。
-- 支持单个 `.wxapkg`、多个包（主包+分包）、含包的 `.zip`、或已解压目录。
-- AppID 提取：路径段/目录名/文件名里的 `wx[0-9a-f]{16}`；也可让用户直接给出。
-  **不要把微信账号 `wxid_...` 当 AppID**——V1MMWX 解密填错只会出乱码，不会报密码错误。
-- 小程序包可能来自：PC 微信 3.x/4.x 缓存、Android/iOS 缓存、用户导出。PC 包通常带 `V1MMWX` 外壳；手机端通常明文。
+- The attachment is usually in `tasks/<id>/uploads/` (task page) or `sessions/<id>/uploads/` (conversation page); the task description / message carries the absolute path.
+- Supports a single `.wxapkg`, multiple packages (main package + subpackages), a `.zip` containing packages, or an already extracted directory.
+- AppID extraction: the `wx[0-9a-f]{16}` in the path segment / directory name / file name; the user can also give it directly.
+  **Do not take a WeChat account `wxid_...` as the AppID** — a wrong V1MMWX decryption key only produces garbage, it never reports a wrong password.
+- The mini-program package may come from: PC WeChat 3.x/4.x cache, Android/iOS cache, user export. PC packages usually carry the `V1MMWX` wrapper; mobile packages are usually plaintext.
 
-## 1. 解包（先跑这一条）
+## 1. Unpacking (run this first)
 
 ```bash
 bash "${SKILL_DIR}/scripts/miniapp_unpack.sh" \
-  --in "<wxapkg 或 zip 或目录的绝对路径>" \
+  --in "<absolute path of the wxapkg, zip or directory>" \
   --out "<taskRoot>/miniapp" \
-  --appid "<wx...>"          # 可省略，脚本会从路径推断
+  --appid "<wx...>"          # optional, the script infers it from the path
 ```
 
-产物（`<taskRoot>/miniapp/<appid>/`）：
+Artifacts (`<taskRoot>/miniapp/<appid>/`):
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `raw/` | 自研安全解析器提取的原始文件（防路径穿越；即使反编译失败也可审计 JS/JSON） |
-| `decrypted/` | V1MMWX 解密后的包 |
-| `src_wedecode/` | wedecode 质量解包（若安装；WXML 绑定保留最好，4.x 支持好） |
-| `src_unveilr/` | unveilr 质量解包（若设置 `UNVEILR_DIR`；WXML 交叉验证） |
-| `src_killwxapkg/` | KillWxapkg 兜底（沙箱/专用目录；WXML 可能丢绑定） |
-| `source` | 质量分最高的产物（符号链接，优先用它做审计） |
-| `manifest.json` | AppID、包哈希、工具、质量分、警告 |
+| `raw/` | Original files extracted by the in-house safe parser (path traversal prevented; JS/JSON can still be audited even if decompilation fails) |
+| `decrypted/` | The package after V1MMWX decryption |
+| `src_wedecode/` | wedecode quality unpacking (if installed; WXML bindings are best preserved, good support for 4.x) |
+| `src_unveilr/` | unveilr quality unpacking (if `UNVEILR_DIR` is set; WXML cross-validation) |
+| `src_killwxapkg/` | KillWxapkg fallback (sandbox / dedicated directory; WXML may lose its bindings) |
+| `source` | The artifact with the highest quality score (symlink, use it for the audit first) |
+| `manifest.json` | AppID, package hashes, tools, quality score, warnings |
 
-脚本会：检测明文/`V1MMWX`/mac 旧加密 → AppID 已知则解密 → 索引预校验（拒绝 `../`、绝对路径、UNC、NUL、超长名）→ 安全提取 → 依次尝试 wedecode/unveilr/killwxapkg → 每个产物过质量门禁 → 选最优。
+The script: detects plaintext / `V1MMWX` / legacy mac encryption → decrypts when the AppID is known → pre-validates the index (rejects `../`, absolute paths, UNC, NUL, over-long names) → extracts safely → tries wedecode / unveilr / killwxapkg in order → runs every artifact through the quality gate → selects the best one.
 
-**不要只看工具退出码**：KillWxapkg 失败也可能 exit 0；以 `manifest.json` 的 `quality.status` 与 `source` 是否存在为准。质量 `partial` 时优先动态验证补齐。
+**Do not only look at the tool exit code**: KillWxapkg may also exit 0 on failure; rely on `quality.status` in `manifest.json` and on whether `source` exists. When the quality is `partial`, close the gaps with dynamic verification first.
 
-## 2. 静态审计
+## 2. Static audit
 
 ```text
 miniapp_audit(dir="<taskRoot>/miniapp/<appid>/source")
 ```
 
-输出（`runDir/miniapp-audit/`）：
+Output (`runDir/miniapp-audit/`):
 
-- `report.json`：routes / endpoints / secrets / cloud / sign_candidates / sourcemaps / osv / summary
-- `endpoints.txt`：每行 `METHOD URL  # file:line`
-- `secrets.txt`：脱敏值 + 类型 + `file:line` + 上下文
+- `report.json`: routes / endpoints / secrets / cloud / sign_candidates / sourcemaps / osv / summary
+- `endpoints.txt`: each line `METHOD URL  # file:line`
+- `secrets.txt`: masked value + type + `file:line` + context
 
-审计重点：
-1. **接口与域名**：`wx.request/uploadFile/downloadFile/connectSocket`、`wx.cloud.callFunction`、`collection`、`uploadFile/downloadFile`、`web-view src`、第三方 SDK。
-2. **密钥**：AppSecret（32 hex）、支付密钥、云 AK/SK、地图 key、JWT、AES key/iv、私钥、上传 token。
-3. **云开发**：`env`、云函数名、集合名、存储路径。
-4. **签名/加密**：`sign/hmac/md5/sha/aes/encrypt/decrypt` 的定义与调用点。
-5. **路由**：`app.json`/`app-config.json` 的 pages/subPackages/plugins；高价值页面（登录/支付/订单/地址/会员/上传）。
-6. **sourcemap**：`*.js.map`、`//# sourceMappingURL`；命中即高价值。
-7. **依赖**：`package.json` → OSV。
+Audit focus:
+1. **Interfaces and domains**: `wx.request/uploadFile/downloadFile/connectSocket`, `wx.cloud.callFunction`, `collection`, `uploadFile/downloadFile`, `web-view src`, third-party SDKs.
+2. **Secrets**: AppSecret (32 hex), payment keys, cloud AK/SK, map keys, JWT, AES key/iv, private keys, upload tokens.
+3. **Cloud development**: `env`, cloud function names, collection names, storage paths.
+4. **Signing / encryption**: the definitions and call sites of `sign/hmac/md5/sha/aes/encrypt/decrypt`.
+5. **Routes**: the pages / subPackages / plugins of `app.json`/`app-config.json`; high-value pages (login / payment / order / address / membership / upload).
+6. **sourcemap**: `*.js.map`, `//# sourceMappingURL`; a hit is high value.
+7. **Dependencies**: `package.json` → OSV.
 
-输出纪律：每条接口/密钥必须带 `file:line`；密钥只留脱敏值；没有证据的猜测写 `hypothesis`，不要当 confirmed。
+Output discipline: every interface / secret must carry `file:line`; keep only masked values for secrets; write guesses without evidence as `hypothesis`, do not treat them as confirmed.
 
-## 3. 与本平台的衔接
+## 3. Integration with this platform
 
-| 小程序发现 | 平台动作 |
+| Mini-program finding | Platform action |
 |---|---|
-| AppID / 小程序本体 | `insert_assets(type=app, bundle_id=<AppID>, app_name=<名称>)` |
-| 接口清单 | `insert_assets(type=endpoint)`（带来源与状态码） |
-| 硬编码密钥 | `record_fact`（全文，供后续验证）+ `save_evidence`（脱敏文件/行号） |
-| 云环境/函数/集合 | `record_fact`；按 `references/04-cloudbase-security.md` 做只读探测 |
-| 抓到的请求/响应 | `traffic_search` / `traffic_get` + finding 绑定流量 |
-| 越权候选 | `session_login` 建 A/B 两个身份 → `http_request` 对照 → `diff_responses` |
-| 漏洞 | `report_finding`（源码行 + 请求响应 + 复现命令 + 影响 + 修复） |
-| 解包产物 | `save_evidence`（源码行、manifest、审计 JSON） |
+| AppID / the mini program itself | `insert_assets(type=app, bundle_id=<AppID>, app_name=<name>)` |
+| Interface list | `insert_assets(type=endpoint)` (with the source and status codes) |
+| Hardcoded secret | `record_fact` (full text, for later verification) + `save_evidence` (masked file / line number) |
+| Cloud environment / functions / collections | `record_fact`; do read-only probing per `references/04-cloudbase-security.md` |
+| Captured requests / responses | `traffic_search` / `traffic_get` + binding the traffic to the finding |
+| Unauthorized-access candidates | `session_login` to create two identities A/B → `http_request` for comparison → `diff_responses` |
+| Vulnerabilities | `report_finding` (source line + request and response + reproduction command + impact + fix) |
+| Unpacking artifacts | `save_evidence` (source lines, manifest, audit JSON) |
 
-平台既有小程序条目（不要重复造轮子）：
-- `skills/src-hunting/references/authbypass-test.md:108,309`（小程序码/跳转码、`loginByOpenId` 空值）
-- `skills/src-hunting/references/idor-test.md:187,496`（云 Registry、打包 JS 写死 token）
-- `skills/src-hunting/references/打穿短表.md:20,30-31,53,92`（云函数 Registry、客服链、空 openId）
+Mini-program entries that already exist in the platform (do not reinvent the wheel):
+- `skills/src-hunting/references/authbypass-test.md:108,309` (mini-program code / redirect code, empty `loginByOpenId`)
+- `skills/src-hunting/references/idor-test.md:187,496` (cloud Registry, a token hardcoded in the bundled JS)
+- `skills/src-hunting/references/` technique index (the short table):20,30-31,53,92 (cloud function Registry, customer-service chain, empty openId)
 
-## 4. 动态验证
+## 4. Dynamic verification
 
-### 4.1 抓包（PC 微信 / 模拟器 / iOS）
+### 4.1 Traffic capture (PC WeChat / emulator / iOS)
 
-PC 微信 3.4.5+ 的小程序由 `WeChatAppEx.exe`/WMPF 运行时承载，**不读系统代理**。用 Proxifier 按进程强制转发：
+The mini programs of PC WeChat 3.4.5+ are carried by the `WeChatAppEx.exe`/WMPF runtime, which **does not read the system proxy**. Force the forwarding per process with Proxifier:
 
-- 进程规则：`WeChat.exe;WeChatAppEx.exe;WeChatPlayer.exe;WechatBrowser.exe;WeChatAppEx*.exe`
-- 代理指向平台 MITM 地址；安装并信任平台 CA；勾选 `Use target hostname in proxy request if available`
-- 安卓 7+ 不信任用户证书：用 Android 5/6 模拟器，或 root + Magisk 系统证书，或 Postern SOCKS
-- iOS：Wi-Fi 代理 + 描述文件 + 证书信任设置
-- 抓不到包：按 `references/02-traffic-interception.md` 的原因树排查（WMPF 网络栈/证书/pinning/QUIC/代理冲突）
+- Process rules: `WeChat.exe;WeChatAppEx.exe;WeChatPlayer.exe;WechatBrowser.exe;WeChatAppEx*.exe`
+- Point the proxy at the platform MITM address; install and trust the platform CA; tick `Use target hostname in proxy request if available`
+- Android 7+ does not trust user certificates: use an Android 5/6 emulator, or root + Magisk system certificate, or Postern SOCKS
+- iOS: Wi-Fi proxy + configuration profile + certificate trust settings
+- No traffic captured: troubleshoot along the cause tree in `references/02-traffic-interception.md` (WMPF network stack / certificate / pinning / QUIC / proxy conflicts)
 
-### 4.2 登录态与越权
+### 4.2 Session state and unauthorized access
 
-- `session_login` 支持表单/JSON/Header/Cookie；小程序 token 常在 `Authorization`、`X-Token`、`token` 或 query。
-- 建两个测试账号的 session（A/B），对每个敏感接口跑 10 态矩阵（见 `references/03-auth-and-session.md`）。
-- 对象 ID 用 A/B 双账号对照，取最小样本。
-- `diff_responses` 对比 A/B 响应结构差异（长度/字段/状态码）。
+- `session_login` supports form / JSON / Header / Cookie; mini-program tokens are often in `Authorization`, `X-Token`, `token` or the query string.
+- Create sessions for two test accounts (A/B) and run the 10-state matrix against every sensitive interface (see `references/03-auth-and-session.md`).
+- Compare object IDs with the A/B pair and take the smallest sample.
+- `diff_responses` compares the structural differences of the A/B responses (length / fields / status codes).
 
-### 4.3 云开发/支付/开放能力
+### 4.3 Cloud development / payment / open capabilities
 
-- 云函数：函数名全集、参数最小化/置空/换 ID、`getWXContext().OPENID` vs 入参 openid。
-- 数据库/存储：规则 `read:true`/`write:true`、`doc.get`、`aggregate/watch`、fileID 枚举。
-- 支付：服务端算价、回调验签、退款累计、幂等（只做测试商户/沙箱）。
-- 开放能力：小程序码 `scene/page`、URL Link `query`、订阅消息 `touser/page`、跨小程序跳转 `appId/path/extraData`。
+- Cloud functions: the full set of function names, minimized / emptied / swapped parameters, `getWXContext().OPENID` vs the openid in the input parameters.
+- Database / storage: rules `read:true`/`write:true`, `doc.get`, `aggregate/watch`, fileID enumeration.
+- Payment: server-side price calculation, callback signature verification, cumulative refunds, idempotency (test merchants / sandbox only).
+- Open capabilities: mini-program code `scene/page`, URL Link `query`, subscription messages `touser/page`, cross-mini-program navigation `appId/path/extraData`.
 
-## 5. 参考文件（按需打开，禁止通读）
+## 5. Reference files (open as needed, never read them all)
 
-| 文件 | 何时看 |
+| File | When to read it |
 |---|---|
-| `references/00-overview.md` | 第一次做小程序项目，需要全流程 |
-| `references/01-recon-and-unpack.md` | 取包路径、解密、解包失败排查 |
-| `references/02-traffic-interception.md` | 抓不到包/证书/pinning |
-| `references/03-auth-and-session.md` | 登录链路、session_key、手机号、越权矩阵 |
-| `references/04-cloudbase-security.md` | 云函数/数据库/存储规则 |
-| `references/05-open-capability-abuse.md` | 小程序码/URL Link/订阅/客服/支付/发货 |
-| `references/06-vuln-catalog.md` | 43 类漏洞的触发/步骤/证据/误报 |
-| `references/07-webview-plugin-worker.md` | web-view/H5/插件/Worker/跨小程序跳转/CPRF |
-| `references/08-casebook.md` | 找突破口，看真实案例共性 |
-| `references/09-checklists.md` | 信息收集/接口/云开发/支付/隐私五张清单 |
-| `references/10-automation.md` | AST/污点/LLM/动态 auth matrix/去混淆 |
-| `references/11-reporting.md` | 报告结构与 SRC 驳回原因 |
-| `references/12-sources.md` | 官方文档/工具/研究来源 |
+| `references/00-overview.md` | The first mini-program project, when you need the full flow |
+| `references/01-recon-and-unpack.md` | Getting the package path, decryption, troubleshooting unpack failures |
+| `references/02-traffic-interception.md` | No traffic captured / certificate / pinning |
+| `references/03-auth-and-session.md` | Login chain, session_key, phone number, unauthorized-access matrix |
+| `references/04-cloudbase-security.md` | Cloud function / database / storage rules |
+| `references/05-open-capability-abuse.md` | Mini-program code / URL Link / subscription / customer service / payment / shipping |
+| `references/06-vuln-catalog.md` | Trigger / steps / evidence / false positives of 43 vulnerability classes |
+| `references/07-webview-plugin-worker.md` | web-view / H5 / plugin / Worker / cross-mini-program navigation / CPRF |
+| `references/08-casebook.md` | Finding the breakthrough, seeing what real cases share |
+| `references/09-checklists.md` | The five checklists: information gathering / interfaces / cloud development / payment / privacy |
+| `references/10-automation.md` | AST / taint / LLM / dynamic auth matrix / deobfuscation |
+| `references/11-reporting.md` | Report structure and the reasons SRC rejects |
+| `references/12-sources.md` | Official documentation / tools / research sources |
 
-## 6. 完成自检
+## 6. Completion self-check
 
-- [ ] AppID、包 SHA-256、解包工具与质量分已写入 `manifest.json`。
-- [ ] 接口清单已 `insert_assets(type=endpoint)`，每条带来源。
-- [ ] 密钥已 `record_fact`/`save_evidence`，值为脱敏。
-- [ ] 云环境/函数/集合已登记并评估规则。
-- [ ] 高价值页面（登录/支付/订单/地址/会员/上传）已覆盖。
-- [ ] 越权矩阵至少覆盖：无 token、空 token、A→B、普通→管理、过期/伪造 token。
-- [ ] 每条 finding 有源码行/请求响应/复现命令/影响/修复；high/critical 过 `evidence_check`。
-- [ ] 包内文件名不安全/解包 `partial` 等限制已在报告中写明。
+- [ ] The AppID, the package SHA-256, the unpacking tool and the quality score are written to `manifest.json`.
+- [ ] The interface list has been registered with `insert_assets(type=endpoint)`, each entry with its source.
+- [ ] Secrets are recorded with `record_fact`/`save_evidence`, with masked values.
+- [ ] The cloud environment / functions / collections are registered and their rules assessed.
+- [ ] The high-value pages (login / payment / order / address / membership / upload) are covered.
+- [ ] The unauthorized-access matrix covers at least: no token, empty token, A→B, ordinary→admin, expired / forged token.
+- [ ] Every finding has a source line / request and response / reproduction command / impact / fix; high/critical passes `evidence_check`.
+- [ ] Limitations such as unsafe file names inside the package / a `partial` unpack are written down in the report.

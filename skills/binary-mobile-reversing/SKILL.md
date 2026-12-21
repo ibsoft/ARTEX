@@ -1,52 +1,52 @@
 ---
 name: binary-mobile-reversing
-description: 目标有 APP(APK/IPA)、桌面客户端或需要逆向二进制找接口/密钥/漏洞时调用——静态分析、Jadx/apktool、移动端常见漏洞（硬编码密钥、导出组件、证书校验绕过、WebView），以及从逆向结果回到服务端测试的路径。
+description: Invoke this skill when the target has an APP (APK/IPA), a desktop client, or when a binary must be reversed to find interfaces / keys / vulnerabilities — static analysis, Jadx/apktool, common mobile vulnerabilities (hardcoded keys, exported components, certificate validation bypass, WebView), and the path from reversing results back to server-side testing.
 tags:
   cwe: [CWE-798, CWE-312, CWE-926, CWE-295]
   attack: [T1409, T1552.001]
   class: [mobile, reverse, apk, ipa, binary]
 ---
 
-# 移动端 / 二进制逆向速查
+# Mobile / Binary Reverse Engineering Quick Reference
 
-## APK 静态分析
+## APK static analysis
 
-1. `apktool d app.apk -o out/`：资源、`AndroidManifest.xml`（导出组件/权限/deep-link）；
-2. `jadx -d src/ app.apk`：Java 源码还原；
-3. 找秘密（全文写 fact）：
+1. `apktool d app.apk -o out/`: resources, `AndroidManifest.xml` (exported components/permissions/deep-link);
+2. `jadx -d src/ app.apk`: restore the Java source code;
+3. Find secrets (write a fact with the full text):
    ```bash
    grep -rnE "https?://|api[_-]?key|secret|token|password|AKID|accessKey" src/ | head -50
    gitleaks detect --source src/ 2>/dev/null
    ```
-4. 抓接口：`okhttp`/`retrofit` 注解、`/api/` 常量、加密参数构造逻辑（签名算法）；
-5. 导出组件：`adb shell dumpsys package <pkg> | grep -A2 exported`，`activity`/`service`/`receiver` 可导出 → 启动参数注入。
+4. Capture the interfaces: `okhttp`/`retrofit` annotations, `/api/` constants, encrypted parameter construction logic (signature algorithm);
+5. Exported components: `adb shell dumpsys package <pkg> | grep -A2 exported`, `activity`/`service`/`receiver` exportable → launch argument injection.
 
-## IPA / 桌面端
+## IPA / desktop
 
-- IPA 解包 `unzip app.ipa`，Mach-O 用 `strings`/`otool`；Flutter 用 `flutter_engine` 特征；
-- Electron：`app.asar` 解包（`npx asar extract`）→ 找 preload 与 IPC 面；
-- 二进制：`strings -n8` 找 URL/密钥；`radare2/Cutter`、`ghidra` 反编译（宿主工具按需装）。
+- Unpack an IPA with `unzip app.ipa`, use `strings`/`otool` on Mach-O; for Flutter use the `flutter_engine` characteristics;
+- Electron: unpack `app.asar` (`npx asar extract`) → find the preload and the IPC surface;
+- Binaries: `strings -n8` to find URLs/keys; `radare2/Cutter`, `ghidra` to decompile (install the host tools as needed).
 
-## 移动端常见漏洞验证
+## Verification of common mobile vulnerabilities
 
-| 漏洞 | 验证方式 |
+| Vulnerability | Verification method |
 |---|---|
-| 硬编码密钥 | 从包内提取 AK/SK/token→直接调 API 验证（能列数据/调接口即 L3） |
-| 未授权/越权 API | 从逆向得到接口→无 token 调→返回业务数据 |
-| 导出组件 | `adb shell am start -n pkg/.Activity --es key value` 验证能否拉起并携带参数 |
-| 证书校验绕过 | 仅对自有测试包做（Frida/objection），不用于第三方生产；证明可中间人即可 |
-| WebView 注入 | deep-link 参数进入 `loadUrl`/`addJavascriptInterface` → 构造 URL 验证 |
-| 备份/调试 | `android:allowBackup=true` → `adb backup` 导出数据；`debuggable=true` |
+| Hardcoded key | Extract AK/SK/token from the package → call the API directly to verify (being able to list data or call the interface is L3) |
+| Unauthorized / over-privileged API | Get the interface from the reversing → call without a token → business data is returned |
+| Exported component | `adb shell am start -n pkg/.Activity --es key value` to verify whether it can be launched and carry the argument |
+| Certificate validation bypass | Only on your own test package (Frida/objection), not for third-party production; proving a man-in-the-middle is enough |
+| WebView injection | A deep-link parameter enters `loadUrl`/`addJavascriptInterface` → construct a URL to verify |
+| Backup/debug | `android:allowBackup=true` → export the data with `adb backup`; `debuggable=true` |
 
-## 从客户端回到服务端
+## From the client back to the server
 
-- 逆向得到的接口/参数/签名算法是**测试服务端的钥匙**：
-  用脚本还原签名 → 直接打 API 做越权/注入（比在 APP 里点快得多）；
-- 客户端校验（签名/加密）通常服务端不校验——重点验证服务端是否真的校验；
-- 接口清单落 fact，交给 `api-security-testing` 继续。
+- The interfaces / parameters / signature algorithm obtained by reversing are **the key to testing the server**:
+  use a script to restore the signature → call the API directly to do unauthorized access / injection (far faster than clicking in the APP);
+- Client-side checks (signature/encryption) are usually not validated on the server — the focus is verifying whether the server really validates;
+- Put the interface inventory into a fact and hand it to `api-security-testing` to continue.
 
-## 工具与边界
+## Tools and boundaries
 
-- 工具：jadx/apktool/frida/objection/radare2/ghidra（宿主环境页按需装）；
-- 只逆授权目标的包；不破解付费/版权保护用于非测试目的；
-- 证书校验绕过只对自有测试环境做，生产目标只做「能读到流量」的最小证明。
+- Tools: jadx/apktool/frida/objection/radare2/ghidra (install the host environment pages as needed);
+- Only reverse packages of authorized targets; do not crack paid/licence protection for non-testing purposes;
+- Certificate validation bypass only on your own test environment, on production targets only the minimal proof of "the traffic can be read" is done.

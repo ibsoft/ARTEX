@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# miniapp_unpack.sh — 微信小程序包编排解包（安全基线 + 质量阶梯 + 质量门禁）。
+# miniapp_unpack.sh — orchestrated unpacking of WeChat mini-program packages (safe baseline + quality ladder + quality gate).
 #
-# 用法：
+# Usage:
 #   bash miniapp_unpack.sh --in <wxapkg|dir|zip> [--out <root>] [--appid wx...] [--quality auto|wedecode|unveilr|fast]
 #
-# 产物（默认 <out>/<appid>/）：
-#   raw/            安全提取的原始文件（自研 parser，防路径穿越）
-#   decrypted/      V1MMWX 解密后的包
-#   src_wedecode/   wedecode 质量解包（若安装）
-#   src_unveilr/    unveilr 质量解包（若安装 + UNVEILR_DIR）
-#   src_killwxapkg/ KillWxapkg 兜底（沙箱/专用目录）
-#   source ->       质量分最高的产物（符号链接）
-#   manifest.json   包哈希/工具/质量分/警告
+# Artifacts (default <out>/<appid>/):
+#   raw/            original files from the safe extraction (in-house parser, path traversal prevented)
+#   decrypted/      the package after V1MMWX decryption
+#   src_wedecode/   wedecode quality unpacking (if installed)
+#   src_unveilr/    unveilr quality unpacking (if installed + UNVEILR_DIR)
+#   src_killwxapkg/ KillWxapkg fallback (sandbox / dedicated directory)
+#   source ->       the artifact with the highest quality score (symlink)
+#   manifest.json   package hash / tools / quality score / warnings
 #
-# 设计：不信任外部工具退出码；每个产物都过 quality_gate.py。
+# Design: the exit codes of the external tools are not trusted; every artifact goes through quality_gate.py.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,13 +30,13 @@ while [ $# -gt 0 ]; do
     --appid) APPID="${2:-}"; shift 2 ;;
     --quality) QUALITY="${2:-}"; shift 2 ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "未知参数: $1" >&2; exit 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 
-[ -n "$IN" ] || { echo "缺少 --in" >&2; exit 2; }
-[ -e "$IN" ] || { echo "输入不存在: $IN" >&2; exit 2; }
-command -v "$PY" >/dev/null 2>&1 || { echo "缺少 python3" >&2; exit 2; }
+[ -n "$IN" ] || { echo "missing --in" >&2; exit 2; }
+[ -e "$IN" ] || { echo "input does not exist: $IN" >&2; exit 2; }
+command -v "$PY" >/dev/null 2>&1 || { echo "python3 is missing" >&2; exit 2; }
 
 OUT="${OUT:-$PWD/miniapp}"
 mkdir -p "$OUT"
@@ -47,14 +47,14 @@ mkdir -p "$WORK_ROOT"
 log() { printf '[miniapp] %s\n' "$*"; }
 warn() { printf '[miniapp][warn] %s\n' "$*" >&2; }
 run_with_timeout() {
-  # macOS 默认没有 timeout；有 coreutils 的 gtimeout 就用，否则直接跑。
+  # macOS has no timeout by default; use gtimeout from coreutils when present, otherwise run it directly.
   local secs="$1"; shift
   if command -v timeout >/dev/null 2>&1; then timeout "$secs" "$@"
   elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$secs" "$@"
   else "$@"; fi
 }
 gate_score() {
-  # 输出质量分；失败输出 0
+  # Prints the quality score; prints 0 on failure
   "$PY" "$SCRIPT_DIR/quality_gate.py" --dir "$1" 2>/dev/null \
     | "$PY" -c 'import sys,json;d=json.load(sys.stdin);print(d.get("score",0))' 2>/dev/null \
     || echo 0
@@ -63,7 +63,7 @@ gate_json() {
   "$PY" "$SCRIPT_DIR/quality_gate.py" --dir "$1" 2>/dev/null || true
 }
 
-# ── 1. 输入归一化（zip 安全解压） ─────────────────────────────
+# ── 1. Input normalization (safe zip extraction) ─────────────────────────────
 SRC="$IN"
 if [ -f "$IN" ]; then
   case "$IN" in
@@ -92,7 +92,7 @@ with zipfile.ZipFile(src) as z:
             w.write(r.read())
 print("unzipped %d files" % count)
 PY
-      [ $? -eq 0 ] || { echo "zip 解压失败/含不安全条目" >&2; exit 3; }
+      [ $? -eq 0 ] || { echo "zip extraction failed / contains unsafe entries" >&2; exit 3; }
       SRC="$ZIPDIR"
       ;;
     *)
@@ -101,20 +101,20 @@ PY
   esac
 fi
 
-# ── 2. 收集包 ─────────────────────────────────────────────────
-# 不用 mapfile（macOS bash 3.2 没有），用 while + 索引数组。
+# ── 2. Collect the packages ─────────────────────────────────────────────────
+# No mapfile (macOS bash 3.2 has none), use while + an indexed array.
 PKGS=()
 while IFS= read -r p; do
   [ -n "$p" ] && PKGS+=("$p")
 done < <(find "$SRC" -type f -name '*.wxapkg' -not -path "$OUT/*" | sort)
 if [ "${#PKGS[@]}" -eq 0 ]; then
-  echo "未找到任何 .wxapkg（输入: $SRC）" >&2
+  echo "no .wxapkg found (input: $SRC)" >&2
   exit 3
 fi
-log "发现 ${#PKGS[@]} 个 wxapkg"
+log "found ${#PKGS[@]} wxapkg files"
 
-# 版本目录：包数量最多的目录（同版本主包+分包通常在一起）。
-# 不用关联数组（bash 3.2 不支持），用临时文件做计数；路径可含空格。
+# Version directory: the directory with the most packages (the main package and the subpackages of one version usually sit together).
+# No associative arrays (bash 3.2 does not support them), count with a temporary file; the paths may contain spaces.
 DIRS_TMP="$(mktemp)"
 for p in "${PKGS[@]}"; do dirname "$p"; done | sort | uniq -c | sort -rn > "$DIRS_TMP"
 VERSION_DIR="$(sed -n '1s/^ *[0-9][0-9]* *//p' "$DIRS_TMP")"
@@ -129,16 +129,16 @@ if [ -z "$APPID" ]; then
 fi
 [ -n "$APPID" ] || APPID="unknown"
 if [ "$APPID" != "unknown" ] && ! [[ "$APPID" =~ ^wx[0-9a-f]{16}$ ]]; then
-  echo "AppID 格式不合法（应为 wx+16 位小写十六进制）: $APPID" >&2
+  echo "invalid AppID format (expected wx + 16 lowercase hex digits): $APPID" >&2
   exit 2
 fi
-log "AppID=$APPID 版本目录=$VERSION_DIR"
+log "AppID=$APPID version dir=$VERSION_DIR"
 
 WORK="$OUT/$APPID"
 rm -rf "$WORK"
 mkdir -p "$WORK"/{raw,decrypted,src_wedecode,src_unveilr,src_killwxapkg}
 
-# ── 4. 安全基线：逐个包 info/decrypt/extract ─────────────────
+# ── 4. Safe baseline: info/decrypt/extract per package ─────────────────
 UNSAFE=0
 HAS_ENC=0
 : > "$WORK/packages.tsv"
@@ -147,7 +147,7 @@ for pkg in "${PKGS[@]}"; do
   info="$("$PY" "$SCRIPT_DIR/wxapkg_safe.py" info --in "$pkg" 2>/dev/null || true)"
   if ! printf '%s' "$info" | "$PY" -c 'import sys,json;d=json.load(sys.stdin);raise SystemExit(0 if d.get("ok") else 1)' 2>/dev/null; then
     UNSAFE=1
-    warn "包校验失败，跳过外部解包器: $base :: $info"
+    warn "package validation failed, skipping the external unpacker: $base :: $info"
     printf '%s\t%s\n' "$base" "UNSAFE" >> "$WORK/packages.tsv"
     continue
   fi
@@ -158,20 +158,20 @@ for pkg in "${PKGS[@]}"; do
 
   plain="$WORK/decrypted/$base"
   if [ "$kind" = "v1mmwx" ] && [ "$APPID" = "unknown" ]; then
-    warn "V1MMWX 包但 AppID 未知，无法解密: $base"
+    warn "V1MMWX package but the AppID is unknown, cannot decrypt: $base"
     continue
   fi
   dec="$("$PY" "$SCRIPT_DIR/wxapkg_safe.py" decrypt --in "$pkg" --appid "$APPID" --out "$plain" 2>/dev/null || true)"
   if ! printf '%s' "$dec" | "$PY" -c 'import sys,json;d=json.load(sys.stdin);raise SystemExit(0 if d.get("ok") else 1)' 2>/dev/null; then
-    warn "解密失败: $base :: $dec"
+    warn "decryption failed: $base :: $dec"
     continue
   fi
   ext="$("$PY" "$SCRIPT_DIR/wxapkg_safe.py" extract --in "$plain" --out "$WORK/raw" 2>/dev/null || true)"
   printf '%s' "$ext" | "$PY" -c 'import sys,json;d=json.load(sys.stdin);raise SystemExit(0 if d.get("ok") else 1)' 2>/dev/null \
-    || warn "安全提取失败: $base :: $ext"
+    || warn "safe extraction failed: $base :: $ext"
 done
 
-# ── 5. 质量解包阶梯 ─────────────────────────────────────────
+# ── 5. Quality unpacking ladder ─────────────────────────────────────────
 run_quality_tool() {
   local name="$1" outdir="$2"; shift 2
   [ "$QUALITY" = "auto" ] || [ "$QUALITY" = "$name" ] || return 1
@@ -182,40 +182,40 @@ run_quality_tool() {
     log "$name: score=$score log=$WORK/${name}.log"
     return 0
   else
-    warn "$name 执行失败（exit != 0），仍需看产物；log=$WORK/${name}.log"
+    warn "$name failed (exit != 0), you still have to look at the artifacts; log=$WORK/${name}.log"
     local score; score="$(gate_score "$outdir")"
     [ "$score" != "0" ] && return 0
     return 1
   fi
 }
 
-# 明文包不需要真实 AppID；KillWxapkg 的 -id 只是解密参数，用占位值即可。
-# 只要有一个加密包且 AppID 未知，就不能用占位值（会把加密包解成乱码）。
+# A plaintext package does not need a real AppID; the -id of KillWxapkg is only a decryption parameter, a placeholder value is enough.
+# As soon as one encrypted package exists and the AppID is unknown, a placeholder value cannot be used (it would decrypt the encrypted packages into garbage).
 KILLWX_ID="$APPID"
 if [ "$APPID" = "unknown" ] && [ "$HAS_ENC" -eq 0 ]; then
   KILLWX_ID="wx0000000000000000"
-  log "明文包且 AppID 未知：KillWxapkg 使用占位 -id（不影响明文解包）"
+  log "plaintext package and unknown AppID: KillWxapkg uses a placeholder -id (it does not affect the plaintext unpacking)"
 fi
 
 if [ "$UNSAFE" -eq 0 ]; then
   if command -v wedecode >/dev/null 2>&1 && [ "$QUALITY" != "fast" ]; then
     run_quality_tool wedecode "$WORK/src_wedecode" wedecode "$VERSION_DIR" --out "$WORK/src_wedecode" --clear || true
   else
-    log "wedecode 未安装（可选，安装后质量更好）"
+    log "wedecode is not installed (optional, the quality is better after installing it)"
   fi
   if [ -n "${UNVEILR_DIR:-}" ] && command -v node >/dev/null 2>&1 && [ "$QUALITY" != "fast" ]; then
     run_quality_tool unveilr "$WORK/src_unveilr" node "$UNVEILR_DIR/dist/index.js" wx "$VERSION_DIR" -o "$WORK/src_unveilr" --no-clear-save --no-clear-parsed || true
   fi
   if command -v killwxapkg >/dev/null 2>&1 && [ "$KILLWX_ID" != "unknown" ] && [ "$QUALITY" != "wedecode" ] && [ "$QUALITY" != "unveilr" ]; then
-    # 关键：必须 -id；必须传版本目录（不递归）；预校验已由 wxapkg_safe 完成。
-    # KillWxapkg 会在 CWD 落 config/rule.yaml，切到 $WORK 避免污染任务/仓库目录。
+    # Key point: -id is mandatory; the version directory must be passed (it does not recurse); the pre-validation was already done by wxapkg_safe.
+    # KillWxapkg writes config/rule.yaml into the CWD, switch to $WORK to avoid polluting the task / repository directory.
     ( cd "$WORK" && run_quality_tool killwxapkg "$WORK/src_killwxapkg" killwxapkg -id "$KILLWX_ID" -in "$VERSION_DIR" -out "$WORK/src_killwxapkg" -restore -pretty -noClean ) || true
   fi
 else
-  warn "存在不安全包，跳过所有外部解包器（只用安全提取）"
+  warn "unsafe packages present, skipping all the external unpackers (only the safe extraction is used)"
 fi
 
-# ── 6. 选最优产物 ───────────────────────────────────────────
+# ── 6. Select the best artifact ───────────────────────────────────────────
 BEST=""; BEST_SCORE=-1; BEST_GATE="{}"
 for cand in "$WORK/src_wedecode" "$WORK/src_unveilr" "$WORK/src_killwxapkg" "$WORK/raw"; do
   [ -d "$cand" ] || continue
@@ -225,15 +225,15 @@ for cand in "$WORK/src_wedecode" "$WORK/src_unveilr" "$WORK/src_killwxapkg" "$WO
     BEST="$cand"; BEST_SCORE="$score"; BEST_GATE="$(gate_json "$cand")"
   fi
 done
-[ -n "$BEST" ] || { echo "没有可用产物" >&2; exit 4; }
+[ -n "$BEST" ] || { echo "no usable artifact" >&2; exit 4; }
 if [ "$BEST_SCORE" = "0" ] && [ -z "$(ls -A "$WORK/raw" 2>/dev/null)" ]; then
-  echo "解包失败：AppID 未知或包格式不支持（raw 为空，质量分 0）" >&2
+  echo "unpacking failed: the AppID is unknown or the package format is unsupported (raw is empty, quality score 0)" >&2
   exit 4
 fi
 ln -sfn "$BEST" "$WORK/source"
-log "最优产物: $BEST (score=$BEST_SCORE)"
+log "best artifact: $BEST (score=$BEST_SCORE)"
 
-# ── 7. 写 manifest ──────────────────────────────────────────
+# ── 7. Write the manifest ──────────────────────────────────────────
 APPID="$APPID" BEST="$BEST" SCORE="$BEST_SCORE" GATE="$BEST_GATE" WORK="$WORK" \
   "$PY" - <<'PY'
 import datetime, json, os
@@ -272,7 +272,7 @@ print(json.dumps({"appid": manifest["appid"], "best_source": manifest["best_sour
                   "packages": len(packages)}, ensure_ascii=False))
 PY
 
-# 控制台摘要（供 agent 直接引用）
+# Console summary (for the agent to quote directly)
 ROUTES="$("$PY" - "$WORK/source" <<'PY'
 import json, os, sys
 root = sys.argv[1]

@@ -1,58 +1,58 @@
-# 威胁建模工作表
+# Threat modeling worksheet
 
-> 复制到任务备注/`record_fact`，按需填写。不要留空泛描述；每条滥用场景必须能转成
-> 一条带成功判据的验证意图。
+> Copy it into the task notes/`record_fact` and fill it in as needed. Do not leave vague descriptions; every abuse case must be convertible
+> into one verification intent with success criteria.
 
-## A. 系统
+## A. System
 
-| 项 | 内容 |
+| Item | Content |
 |---|---|
-| 业务目标 |  |
-| 用户/角色 | 匿名 / 普通用户 / 付费 / 商家 / 代理 / 管理员 / 内部 / 第三方 |
-| 核心资产 | 域名 / IP / 服务 / API / 后台 / 云资源 / 移动端 / 模型与提示词 |
-| 关键数据 | PII / 支付 / 订单 / 凭证 / 日志 / 配置 |
-| 资金/权限 | 钱在哪里、谁能动、提现/结算规则 |
-| 第三方 | 支付、短信、KYC、云、CDN、MCP/插件、开源依赖 |
+| Business goal |  |
+| Users/roles | Anonymous / ordinary user / paying / merchant / agent / administrator / internal / third party |
+| Core assets | Domain / IP / service / API / backend / cloud resource / mobile client / models and prompts |
+| Key data | PII / payment / orders / credentials / logs / configuration |
+| Funds/permissions | where the money is, who can move it, the withdrawal/settlement rules |
+| Third parties | payment, SMS, KYC, cloud, CDN, MCP/plugins, open-source dependencies |
 
-## B. 信任边界
+## B. Trust boundaries
 
-| 边界 | 跨越什么 | 现有控制 | 可能缺口 |
+| Boundary | What crosses it | Existing controls | Possible gaps |
 |---|---|---|---|
-| 浏览器 → API | 身份/参数/文件 | 鉴权、WAF、CSRF | 越权、参数篡改、上传 |
-| API → DB | 查询/租户 | ORM、租户过滤 | 注入、跨租户 |
-| 服务 → 第三方 | 回调/凭据 | 签名、白名单 | 回调伪造、密钥泄露 |
-| 用户 → 管理员 | 角色/后台 | RBAC、独立后台 | 垂直越权、后台暴露 |
-| 租户 → 租户 | tenant_id | 行级隔离 | IDOR、批量赋值 |
-| 开发/测试 → 生产 | 配置/数据 | 网络隔离、凭证 | 测试环境泄露、弱口令 |
-| Agent → 工具/外部内容 | 指令/数据 | 工具白名单、提示 | 提示注入、工具越权、数据外泄 |
+| Browser → API | identity/parameters/files | authorization, WAF, CSRF | unauthorized access, parameter tampering, upload |
+| API → DB | queries/tenants | ORM, tenant filtering | injection, cross-tenant |
+| Service → third party | callbacks/credentials | signing, whitelist | callback forgery, key leak |
+| User → administrator | roles/backend | RBAC, separate backend | vertical unauthorized access, backend exposure |
+| Tenant → tenant | tenant_id | row-level isolation | IDOR, mass assignment |
+| Development/test → production | configuration/data | network isolation, credentials | test environment leak, weak passwords |
+| Agent → tool/external content | instructions/data | tool whitelist, prompts | prompt injection, tool privilege abuse, data exfiltration |
 
-## C. 滥用场景
+## C. Abuse cases
 
-| # | 角色 | 场景（谁为了什么） | 路径（抽象） | 影响 | 可能性 1-5 | 证据成本 1-5 | 优先级 | 验证工具 | 状态 |
+| # | Role | Scenario (who for what) | Path (abstract) | Impact | Likelihood 1-5 | Evidence cost 1-5 | Priority | Verification tool | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 |  |  |  |  |  |  | P0/P1/P2 |  | 待验证/已验证/排除 |
+| 1 |  |  |  |  |  |  | P0/P1/P2 |  | to verify/verified/excluded |
 | 2 |  |  |  |  |  |  |  |  |  |
 | 3 |  |  |  |  |  |  |  |  |  |
 
-优先级 ≈ 影响 × 可能性 ÷ 证据成本；高影响低门槛易验证优先。
+Priority ≈ impact × likelihood ÷ evidence cost; high impact, low barrier, easy to verify comes first.
 
-## D. 转成意图
+## D. Turn into intents
 
-对每条 P0/P1 写：
+For each P0/P1 write:
 
 ```
-验证 <角色> 能否在 <前置条件> 下，通过 <路径> 造成 <影响>；
-成功判据：<可观测结果>；
-证据：<请求/响应/截图/流量>；
-前置：<账号/环境/依赖>；
-失败判据：<什么情况算控制有效>。
+Verify whether <role> can, under <prerequisites>, cause <impact> through <path>;
+Success criteria: <observable result>;
+Evidence: <request/response/screenshot/traffic>;
+Prerequisites: <account/environment/dependency>;
+Failure criteria: <what counts as the control being effective>.
 ```
 
-## E. 排除/待确认
+## E. Excluded/to be confirmed
 
-| 项 | 原因 | 下一步 |
+| Item | Reason | Next step |
 |---|---|---|
-| 数据不足 |  |  |
-| 需要客户提供测试环境 |  |  |
-| 依赖第三方/生产限制 |  |  |
-| 信息不足 |  | 先补侦察 |
+| Not enough data |  |  |
+| The customer has to provide a test environment |  |  |
+| Depends on third party/production limits |  |  |
+| Not enough information |  | complete the recon first |

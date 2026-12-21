@@ -1,58 +1,58 @@
 ---
 name: cloud-attack-methods
-description: 目标使用云服务/容器/K8s，或拿到云凭据(AK/SK/Token)、发现 SSRF 与元数据服务时调用——云元数据利用、STS/IAM 提权、对象存储、K8s 逃逸、CI/CD 凭据链。
+description: Invoke this skill when the target uses cloud services/containers/K8s, when cloud credentials (AK/SK/Token) have been obtained, or when SSRF and metadata services are discovered — cloud metadata abuse, STS/IAM privilege escalation, object storage, K8s escape, CI/CD credential chains.
 tags:
   cwe: [CWE-918, CWE-522, CWE-269, CWE-284]
   attack: [T1552.005, T1078.004, T1611, T1195]
   class: [cloud, kubernetes, container, cicd, metadata]
 ---
 
-# 云与容器攻击手法
+# Cloud and container attack methods
 
-## 云元数据（SSRF/命令执行后的第一站）
+## Cloud metadata (the first stop after SSRF/command execution)
 
-- AWS：`http://169.254.169.254/latest/meta-data/iam/security-credentials/`（IMDSv1）；
-  IMDSv2 需 PUT 拿 token：`TOKEN=$(curl -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds:21600' http://169.254.169.254/latest/api/token)`；
-- 阿里云：`http://100.100.100.200/latest/meta-data/`（含 ram/security-credentials）；
-- 腾讯云：`http://metadata.tencentyun.com/latest/meta-data/`；
-- GCP：`http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token`（需 `Metadata-Flavor: Google`）；
-- Azure：`http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/`（需 Metadata: true）；
-- 拿到临时凭据立即核实权限（`aws sts get-caller-identity`），**只读验证**，不写不删。
+- AWS: `http://169.254.169.254/latest/meta-data/iam/security-credentials/` (IMDSv1);
+  IMDSv2 needs a PUT to get a token: `TOKEN=$(curl -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds:21600' http://169.254.169.254/latest/api/token)`;
+- Alibaba Cloud: `http://100.100.100.200/latest/meta-data/` (contains ram/security-credentials);
+- Tencent Cloud: `http://metadata.tencentyun.com/latest/meta-data/`;
+- GCP: `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token` (requires `Metadata-Flavor: Google`);
+- Azure: `http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/` (requires Metadata: true);
+- Once temporary credentials are obtained, immediately check the permissions (`aws sts get-caller-identity`), **read-only verification**, no writes and no deletes.
 
-## 云凭据滥用（授权范围内）
+## Cloud credential abuse (within the authorized scope)
 
-- AWS：`aws configure` 后 `aws sts get-caller-identity` → `aws iam list-users/list-attached-user-policies`；
-  S3：`aws s3 ls`、`aws s3 cp s3://bucket/file -`（只读样本）；
-- 阿里云：`aliyun sts GetCallerIdentity`、`aliyun oss ls`（用 ossutil）；
-- 对象存储直连：bucket 域名 + 目录列举特征（`?prefix=&max-keys=10`）；未授权列举/下载属 L3；
-- 元数据泄露的 AK/SK 要**全文写入 fact**（含所属账号/服务），并注明来源文件/接口。
+- AWS: after `aws configure`, `aws sts get-caller-identity` → `aws iam list-users/list-attached-user-policies`;
+  S3: `aws s3 ls`, `aws s3 cp s3://bucket/file -` (read-only sample);
+- Alibaba Cloud: `aliyun sts GetCallerIdentity`, `aliyun oss ls` (use ossutil);
+- Direct object storage access: bucket domain + directory listing fingerprint (`?prefix=&max-keys=10`); unauthorized listing/download is L3;
+- AK/SK leaked from metadata must be **written into the fact in full** (including the owning account/service), and the source file/interface must be noted.
 
-## IAM / STS 提权常见路径
+## Common IAM / STS privilege escalation paths
 
-- `iam:PassRole` + `ec2:RunInstances`（需谨慎，可能创造成本）；
-- `iam:CreatePolicyVersion` / `AttachUserPolicy` 自提权；
-- 角色信任策略过宽（`Principal: *`）；
-- OIDC 联邦信任误配（GitHub Actions → AWS，注意 subject 条件）。
-> 云上写操作一律禁止；最多 `simulate-principal-policy` 验证权限面。
+- `iam:PassRole` + `ec2:RunInstances` (be careful, it may incur cost);
+- `iam:CreatePolicyVersion` / `AttachUserPolicy` for self privilege escalation;
+- Overly permissive role trust policy (`Principal: *`);
+- Misconfigured OIDC federated trust (GitHub Actions → AWS, watch the subject condition).
+> Write operations in the cloud are forbidden without exception; at most use `simulate-principal-policy` to verify the permission surface.
 
-## Kubernetes / 容器
+## Kubernetes / containers
 
-- 在 Pod 内先看：`/var/run/secrets/kubernetes.io/serviceaccount/token`、`env | grep -i kube`；
-- 用 token 探权限：`kubectl --token=<t> --server=https://kubernetes.default.svc auth can-i --list`；
-- 逃逸面：privileged 容器、`hostPath` 挂载、`hostPID/hostNetwork`、docker.sock 挂载
-  （`/var/run/docker.sock` 可列出宿主容器）；
-- 容器内常见凭据：环境变量、ConfigMap 挂载、镜像层历史（`docker history`）；
-- 结论要带证据：能读到宿主文件/宿主进程列表/其他命名空间资源截图。
+- Look inside the Pod first: `/var/run/secrets/kubernetes.io/serviceaccount/token`, `env | grep -i kube`;
+- Probe the permissions with the token: `kubectl --token=<t> --server=https://kubernetes.default.svc auth can-i --list`;
+- Escape surfaces: privileged containers, `hostPath` mounts, `hostPID/hostNetwork`, docker.sock mounts
+  (`/var/run/docker.sock` can list the host containers);
+- Common credentials inside containers: environment variables, ConfigMap mounts, image layer history (`docker history`);
+- Conclusions must carry evidence: screenshots of being able to read host files / the host process list / resources in other namespaces.
 
-## CI/CD 与供应链
+## CI/CD and supply chain
 
-- Jenkins：`/script` 未授权、`/computer/(master)/script`、凭据绑定（credentials 页面）；
-- GitLab：CI 变量泄露、`/api/v4/projects` 未授权、runner token；
-- GitHub Actions：`pull_request_target` 注入、workflow 里的 secrets 引用；
-- 依赖投毒：内部 npm/pypi 源、`.npmrc`/`pip.conf` 指向的内网源。
+- Jenkins: unauthorized `/script`, `/computer/(master)/script`, credential binding (the credentials page);
+- GitLab: CI variable leak, unauthorized `/api/v4/projects`, runner token;
+- GitHub Actions: `pull_request_target` injection, secrets references inside workflows;
+- Dependency poisoning: internal npm/pypi sources, the internal sources pointed to by `.npmrc`/`pip.conf`.
 
-## 边界
+## Boundaries
 
-- 云控制面不做任何写操作（不创建资源、不改策略、不删数据）；
-- 对象存储只取最小样本证明可读；
-- 生产集群的逃逸验证到「可读宿主文件」即止，不横向到其他租户。
+- No write operation whatsoever on the cloud control plane (do not create resources, change policies or delete data);
+- For object storage, take only the smallest sample that proves readability;
+- Escape verification on a production cluster stops at "able to read a host file", do not pivot laterally to other tenants.

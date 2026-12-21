@@ -1,146 +1,146 @@
 ---
 name: business-fraud-testing
-description: 黑灰产业务欺诈与平台滥用测试方法论。当需要验证注册/营销/交易/退款/评价/KYC 等业务能否被批量账号、设备/IP 轮换、AI 伪造材料或规则套利滥用时调用。
+description: Business fraud and platform abuse testing methodology for the black/gray industry. Call this skill when you need to verify whether registration / marketing / transaction / refund / review / KYC flows can be abused through bulk accounts, device or IP rotation, AI-fabricated documents, or rule arbitrage.
 tags:
   cwe: [CWE-840, CWE-841, CWE-362, CWE-472, CWE-639, CWE-799]
   attack: [T1078, T1190, T1595]
   class: [business-fraud, abuse, logic, anti-fraud, evidence]
 ---
 
-# 黑灰产业务欺诈与平台滥用测试
+# Black/gray industry business fraud and platform abuse testing
 
-> 本技能把黑灰产“怎么把正常业务变成套利/欺诈通道”的经验，转成可执行的
-> 验证清单与判据。
+> This skill turns the black/gray industry's experience of "how to turn legitimate business
+> into an arbitrage / fraud channel" into executable verification checklists and criteria.
 
-## 1. 什么时候用 / 不适用
+## 1. When to use / when not to apply
 
-**适用**（业务安全评估、众测/SRC 中的业务逻辑与滥用场景）：
+**Applicable** (business security assessment, business logic and abuse scenarios in crowdsourced testing / SRC):
 
-- 电商/本地生活/出行/票务：新人礼、优惠券、满减、积分、限购、秒杀、退款、拒付。
-- 金融/支付/订阅：试用、会员、储值、礼品卡、返佣、提现、KYC。
-- 社交/内容/直播：注册、邀请、评价、评分、投票、榜单、举报、内容返利。
-- 任务目标出现“薅羊毛/刷单/套利/批量注册/账号农场/接码/代理IP/群控/AI 伪造材料/
-  退款欺诈/拒付/流量欺诈”等线索时。
+- E-commerce / local life / travel / ticketing: newcomer gifts, coupons, spend-threshold discounts, points, purchase limits, flash sales, refunds, chargebacks.
+- Finance / payments / subscriptions: trials, memberships, stored value, gift cards, cashback commissions, withdrawals, KYC.
+- Social / content / live streaming: registration, invitations, reviews, ratings, voting, leaderboards, reports, content rebates.
+- When the task objective shows clues such as "coupon farming / order brushing / arbitrage / bulk registration / account farms / SMS receiving platforms / proxy IPs / device group control / AI-fabricated documents /
+  refund fraud / chargebacks / traffic fraud".
 
-**不适用（路由到别的 skill）**：
+**Not applicable (route to another skill)**:
 
-| 场景 | 用哪个 |
+| Scenario | Use |
 |---|---|
-| 普通越权/IDOR/未授权/参数污染 | `api-security-testing` |
-| 支付金额/回调/状态机/竞态的纯技术验证 | `payment-security` |
-| 未知漏洞挖掘、竞态、状态机通用方法 | `vuln-hunting` |
-| 目标本身是博彩/诈骗/接码/跑分等黑灰产基础设施 | `blackgray-hunting`（打击/取证口径不同） |
-| 普通 SRC 的完整流程与报告验收 | `src-hunting` / `src-acceptance` |
+| Ordinary unauthorized access / IDOR / missing authorization / parameter pollution | `api-security-testing` |
+| Purely technical verification of payment amounts / callbacks / state machines / races | `payment-security` |
+| Unknown vulnerability hunting, races, general state-machine methodology | `vuln-hunting` |
+| The target itself is black/gray infrastructure such as gambling / fraud / SMS receiving / money running | `blackgray-hunting` (different takedown / forensics posture) |
+| Full flow and report acceptance for ordinary SRC | `src-hunting` / `src-acceptance` |
 
-本技能只补“**黑灰产如何把业务规则变成收益**”这一层；具体接口越权、支付回调、
-云/中间件问题不在本文重复。
+This skill only adds the layer of "**how the black/gray industry turns business rules into profit**"; specific interface unauthorized access, payment callbacks and
+cloud / middleware issues are not repeated here.
 
-## 2. 黑灰产视角：一次滥用是怎么组织的
+## 2. Black/gray industry view: how one abuse is organized
 
-把一次业务欺诈拆成七段（参考 MITRE CTID Fraud Matrix / FraudFlow 的阶段化思路，
-只作分析框架）：
+Break one business fraud into seven stages (following the staged approach of the MITRE CTID Fraud Matrix / FraudFlow,
+used only as an analysis framework):
 
 ```
-情报/踩点 → 资源准备 → 身份/账号 → 入口 → 规避 → 滥用 → 变现
+Intelligence / recon → Resource preparation → Identity / account → Entry point → Evasion → Abuse → Monetization
 ```
 
-| 阶段 | 黑灰产要解决的问题 | 测试要验证的控制 |
+| Stage | Problem the black/gray industry has to solve | Control the test must verify |
 |---|---|---|
-| 情报/踩点 | 活动规则、接口、风控触发点、结算周期 | 规则是否可被枚举/推断；错误信息是否泄露风控逻辑 |
-| 资源准备 | 手机号、设备、代理 IP、账号、支付工具、料 | 资源复用是否被关联（设备/手机号/支付/地址） |
-| 身份/账号 | 批量注册、养号、实名、账号交易 | 注册/登录/实名/找回链路能否被批量或接管 |
-| 入口 | 注册、领券、下单、评价、提现、客服 | 入口是否有资格校验、频控、幂等、状态机 |
-| 规避 | 设备指纹、验证码、IP 信誉、行为检测 | 风控覆盖是否可被环境变化/合成材料绕过 |
-| 滥用 | 套利、刷量、虚假交易、恶意退款、伪造材料 | 业务规则是否只在前端/单点校验 |
-| 变现 | 优惠转卖、代下、跑分、拒付、提现 | 资金/权益流转是否有额度、归属、审计 |
+| Intelligence / recon | Campaign rules, interfaces, risk-control trigger points, settlement cycles | Whether the rules can be enumerated or inferred; whether error messages leak the risk-control logic |
+| Resource preparation | Phone numbers, devices, proxy IPs, accounts, payment instruments, identity documents | Whether resource reuse is linked (device / phone number / payment / address) |
+| Identity / account | Bulk registration, account farming, real-name verification, account trading | Whether the registration / login / real-name / recovery chain can be run in bulk or taken over |
+| Entry points | Registration, coupon claim, order placement, review, withdrawal, customer service | Whether entry points have eligibility checks, rate limiting, idempotency and state machines |
+| Evasion | Device fingerprint, captcha, IP reputation, behavior detection | Whether risk-control coverage can be bypassed through environment changes or synthetic materials |
+| Abuse | Arbitrage, order brushing, fake transactions, malicious refunds, forged materials | Whether business rules are validated only on the frontend / at a single point |
+| Monetization | Reselling benefits, proxy ordering, money running, chargebacks, withdrawals | Whether the flow of funds / entitlements has limits, attribution and audit |
 
-两类执行者：
+Two kinds of actors:
 
-- **机器作弊**：协议级直接发包、脚本/RPA、模拟器/云手机、群控。特征是速度快、
-  资源复用高、行为序列规整；测试时重点看频控、设备/协议指纹、幂等。
-- **真人众包**：真人账号/设备完成注册、评价、刷单、代下。特征是单账号看起来正常、
-  但**关联关系**（设备、地址、支付、社交）聚集；测试时重点看图谱/关联控制，
-  而不是单请求特征。
+- **Machine cheating**: protocol-level direct requests, scripts / RPA, emulators / cloud phones, device group control. Characteristics: high speed,
+  high resource reuse, regular behavior sequences; during testing focus on rate limiting, device / protocol fingerprinting and idempotency.
+- **Real-person crowdsourcing**: real accounts / devices complete registration, reviews, order brushing and proxy ordering. Characteristics: a single account looks normal,
+  but the **relationships** (device, address, payment, social) cluster; during testing focus on graph / linkage controls,
+  not on single-request characteristics.
 
-**成本/收益视角**：黑灰产是否值得做，取决于获利 −（账号/号码/代理/设备/人工成本 +
-被封风险）。测试报告要说明“缺失的控制让成本降到多低”，而不是只写“可重复领券”。
+**Cost/benefit view**: whether it is worth doing for the black/gray industry depends on profit − (account / number / proxy / device / labor cost +
+ban risk). The test report must state "how low the missing control pushes the cost", not just "coupons can be claimed repeatedly".
 
-## 3. 场景矩阵（细节见 `references/scenarios.md`）
+## 3. Scenario matrix (details in `references/scenarios.md`)
 
-| 组 | 典型滥用 | 优先验证 |
+| Group | Typical abuse | Verify first |
 |---|---|---|
-| 注册/登录/邀请 | 批量注册、接码、账号农场、自邀、账号接管 | 手机号/设备/支付/地址关联；验证码复用；找回/换绑状态机 |
-| 营销/权益 | 新人礼、优惠券叠加、满减凑单、积分/签到、限购/秒杀、试用 | 资格唯一性；互斥/叠加规则；取消/退款后权益回收；并发 |
-| 交易/退款 | 改价/改数量/币种、优惠分摊、回调重放、储值/礼品卡双花、拒付 | 服务端金额校验；幂等；余额/库存原子性；退款与权益一致性 |
-| 内容/评价 | 评价返利、AI 晒单、刷分/刷榜、恶意举报/投诉 | 评价与真实订单绑定；行为频控；图谱聚集；工单滥用上限 |
-| KYC/风控 | 证件/材料复用、合成身份、活体/人脸、设备农场、代理 IP | 证件唯一性；活体/材料防重放；设备/环境关联；风险分级 |
-| 团伙/变现 | 跑分/水房、返佣自邀、流量/点击农场 | 资金归集图谱；返佣归属；点击/转化异常；只读取证 |
+| Registration / login / invitation | Bulk registration, SMS receiving, account farms, self-invitation, account takeover | Phone number / device / payment / address linkage; captcha reuse; recovery / rebinding state machine |
+| Marketing / entitlements | Newcomer gifts, coupon stacking, spend-threshold order splitting, points / check-in, purchase limits / flash sales, trials | Uniqueness of eligibility; mutual exclusion / stacking rules; entitlement recovery after cancel / refund; concurrency |
+| Transaction / refund | Price / quantity / currency tampering, discount allocation, callback replay, stored value / gift card double spend, chargeback | Server-side amount validation; idempotency; balance / stock atomicity; consistency between refund and entitlement |
+| Content / review | Review cashback, AI-fabricated order posts, score / leaderboard brushing, malicious reports / complaints | Binding reviews to real orders; behavior rate limiting; graph clustering; ticket abuse caps |
+| KYC / risk control | ID document / material reuse, synthetic identities, liveness / face, device farms, proxy IPs | Uniqueness of documents; liveness / material replay protection; device / environment linkage; risk grading |
+| Gang / monetization | Money running / water rooms, cashback self-invitation, traffic / click farms | Fund aggregation graph; cashback attribution; click / conversion anomalies; read-only forensics |
 
-## 4. 测试方法（按顺序做，别一上来打并发）
+## 4. Test method (do it in order, don't start with concurrency)
 
-1. **建基线**：用测试账号 A/B 各走一遍正常流程，记录请求/响应、状态字段、金额、
-   权益余额、订单号。没有基线就没有“差异”证据。
-2. **资格与唯一性**：同一手机号/设备/支付工具/收货地址/证件，分别在 A/B 上尝试
-   领取/下单/评价/提现；看服务端是否只按 user_id 判断。
-3. **状态机**：跳过步骤、重复步骤、乱序、回退、取消后再提交；看是否出现
-   “未支付→已发货”“已退款→可再次退款”“未实名→可提现”等非法迁移。
-4. **参数与规则**：改价格/数量/折扣/币种/精度/优惠分摊/运费/地址；看服务端是否
-   重新计算。只提交测试订单，不支付真实资金。
-5. **并发/幂等**：对一次性资源（领券、积分、库存、余额、回调）做有界并发
-   （默认 ≤20），对比成功次数与最终余额；看幂等键、锁、唯一约束。
-6. **资源复用矩阵**：账号 × 设备 × 手机号 × 支付工具 × IP × 地址，逐维替换，
-   找“只校验一维”的缺口；不要实际购买资源，用平台已有测试账号/测试设备。
-7. **风控覆盖**：观察验证码、短信、限速、设备校验、人工审核在何时触发；
-   验证“触发后是否能继续/绕过”，而不是研究如何长期规避。
-8. **合成材料**：KYC/售后场景只用客户提供的合成样本或厂商沙箱，验证审核能否
-   识别复用、重放、图像篡改；不制作真实证件/人脸。
-9. **写回**：每步 `record_fact`（含负结果），确认的缺陷 `report_finding`，
-   原始请求/响应/截图 `save_evidence`。
+1. **Establish the baseline**: walk the normal flow once with test accounts A/B and record the request / response, state fields, amount,
+   entitlement balance and order number. Without a baseline there is no "difference" evidence.
+2. **Eligibility and uniqueness**: with the same phone number / device / payment instrument / shipping address / ID document, try to
+   claim / order / review / withdraw on A/B separately; see whether the server only decides by user_id.
+3. **State machine**: skip steps, repeat steps, reorder, roll back, resubmit after cancel; see whether illegal transitions appear,
+   such as "unpaid → shipped", "refunded → refundable again", "not real-named → withdrawable".
+4. **Parameters and rules**: change price / quantity / discount / currency / precision / discount allocation / shipping fee / address; see whether the server
+   recomputes. Submit test orders only, do not move real money.
+5. **Concurrency / idempotency**: run bounded concurrency against one-shot resources (coupon claim, points, stock, balance, callback)
+   (default ≤20), compare the success count with the final balance; look at idempotency keys, locks and unique constraints.
+6. **Resource reuse matrix**: account × device × phone number × payment instrument × IP × address, replace one dimension at a time and
+   find the gap that "validates only one dimension"; do not actually buy resources, use the platform's existing test accounts / test devices.
+7. **Risk-control coverage**: observe when captcha, SMS, rate limits, device checks and manual review trigger;
+   verify whether you can continue / bypass after they trigger, instead of researching how to evade in the long run.
+8. **Synthetic materials**: in KYC / after-sales scenarios use only the synthetic samples provided by the client or the vendor sandbox, and verify whether the review can
+   detect reuse, replay and image tampering; do not produce real ID documents / faces.
+9. **Write back**: `record_fact` for every step (including negative results), `report_finding` for confirmed defects,
+   `save_evidence` for the original requests / responses / screenshots.
 
-## 5. 平台工具映射
+## 5. Platform tool mapping
 
-| 目的 | 工具 |
+| Purpose | Tool |
 |---|---|
-| 双身份/多账号登录态 | `session_login`（测试账号）；`auth_request` 组装带凭据请求 |
-| 单请求验证/改参数 | `http_request`（记录流量，支持 session） |
-| 响应差异/越权对照 | `diff_responses` |
-| 批量探活/接口面 | `http_probe`、`api_contract` |
-| 有界并发 | `job_start`（脚本内限制并发/时长，测试后清理） |
-| 流量回溯 | `traffic_search`（找 baseline/proof 请求） |
-| 事实/结论 | `record_fact`（负结果也写） |
-| 漏洞上报 | `report_finding`（附 baseline/proof、影响、前置条件） |
-| 证据附件 | `save_evidence`（截图/导出样本/日志/原始响应） |
-| 知识检索/沉淀 | `kb_search` 先查打法；新打法经 `record_fact` 落库，交付时写进报告的「方法论」节 |
+| Dual identity / multi-account session state | `session_login` (test accounts); `auth_request` to assemble requests with credentials |
+| Single-request verification / parameter change | `http_request` (records traffic, supports session) |
+| Response diff / unauthorized-access comparison | `diff_responses` |
+| Batch liveness probe / interface surface | `http_probe`, `api_contract` |
+| Bounded concurrency | `job_start` (limit concurrency / duration inside the script, clean up after the test) |
+| Traffic retrospection | `traffic_search` (find the baseline / proof requests) |
+| Facts / conclusions | `record_fact` (write negative results too) |
+| Vulnerability reporting | `report_finding` (attach baseline / proof, impact, preconditions) |
+| Evidence attachments | `save_evidence` (screenshots / exported samples / logs / raw responses) |
+| Knowledge retrieval / accumulation | `kb_search` first to look up the method; new methods are stored through `record_fact` and written into the "Methodology" section of the report at delivery |
 
-## 6. 证据与报告
+## 6. Evidence and reporting
 
-每条结论至少包含：
+Each conclusion must contain at least:
 
-- **前置条件**：账号等级、地区、活动期、是否需要实名/支付工具；
-- **baseline**：正常用户的请求/响应与业务结果；
-- **proof**：复用/篡改/并发后的请求/响应与业务结果（成功次数、余额、订单状态）；
-- **影响**：可获利规模/可复制性/是否影响真实用户；
-- **修复建议**：缺的是资格唯一性、服务端重算、幂等、频控、图谱关联还是人工审核。
+- **Preconditions**: account tier, region, campaign period, whether real-name verification / a payment instrument is needed;
+- **baseline**: the request / response and business outcome of a normal user;
+- **proof**: the request / response and business outcome after reuse / tampering / concurrency (success count, balance, order status);
+- **Impact**: size of the profit that can be made / replicability / whether real users are affected;
+- **Remediation advice**: what is missing — uniqueness of eligibility, server-side recomputation, idempotency, rate limiting, graph linkage or manual review.
 
-**严重级别**：能直接造成资金/权益损失且可批量复制 → high/critical；
-需要额外条件（真实支付工具、内部权限、人工审核绕过）→ medium；
-仅前端展示/单账号一次性 → low 或只写 fact。
+**Severity**: direct fund / entitlement loss that can be replicated in bulk → high / critical;
+extra conditions required (a real payment instrument, internal permissions, bypassing manual review) → medium;
+frontend display only / one-off for a single account → low, or record a fact only.
 
-## 7. 常见误报
+## 7. Common false positives
 
-- 前端显示了优惠/改价，但服务端下单时重新计算 → 不是漏洞；
-- 单账号能领多次，但活动规则本来就允许（看规则/公告）；
-- 并发成功但最终余额被冲正/风控回滚 → 记录“有拦截”，不是“可套利”；
-- 人工审核会拦住批量提现 → 影响降级，写清审核条件；
-- 同 IP/同设备不等于同一人（NAT、家庭共享、公司网络）；
-- 第三方支付/KYC 厂商拦截，不代表平台自身控制有效，也不代表无效——写清责任边界。
+- The frontend shows a discount / changed price, but the server recomputes when the order is placed → not a vulnerability;
+- A single account can claim multiple times, but the campaign rules always allowed it (check the rules / announcement);
+- Concurrency succeeded but the final balance was reversed / rolled back by risk control → record "there is a block", not "arbitrage is possible";
+- Manual review will stop bulk withdrawals → downgrade the impact and state the review conditions clearly;
+- Same IP / same device does not mean the same person (NAT, shared household, company network);
+- A third-party payment / KYC vendor blocked it — this neither proves that the platform's own controls are effective nor that they are not; state the responsibility boundary.
 
-## 8. 参考文件（按需打开）
+## 8. Reference files (open as needed)
 
-| 文件 | 内容 |
+| File | Contents |
 |---|---|
-| `references/scenarios.md` | 六组场景的逐项测试清单、判据、证据与误报 |
-| `references/ecosystem.md` | 黑灰产角色/资源/商品化/变现与 2025–2026 趋势 |
-| `references/signals.md` | 防守侧风险信号与控制点，和测试项一一映射 |
-| `references/evidence.md` | 证据规范、报告措辞、影响定级 |
-| `references/sources.md` | 调研来源、许可证/使用方式、可借鉴点 |
+| `references/scenarios.md` | Item-by-item test checklist, criteria, evidence and false positives for the six scenario groups |
+| `references/ecosystem.md` | Black/gray roles / resources / commoditization / monetization and 2025–2026 trends |
+| `references/signals.md` | Defensive risk signals and control points, mapped one to one onto the test items |
+| `references/evidence.md` | Evidence rules, report wording, impact grading |
+| `references/sources.md` | Research sources, licenses / usage, points worth borrowing |

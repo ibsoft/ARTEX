@@ -1,44 +1,44 @@
-# 蜜罐 / 异常服务识别
+# Honeypot / abnormal service identification
 
-## 1. 行为信号
+## 1. Behaviour signals
 
-| 信号 | 观察 | 含义 |
+| Signal | Observation | Meaning |
 |---|---|---|
-| 过于顺利 | 默认口令一次成功、目录/数据库暴露完整、无任何权限边界 | 可能是蜜罐/演示环境 |
-| banner 不一致 | `nmap -sV` 与手工 `nc` 版本不同；HTTP Server 与实际框架不符 | 端口复用/代理/伪造 |
-| 响应模板化 | 不同路径/参数返回同一 body/长度/时间 | 静态仿真 |
-| 服务组合异常 | 一台主机同时开 21/22/23/25/80/443/445/3306/3389/6379 且都“可登录” | 蜜罐常见 |
-| 文件系统异常 | 共享里有大量 `passwords.txt`、`credentials.csv`、`flag`、`secret` | 诱饵 |
-| 命令执行受限 | `id` 固定返回、`whoami` 与主机名矛盾、命令无副作用 | 仿真 shell |
-| 网络异常 | 延迟恒定、TTL/路由异常、反向 DNS 指向云厂商 | 代理/容器 |
-| 账号异常 | 新账号权限过高、用户列表整齐、描述字段含口令 | 诱饵账号 |
+| Too smooth | the default password works on the first try, the directory/database is fully exposed, there is no permission boundary at all | possibly a honeypot/demo environment |
+| Inconsistent banner | `nmap -sV` and a manual `nc` report different versions; the HTTP Server does not match the real framework | port reuse/proxy/forgery |
+| Templated responses | different paths/parameters return the same body/length/time | static simulation |
+| Abnormal service combination | one host opens 21/22/23/25/80/443/445/3306/3389/6379 at the same time and all of them are "loggable" | common in honeypots |
+| Abnormal filesystem | the share contains a lot of `passwords.txt`, `credentials.csv`, `flag`, `secret` | bait |
+| Restricted command execution | `id` always returns the same value, `whoami` contradicts the hostname, commands have no side effects | simulated shell |
+| Abnormal network | constant latency, abnormal TTL/routing, reverse DNS pointing to a cloud vendor | proxy/container |
+| Abnormal accounts | new accounts with excessive permissions, a too-neat user list, password in the description field | bait accounts |
 
-## 2. 低成本验证
+## 2. Low-cost verification
 
 ```bash
-# 多次请求看响应是否完全一致
+# Send several requests and see whether the responses are exactly identical
 for i in 1 2 3; do curl -sk -o /dev/null -w '%{http_code} %{size_download} %{time_total}\n' https://<host>/; done
 
-# 版本与 banner 对照
+# Compare the version with the banner
 nmap -Pn -sV -p<port> <host>
 nc -nv <host> <port> </dev/null
 
-# 共享诱饵
+# Share bait
 smbclient //<host>/<share> -N -c 'ls'
 
-# 命令副作用
-# 在授权测试环境执行两次 `id`/`hostname`，看输出/主机名/文件是否变化
+# Command side effects
+# In an authorized test environment run `id`/`hostname` twice and see whether the output/hostname/files change
 ```
 
-## 3. 判定
+## 3. Verdict
 
-- 多个信号同时出现（过于顺利 + 模板化 + 诱饵文件）→ 优先按仿真环境处理，
-  记录证据，不把诱饵数据当真实泄露。
-- 单一信号不足以判定；先换路径/换协议/换身份复测。
-- 蜜罐也可能有真实漏洞；结论写“疑似仿真环境 + 依据”，不要直接报高危数据泄露。
+- Several signals appear at the same time (too smooth + templated + bait files) → treat it as a simulated environment first,
+  record the evidence, do not treat the bait data as a real leak.
+- A single signal is not enough to decide; first re-test with a different path/protocol/identity.
+- A honeypot may also have real vulnerabilities; write the conclusion as "suspected simulated environment + basis", do not report a high-severity data leak directly.
 
-## 4. 记录
+## 4. Recording
 
-- 信号类型、原始响应、时间、复测结果；
-- 与正常服务的差异（banner/长度/时间/文件列表）；
-- 若确认是仿真环境，把资产标记为 `honeypot`/`lab`，后续意图降权。
+- signal type, raw response, time, re-test result;
+- differences from a normal service (banner/length/time/file list);
+- if a simulated environment is confirmed, mark the asset as `honeypot`/`lab` and down-weight the later intent.
