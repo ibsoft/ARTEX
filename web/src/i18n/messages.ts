@@ -1,18 +1,34 @@
 import { annualReportMessages } from "./annual-report-messages";
+import { annualReportMessagesGr } from "./annual-report-messages.gr";
 import { chatUIMessages } from "./chat-ui-messages";
+import { chatUIMessagesGr } from "./chat-ui-messages.gr";
 import { errorMessages } from "./error-messages";
+import { errorMessagesGr } from "./error-messages.gr";
 import { findingMessages } from "./finding-messages";
+import { findingMessagesGr } from "./finding-messages.gr";
 import { inlineEditorMessages } from "./inline-editor-messages";
+import { inlineEditorMessagesGr } from "./inline-editor-messages.gr";
+import { greekMessages, greekStatuses } from "./messages.gr";
 import { notifyMessages } from "./notify-messages";
+import { notifyMessagesGr } from "./notify-messages.gr";
 import { overviewMessages } from "./overview-messages";
+import { overviewMessagesGr } from "./overview-messages.gr";
 import { scheduleMessages } from "./schedule-messages";
+import { scheduleMessagesGr } from "./schedule-messages.gr";
 import screenCatalog from "./screen-catalog.json";
+import { screenCatalogGr } from "./screen-catalog.gr";
 import { settingsMessages } from "./settings-messages";
+import { settingsMessagesGr } from "./settings-messages.gr";
 import { settingsRuntimeMessages } from "./settings-runtime-messages";
+import { settingsRuntimeMessagesGr } from "./settings-runtime-messages.gr";
 import { taskMessages } from "./task-messages";
+import { taskMessagesGr } from "./task-messages.gr";
 import { termsMessages } from "./terms";
+import { termsMessagesGr } from "./terms.gr";
 
-// Every product message is authored in English only.
+// The English catalog is the source of truth: every message is authored here
+// and every Greek overlay only replaces the keys it provides. A key that has
+// no Greek translation falls back to the English string.
 export const messages: Record<string, string> = {
   ...(screenCatalog as unknown as Record<string, string>),
   ...termsMessages,
@@ -305,12 +321,45 @@ const statuses: Record<string, readonly (readonly [string, string])[]> = {
   ],
 };
 
+// A key whose Greek value is still empty falls back to the English string, so
+// an incomplete overlay degrades to English instead of showing a blank label.
+function translated(source: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(source).filter(([, value]) => value.trim() !== ""));
+}
+
+// The Greek catalog is an overlay: it starts from the English messages and is
+// then patched with the Greek translations.
+const greek: Record<string, string> = {
+  ...messages,
+  ...translated(screenCatalogGr),
+  ...translated(termsMessagesGr),
+  ...translated(annualReportMessagesGr),
+  ...translated(taskMessagesGr),
+  ...translated(notifyMessagesGr),
+  ...translated(findingMessagesGr),
+  ...translated(inlineEditorMessagesGr),
+  ...translated(scheduleMessagesGr),
+  ...translated(chatUIMessagesGr),
+  ...translated(errorMessagesGr),
+  ...translated(overviewMessagesGr),
+  ...translated(settingsMessagesGr),
+  ...translated(settingsRuntimeMessagesGr),
+  ...translated(greekMessages),
+};
+
 export const resources = {
   en: { translation: { ...messages } },
+  gr: { translation: greek },
 };
 
 for (const [domain, entries] of Object.entries(statuses)) {
   for (const [value, en] of entries) {
     resources.en.translation[`status.${domain}.${value}`] = en;
+  }
+}
+
+for (const [domain, entries] of Object.entries(greekStatuses)) {
+  for (const [value, gr] of entries) {
+    resources.gr.translation[`status.${domain}.${value}`] = gr;
   }
 }

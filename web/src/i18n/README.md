@@ -1,13 +1,28 @@
-# Localization: English-only console
+# Localization: English and Greek console
 
-The console ships in **English only**. It still uses `i18next` + `react-i18next`
-so that message keys stay stable, the Next.js static export keeps working, and
-the existing URLs are unchanged. The Go service keeps serving the same static
-bundle.
+The console ships in **English and Greek**. English is the default; the visitor
+switches to Greek with the language selector in the top bar (and on the sign-in
+screen). The message keys stay stable, the Next.js static export keeps working
+and the existing URLs are unchanged. The Go service keeps serving the same
+static bundle.
 
 Scope: the interface, non-AI system copy, built-in display text, exported
 fixed text and notifications. AI output and the prompts sent to the model are
 **not** rewritten by the UI layer.
+
+## Locales
+
+- `config.ts` owns the locale list: `DEFAULT_LOCALE = "en"` and
+  `SUPPORTED_LOCALES = ["en", "gr"]`.
+- `resolveLocale()` accepts the stored value and the browser locales. Both the
+  internal key `gr` and the standard `el` (for example `el-GR`) select Greek.
+- `HTML_LANG` maps the internal key to the BCP 47 tag of the document, so the
+  Greek interface sets `<html lang="el">`.
+- The choice is stored in `localStorage` under `artex_insbhrs_locale` by the
+  i18n provider, which also keeps the document title and description in sync.
+- The provider applies the stored locale **after** hydration, so the prerendered
+  HTML stays English and valid for the crawlers. A visitor without a stored
+  preference gets the browser locale.
 
 ## What is in place
 
@@ -39,8 +54,8 @@ fixed text and notifications. AI output and the prompts sent to the model are
 
 ## Message catalog
 
-`messages.ts` (and the split modules next to it) holds every product message
-as a plain English string:
+The English catalogs (`messages.ts` and the split modules next to it) hold
+every product message as a plain English string:
 
 ```ts
 export const messages: Record<string, string> = {
@@ -53,17 +68,31 @@ export const messages: Record<string, string> = {
 keys. `statuses` in `messages.ts` holds the status vocabulary per domain and
 is merged into the same flat namespace as `status.<domain>.<value>`.
 
-`resources` exposes the single `en` bundle, so `i18n.t(key)` resolves against
-English everywhere.
+The Greek catalogs are **overlays**: every file next to an English catalog has
+a `.gr` twin (`messages.gr.ts`, `task-messages.gr.ts`,
+`screen-catalog.gr.json`, …). An overlay only replaces the keys it provides;
+a key whose Greek value is empty falls back to the English string, so a
+partial translation degrades to English instead of showing a blank label.
+
+`resources` exposes the `en` and `gr` bundles:
+
+```ts
+export const resources = {
+  en: { translation: { ...messages } },
+  gr: { translation: greek },
+};
+```
+
+`screen-catalog.gr.json` mirrors `screen-catalog.json` key for key.
 
 ## Reading translations in components
 
-- `useUITranslation()` returns `ui` (follows the render) and `liveUI` (stable
-  identity, for polling and request callbacks).
+- `useUITranslation()` returns `ui` (follows the render), `liveUI` (stable
+  identity, for polling and request callbacks) and the active `locale`.
 - `useLiveTranslation()` returns the reactive `t` from `react-i18next` plus a
   stable `liveT` bound to the instance.
-- `useDateLocale()` returns the `en-US` date-fns locale and the `MMM d, yyyy`
-  pattern.
+- `useDateLocale()` returns the `en-US` or `el` date-fns locale and the
+  matching `MMM d, yyyy` / `d MMM yyyy` pattern.
 
 ## Conventions for future work
 
@@ -71,6 +100,8 @@ English everywhere.
   stable key and an English value. Derive navigation, status and option
   labels through `t` inside the component instead of caching translations at
   module level.
+- Add the Greek value to the matching `.gr` overlay. Keep the placeholders
+  (`{{count}}`, `{{v0}}`, …) and the `_one`/`_other` plural suffixes intact.
 - Keep object IDs, enums, API fields, tool keys, the DSL and mention kinds
   stable. User names, remarks, custom templates, historical reports, request
   and response bodies and raw command output stay verbatim.
@@ -101,11 +132,14 @@ In the repository root:
 go test ./server -run 'TestBasicAuth|TestEgress|TestChatMention|TestValidatePassword|TestProductError|TestPasswordValidationCodes' -count=1
 ```
 
-`i18n.test.cjs` covers the catalog itself, the English-only instance, the
+`i18n.test.cjs` covers the catalog itself, the English and Greek bundles, the
 fallback behaviour of unknown error codes, the settings search, the plural
 forms and the fixed-text boundaries. `screen-pages.test.cjs` renders every
 main page and the task detail tabs, and asserts that the migrated pages
 reference existing keys and contain no hardcoded non-English display text.
+
+The translation coverage of the Greek overlays is reported by
+`python3 .tools/gr_coverage.py` from the repository root.
 
 Browser automation is not available in this environment, so actual clicking,
 dialog opening, narrow-screen layout and cross-tab preferences have not been

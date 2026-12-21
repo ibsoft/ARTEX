@@ -303,10 +303,13 @@ test("scope errors, source labels and Repeater defaults translate only at UI bou
   assert.equal(taskAssetSourceLabel("future-source", ui), "future-source");
 });
 
-test("every fixed UI key resolves and English resources contain no untranslated Chinese", () => {
+test("every fixed UI key resolves and neither catalog contains untranslated Chinese", () => {
   const { resources } = load(base + "/src/i18n/messages.ts");
   const catalog = require("./screen-catalog.json");
   for (const [key, text] of Object.entries(catalog)) assert.doesNotMatch(text, /[\p{Script=Han}]/u, key);
+  for (const [key, text] of Object.entries(resources.gr.translation)) {
+    assert.doesNotMatch(text, /[\p{Script=Han}]/u, key);
+  }
   for (const dir of ["app", "components"])
     for (const relative of fs.readdirSync(base + "/src/" + dir, { recursive: true })) {
       if (!relative.endsWith(".tsx")) continue;

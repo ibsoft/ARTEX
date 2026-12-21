@@ -8,8 +8,8 @@ export type UITranslate = (key: string, values?: Record<string, unknown>) => str
 
 // ui follows the render locale; liveUI stays stable for polling and event callbacks.
 export function useUITranslation() {
-  const { t, liveT, i18n } = useLiveTranslation();
+  const { t, liveT, i18n, locale } = useLiveTranslation();
   const ui: UITranslate = useCallback((key, values) => String(t(key, values ?? {})), [t]);
   const liveUI: UITranslate = useCallback((key, values) => String(liveT(key, values ?? {})), [liveT]);
-  return { ui, liveUI, i18n };
+  return { ui, liveUI, i18n, locale };
 }
