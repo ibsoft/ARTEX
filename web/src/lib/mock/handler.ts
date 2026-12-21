@@ -2668,6 +2668,46 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path.startsWith("/settings/proxy-pool/") && m === "POST")
     return { ok: true, active_id: path.split("/").at(-1), active_proxy: "" };
   if (path === "/settings/python/detect") return { python_interpreter: "/usr/bin/python3" };
+  if (path === "/proxy/routes" && m === "GET")
+    return {
+      global_proxy: D.settings.global_proxy ?? "",
+      routes: [],
+      containers: [
+        {
+          scope: "session",
+          owner_id: "conv-6",
+          container_name: "artex-insbhrs-sbx-session-conv-6",
+          state: "running",
+          ip: "172.30.0.3",
+          mode: "inherit",
+          effective_proxy: "direct",
+        },
+        {
+          scope: "task",
+          owner_id: "t-acme-web",
+          container_name: "artex-insbhrs-sbx-task-t-acme-web",
+          state: "inactive",
+          ip: "172.30.0.9",
+          mode: "pool",
+          proxy_pool_id: "",
+          effective_proxy: "direct (Global)",
+        },
+      ],
+      gateway: {
+        connected: true,
+        embedded: false,
+        udp_policy: "block_on_proxy",
+        dns_upstream: "",
+        store_error_traffic: false,
+      },
+    };
+  if (path === "/proxy/blacklist" && m === "GET")
+    return {
+      rules: D.egressBlacklistRules ?? [],
+      synced_rules: D.egressBlacklistSyncedRules ?? [],
+      sync_asset_intercept: true,
+      events: D.egressBlacklistEvents ?? [],
+    };
   if (path === "/chat")
     return { reply: "(demo) I injected that suggestion as a high-priority intent; the work agent will run it soon.", mode: "hint" };
   if (path === "/gc") return { removed: 0 };

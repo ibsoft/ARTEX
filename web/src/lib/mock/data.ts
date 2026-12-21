@@ -14,6 +14,8 @@ import type {
   ConvTokenSummary,
   DailyTokenBucket,
   Edge,
+  EgressBlacklistRule,
+  EgressBlockEvent,
   Finding,
   FindingAsset,
   InterceptApprovalRow,
@@ -4283,3 +4285,89 @@ export function llmRecordDetail(id: number, records = llmRecords) {
     ].join("\n"),
   };
 }
+
+// The egress blacklist of the Proxy & Egress page.
+export const egressBlacklistRules: EgressBlacklistRule[] = [
+  {
+    id: "bl-internal",
+    enabled: true,
+    kind: "suffix",
+    pattern: ".internal",
+    note: "Internal domains never leave the network",
+    source: "custom",
+    created_at: "2026-11-02T08:12:00Z",
+  },
+  {
+    id: "bl-metadata",
+    enabled: true,
+    kind: "ip",
+    pattern: "169.254.169.254",
+    port: 80,
+    note: "Cloud metadata service",
+    source: "custom",
+    created_at: "2026-11-02T08:14:00Z",
+  },
+  {
+    id: "bl-loopback",
+    enabled: false,
+    kind: "cidr",
+    pattern: "127.0.0.0/8",
+    note: "Disabled during the lab tests",
+    source: "custom",
+    created_at: "2026-11-02T08:16:00Z",
+  },
+];
+
+export const egressBlacklistSyncedRules: EgressBlacklistRule[] = [
+  {
+    id: "bl-asset-1",
+    enabled: true,
+    kind: "domain",
+    pattern: "admin.acme.com",
+    note: "From the asset intercept rules",
+    source: "asset_intercept",
+    created_at: "2026-11-05T10:02:00Z",
+  },
+  {
+    id: "bl-asset-2",
+    enabled: true,
+    kind: "domain",
+    pattern: "jenkins.acme.com",
+    note: "From the asset intercept rules",
+    source: "asset_intercept",
+    created_at: "2026-11-05T10:03:00Z",
+  },
+];
+
+export const egressBlacklistEvents: EgressBlockEvent[] = [
+  {
+    at: "2026-11-08T14:22:10Z",
+    host: "169.254.169.254",
+    port: "80",
+    method: "GET",
+    url: "/latest/meta-data/",
+    src_ip: "172.30.0.7",
+    scope: "task",
+    owner_id: "t-acme-web",
+    reason: "Blocked by the egress blacklist",
+    rule_kind: "ip",
+    rule_id: "bl-metadata",
+    pattern: "169.254.169.254",
+    source: "custom",
+  },
+  {
+    at: "2026-11-08T15:41:53Z",
+    host: "jenkins.acme.com",
+    port: "8080",
+    method: "GET",
+    url: "/script",
+    src_ip: "172.30.0.5",
+    scope: "task",
+    owner_id: "t-acme-api",
+    reason: "Blocked by the asset intercept rules",
+    rule_kind: "domain",
+    rule_id: "bl-asset-2",
+    pattern: "jenkins.acme.com",
+    source: "asset_intercept",
+  },
+];

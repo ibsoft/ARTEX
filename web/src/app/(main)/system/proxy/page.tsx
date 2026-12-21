@@ -128,8 +128,28 @@ export default function ProxyEgressPage() {
         api.proxyRoutes().catch(() => null),
       ]);
       applySettings(s);
-      setBlacklist(bl);
-      if (rt) setRoutesState(rt);
+      // A partial response must not leave the lists undefined: the page reads
+      // them directly.
+      setBlacklist({
+        rules: bl.rules ?? [],
+        synced_rules: bl.synced_rules ?? [],
+        sync_asset_intercept: Boolean(bl.sync_asset_intercept),
+        events: bl.events ?? [],
+      });
+      if (rt) {
+        // The routes state is read directly by the container routes table, so
+        // a partial response must not leave its lists undefined.
+        setRoutesState({
+          global_proxy: rt.global_proxy ?? "",
+          routes: rt.routes ?? [],
+          containers: rt.containers ?? [],
+          gateway: rt.gateway ?? {
+            connected: false,
+            embedded: false,
+            udp_policy: "block_on_proxy",
+          },
+        });
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
