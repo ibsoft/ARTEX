@@ -5,6 +5,9 @@ const vm = require("node:vm");
 const test = require("node:test");
 const ts = require("typescript");
 
+// The sandbox navigator, so the locale detection can be exercised.
+let sandboxNavigator;
+
 function loadSource(file, cache = new Map()) {
   const filename = path.resolve(__dirname, file);
   if (filename.endsWith(".json")) return { default: JSON.parse(fs.readFileSync(filename, "utf8")) };
@@ -19,6 +22,9 @@ function loadSource(file, cache = new Map()) {
     {
       exports,
       Error,
+      get navigator() {
+        return sandboxNavigator;
+      },
       require: (id) =>
         id.startsWith("@/")
           ? loadSource(path.resolve(__dirname, "..", `${id.slice(2)}.ts`), cache)
@@ -83,9 +89,36 @@ test("the console is English by default with Greek as the second locale", () => 
 
 test("the stored locale value resolves to a supported locale", () => {
   const config = loadSource("config.ts");
-  for (const value of ["gr", "gr-GR", "GR"]) assert.equal(config.resolveLocale(value), "gr");
-  for (const value of [undefined, null, "", "en", "fr", "corrupted"]) {
+  for (const value of ["gr", "gr-GR", "GR", "el", "el-GR"]) assert.equal(config.resolveLocale(value), "gr");
+  for (const value of [undefined, null, "", "en", "en-GB", "fr", "corrupted"]) {
     assert.equal(config.resolveLocale(value), "en");
+  }
+});
+
+test("the document language uses the standard BCP 47 tag of the locale", () => {
+  const config = loadSource("config.ts");
+  assert.equal(config.HTML_LANG.en, "en");
+  // The internal key is "gr" but the document language is the standard "el".
+  assert.equal(config.HTML_LANG.gr, "el");
+});
+
+test("the browser locale is detected only for Greek", () => {
+  const config = loadSource("config.ts");
+  const original = sandboxNavigator;
+  try {
+    const withLanguages = (languages) => {
+      sandboxNavigator = { languages, language: languages[0] };
+    };
+    withLanguages(["el-GR", "en-US"]);
+    assert.equal(config.detectLocale(), "gr");
+    withLanguages(["gr-GR", "en-US"]);
+    assert.equal(config.detectLocale(), "gr");
+    withLanguages(["en-GB", "en-US"]);
+    assert.equal(config.detectLocale(), "en");
+    withLanguages(["fr-FR"]);
+    assert.equal(config.detectLocale(), "en");
+  } finally {
+    sandboxNavigator = original;
   }
 });
 

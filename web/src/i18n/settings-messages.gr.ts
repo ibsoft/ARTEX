@@ -491,7 +491,7 @@ export const settingsMessagesGr = {
   "settings.category.preferencesHint": "Αναζήτηση στον web και συντομεύσεις", // Web search and shortcuts
   "settings.searchCount": "{{count}} αποτελέσματα", // {{count}} matched
   "settings.searchNoResults": "Δεν βρέθηκαν ρυθμίσεις που ταιριάζουν", // No matching settings found
-  "settings.searchNoResultsHint": "Δοκιμάστε λέξεις-κλειδιά όπως sandbox, proxy, screenshot, workers ή MCP.", // Try keywords such as sandbox, proxy, screenshot, workers, or MCP.
+  "settings.searchNoResultsHint": "Δοκιμάστε λέξεις-κλειδιά όπως sandbox, proxy, στιγμιότυπα, workers ή MCP.", // Try keywords such as sandbox, proxy, screenshot, workers, or MCP.
   "settings.status.on": "Ενεργό", // On
   "settings.status.off": "Ανεργό", // Off
   "settings.overview.capture": "Καταγραφή", // Capture
