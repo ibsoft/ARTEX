@@ -141,7 +141,7 @@ git rev-parse --is-inside-work-tree >/dev/null || die "Not a Git checkout: $REPO
 for f in install.sh docker-compose.yml Dockerfile Dockerfile.gateway Dockerfile.sandbox go.mod web/package-lock.json; do
   [[ -f $f ]] || die "Required file not found: $f"
 done
-if ! git diff --quiet HEAD -- Dockerfile Dockerfile.gateway Dockerfile.sandbox go.mod go.sum web cmd server skills; then
+if ! git diff --quiet HEAD -- Dockerfile Dockerfile.gateway Dockerfile.sandbox go.mod go.sum web cmd server scripts skills; then
   die "Uncommitted build-source changes found. Commit intended changes before building."
 fi
 info "Building committed revision $(git rev-parse --short HEAD)"
