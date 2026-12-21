@@ -139,7 +139,9 @@ main page and the task detail tabs, and asserts that the migrated pages
 reference existing keys and contain no hardcoded non-English display text.
 
 The translation coverage of the Greek overlays is reported by
-`python3 .tools/gr_coverage.py` from the repository root.
+`python3 scripts/i18n-catalog.py` from the repository root; the `--check` flag
+also fails when a key is missing a translation, when a placeholder was lost or
+when a Chinese character slipped into the Greek catalog.
 
 Browser automation is not available in this environment, so actual clicking,
 dialog opening, narrow-screen layout and cross-tab preferences have not been
