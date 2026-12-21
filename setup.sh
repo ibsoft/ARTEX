@@ -145,7 +145,7 @@ if ! git diff --quiet HEAD -- Dockerfile Dockerfile.gateway Dockerfile.sandbox g
   die "Uncommitted build-source changes found. Commit intended changes before building."
 fi
 info "Building committed revision $(git rev-parse --short HEAD)"
-LOG_DIR=$(mktemp -d "$HOME/artex-build-logs.XXXXXXXX")
+LOG_DIR=$(mktemp -d "$HOME/artex-insbhrs-build-logs.XXXXXXXX")
 chmod 700 "$LOG_DIR"
 WORK=$(mktemp -d)
 # The isolated context contains only Git-tracked files and freshly built
