@@ -358,7 +358,7 @@ CGO_ENABLED=0 go build -tags embedui -o artex-insbhrs ./cmd/artex-insbhrs
 
 With `ARTEX_INSBHRS_SANDBOX_MODE=local` the tools run directly on the host instead of inside a sandbox container. That’s convenient, but it removes the isolation boundary — use it only on a disposable machine.
 
-For a complete no-Docker walkthrough on Kali/Linux (native PostgreSQL, Go/Node prerequisites, host tooling, verification and troubleshooting), see [LOCAL_INSTALL.md](LOCAL_INSTALL.md).
+For a complete no-Docker walkthrough on Kali/Linux (native PostgreSQL, Go/Node prerequisites, host tooling, verification and troubleshooting), see [docs/LOCAL_INSTALL.md](docs/LOCAL_INSTALL.md).
 
 ### 3.6 Windows
 
