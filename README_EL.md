@@ -477,6 +477,97 @@ go test ./...           # ολόκληρο test suite
 
 Το `go test ./server/...` χρειάζεται έναν προσβάσιμο PostgreSQL· χωρίς `ARTEX_INSBHRS_PG_DSN` αυτά τα test αποτυγχάνουν με `no database configuration found` — πρόκειται για περιορισμό του περιβάλλοντος, όχι για σφάλμα κώδικα.
 
+### 4.5 Η εικόνα του sandbox και το toolchain της
+
+Η εικόνα του sandbox των workers (`Dockerfile.sandbox`) περιέχει το toolchain που καλούν τα skills με το όνομά τους, ώστε ο πράκτορας να μπορεί να εκτελέσει την τεκμηριωμένη εντολή αντί να διαπιστώνει ότι λείπει το binary.
+
+```bash
+docker build -f Dockerfile.sandbox -t ibsoft/artex-insbhrs-sandbox:latest .
+```
+
+| Αρχείο | Τι κάνει |
+| --- | --- |
+| `Dockerfile.sandbox` | Η εικόνα: τα βασικά πακέτα, οι εξαρτήσεις pip και gem, ο browser και το toolchain |
+| `scripts/sandbox-toolchain.sh` | Εγκαθιστά και κλειδώνει τα release binaries, τα Go εργαλεία και τα εργαλεία από source tree· γράφει τις επιλυμένες εκδόσεις στο `/opt/artex-tools/VERSIONS.txt` |
+| `scripts/verify-sandbox-tools.sh` | Εκτελεί κάθε εργαλείο μέσα στην εικόνα και αναφέρει αυτά που λείπουν |
+
+Μέσα στην εικόνα:
+
+| Διαδρομή | Περιεχόμενο |
+| --- | --- |
+| `/opt/artex-tools/VERSIONS.txt` | Η επιλυμένη έκδοση κάθε εγκατεστημένου εργαλείου |
+| `/opt/artex-tools/MISSING.txt` | Τα εργαλεία που δεν εγκαταστάθηκαν (κενό όταν όλα πέτυχαν) |
+| `/opt/artex-tools/UNAVAILABLE.txt` | Τα εργαλεία που δεν μπορούν να αποκτηθούν από έναν build host, με τον λόγο |
+| `/opt/artex-tools/SKILLS.txt` | Η έκδοση του skill set που επαληθεύτηκε το toolchain |
+| `/opt/nuclei-templates` | Το προσαρμοσμένο offline σύνολο templates του nuclei (`NUCLEI_TEMPLATES_DIR`) |
+
+Ένα download που αποτυγχάνει δεν σπάει το build: το εργαλείο καταγράφεται στο `MISSING.txt` και το build συνεχίζεται.
+
+| Build argument / μεταβλητή | Προεπιλογή | Περιγραφή |
+| --- | --- | --- |
+| `SANDBOX_TOOLCHAIN_STRICT` | `0` | Με `1` ένα εργαλείο που λείπει κάνει το build να αποτύχει |
+| `SANDBOX_TOOLCHAIN_GHIDRA` | `0` | Με `1` μπαίνει στην εικόνα ο headless αναλυτής Ghidra (περίπου 400 MB) |
+
+#### Πώς προστίθεται ένα εργαλείο
+
+1. Προσθέστε το κλειδωμένο release asset στο `RELEASE_TOOLS` του `scripts/sandbox-toolchain.sh`. Η μορφή είναι `repo|tag|asset|binary`:
+
+   ```bash
+   owner/repo|v1.2.3|asset_linux_amd64.zip|binary-name
+   ```
+
+   Ένα Go εργαλείο που δεν δημοσιεύει release binary μπαίνει στο `GO_TOOLS` ως `module@version|binary-name`· ένα εργαλείο που έρχεται από source tree εγκαθίσταται στο μπλοκ κάτω από `# --- the tools that are installed from a source tree ---`. Σε κάθε περίπτωση το binary πρέπει να καταλήξει στο `/usr/local/bin`, γιατί αυτό είναι το `PATH` του μη-root χρήστη του sandbox.
+2. Προσθέστε το εργαλείο και τον έλεγχό του στο `scripts/verify-sandbox-tools.sh`. Ο έλεγχος είναι η παράμετρος με την οποία το εργαλείο εκτυπώνει την έκδοσή του:
+
+   ```bash
+   binary-name|--version
+   ```
+
+3. Χτίστε ξανά την εικόνα και τρέξτε τον έλεγχο:
+
+   ```bash
+   docker build -f Dockerfile.sandbox -t artex-sandbox:check .
+   docker run --rm -v "$PWD/scripts/verify-sandbox-tools.sh:/verify.sh:ro" \
+     artex-sandbox:check bash /verify.sh
+   ```
+
+4. Καλέστε το εργαλείο με το ίδιο όνομα στο skill που το χρησιμοποιεί, ώστε ο πράκτορας να μην χρειάζεται να μαντέψει το όνομα του binary.
+
+### 4.6 Το σχήμα των release και των tag
+
+| Όνομα | Σχήμα | Παράδειγμα | Σκοπός |
+| --- | --- | --- | --- |
+| Release tag | `v0.3.x` | `v0.3.44` | Ένα δημοσιευμένο release. Τα αρχεία και οι τρεις εικόνες φέρουν αυτό το tag. |
+| Branch ανάπτυξης | `v_3.0.x` | `v_3.0.52` | Η γραμμή από την οποία κόβεται το επόμενο release. |
+
+Τα αρχεία του release ονομάζονται `artex-insbhrs-<version>-<os>-<arch>.zip` — **χωρίς** το `v` του tag (`artex-insbhrs-0.3.44-linux-amd64.zip`). Οι τρεις εικόνες είναι `ibsoft/artex-insbhrs`, `ibsoft/artex-insbhrs-gateway` και `ibsoft/artex-insbhrs-sandbox`, με tag το release (`v0.3.44`).
+
+```bash
+# 1. Η καταχώρηση στο changelog: νοημέτο "## [0.3.44] - <ημερομηνία>" στο CHANGELOG.md
+
+# 2. Το commit και το tag
+git commit -am "release: v0.3.44"
+git tag -a v0.3.44 -m "v0.3.44"
+git push origin v_3.0.52 v0.3.44
+
+# 3. Τα αρχεία και το checksum (η έκδοση προέρχεται από το tag)
+ARTEX_INSBHRS_BUILD_VERSION=0.3.44 ./build.sh --release
+#    → dist/artex-insbhrs-0.3.44-<os>-<arch>.zip και dist/SHA256SUMS
+
+# 4. Οι τρεις εικόνες
+docker build -t ibsoft/artex-insbhrs:v0.3.44 .
+docker build -f Dockerfile.gateway -t ibsoft/artex-insbhrs-gateway:v0.3.44 .
+docker build -f Dockerfile.sandbox -t ibsoft/artex-insbhrs-sandbox:v0.3.44 .
+docker push ibsoft/artex-insbhrs:v0.3.44
+docker push ibsoft/artex-insbhrs-gateway:v0.3.44
+docker push ibsoft/artex-insbhrs-sandbox:v0.3.44
+
+# 5. Τα assets του release
+gh release create v0.3.44 dist/artex-insbhrs-0.3.44-*.zip dist/SHA256SUMS
+```
+
+> Η ενημέρωση μέσα στην εφαρμογή αναζητά το asset με το όνομα `artex-insbhrs-<version>-<os>-<arch>.zip`, και το αρχείο του release πρέπει να περιέχει τον κατάλογο `skills/` — η εικόνα του sandbox δεν αρκεί από μόνη της.
+
 ---
 
 ## 5. Διαμόρφωση
@@ -881,7 +972,16 @@ cd web && npm run build:static      # το production static export
 | `internal/` | Το sandbox, ο docker proxy, ο tool guard και τα web fetch helpers |
 | `web/` | Η κονσόλα Next.js |
 | `skills/` | Τα bundled skills, ένας κατάλογος ανά skill με ένα `SKILL.md` |
-| `scripts/` | Τα βοηθητικά script της ανάπτυξης που χρησιμοποιούνται από `install.sh` και `update.sh` |
+| `scripts/` | Τα βοηθητικά script της ανάπτυξης που χρησιμοποιούνται από `install.sh` και `update.sh`, καθώς και το toolchain του sandbox (`sandbox-toolchain.sh`, `verify-sandbox-tools.sh`) |
+
+### 12.4 Τα skills
+
+Ο κατάλογος `skills/` περιέχει τα bundled skills, έναν κατάλογο ανά skill, με ένα `SKILL.md` και τα προαιρετικά αρχεία αναφοράς.
+
+- Το **frontmatter** του `SKILL.md` περιέχει το `name` (υποχρεωτικό), το `description` (υποχρεωτικό) και τα προαιρετικά `license`, `when_to_use`, `mcps` και **`compatibility`**.
+- Το πεδίο **`compatibility`** δηλώνει το περιβάλλονο που χρειάζεται η ροή εργασίας. Το container του sandbox είναι Linux, οπότε ένα skill που καλεί `Rubeus.exe`, `SharpHound.exe`, `Certify.exe`, `pe-sieve64.exe`, `winPEASx64.exe`, `PowerUp.ps1`, `Seatbelt.exe`, `PrintSpoofer.exe`, `accesschk.exe` ή το client του WeChat σημειώνεται ως `Windows-only host` ή `Mixed` — στην περίπτωση *Mixed* αναφέρεται το κομμάτι που τρέχει στο sandbox. Η κονσόλα δείχνει το πεδίο στη σελίδα του skill.
+- Η **έκδοση** του set βρίσκεται στο `skills/VERSION`· η εικόνα του sandbox την καταγράφει στο `/opt/artex-tools/VERSIONS.txt`, ώστε να είναι ορατή κάθε απόκλιση ανάμεσα στα mounted skills και στο toolchain της εικόνας.
+- Οι **οδηγίες** είναι στα αγγλικά. Η έξοδος του AI, τα prompts και η ακατέργαστη έξοδος των εργαλείων μένουν αυτούσιες· μεταφράζεται μόνο το σταθερό κείμενο της διεπαφής.
 
 ---
 
@@ -897,6 +997,8 @@ cd web && npm run build:static      # το production static export
 | Ο browser συνδέεται αλλά η ροή δραστηριότητας δεν ενημερώνεται | Ο αντίστροφος διαμεσολαβητής κάνει buffering. Βάλτε `proxy_buffering off;` — δείτε [Αντίστροφος διαμεσολαβητής](#9-αντίστροφος-διαμεσολαβητής-https). |
 | Η αναβάθμιση δεν ξεκινά το νέο binary | Χρειάζεται το script επιβλεπτή. Εκτελέστε το `start.sh` / `start.bat`, όχι το binary απευθείας. |
 | Η one-click ενημέρωση δεν βρίσκει έκδοση | Η πηγή εκδόσεων είναι η σταθερή `Repo` στο `selfupdate/github.go` και το όνομα του asset πρέπει να ταιριάζει με αυτό που δημοσιεύτηκε (`artex-insbhrs-<version>-<os>-<arch>.zip`). Ένα build που δεν είναι δημοσιευμένη επίσημη έκδοση απενεργοποιεί την one-click ενημέρωση. |
+| Λείπει ένα εργαλείο μέσα στο sandbox | Ελέγξτε τα `/opt/artex-tools/MISSING.txt` και `/opt/artex-tools/UNAVAILABLE.txt` μέσα στην εικόνα. Ό,τι δεν αναφέρεται εκεί δεν ζητήθηκε ποτέ — προσθέστε το με τον [τρόπο προσθήκης εργαλείου](#45-η-ειόνα-του-sandbox-και-το-toolchain-της). |
+| Τα skills δεν φορτώνονται στην κονσόλα | Το frontmatter του `SKILL.md` δεν είναι έγκυρο YAML. Ο parser τότε απορρίπτει σιωπηλά το name και το description του skill. |
 | `no database configuration found` στα tests | Δεν έχει οριστεί το `ARTEX_INSBHRS_PG_DSN`. Δείξτε το σε μια PostgreSQL ή παραλείψτε το πακέτο `server`. |
 | Η θύρα χρησιμοποιείται ήδη | Αλλάξτε το `-addr` (και αντίστοιχα το `-proxy`) ή τις δημοσιευμένες θύρες στο `docker-compose.yml`. |
 

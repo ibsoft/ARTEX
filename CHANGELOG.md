@@ -4,6 +4,8 @@ The important changes of this project are recorded in this file. The format foll
 
 ## [Unreleased]
 
+## [0.3.44] - 2026-12-22
+
 ### Greek console interface
 
 The web console now ships a second interface language. **English stays the
@@ -24,6 +26,95 @@ default**; Greek is the second locale.
   URLs keep working.
 - The AI output, the prompts and the raw tool output stay verbatim; only the
   fixed interface text is translated.
+- The Greek alphabet is served by a bundled Noto Sans / Noto Sans Mono subset
+  (SIL OFL 1.1). The subsets are declared with a `unicode-range`, so the
+  interface font never receives the Greek glyphs and a lowercase omega no
+  longer renders at the cap height.
+
+### Skill instructions in English
+
+All 78 skills (167 files) are English now. The previous Chinese instructions
+were translated; **the instructions themselves did not change**: the structure,
+the tables, the code blocks, the identifiers, the file names and the cross
+references are the same as before.
+
+- The translation was checked mechanically: the Python files parse to the same
+  AST, the shell blocks keep the same code lines, the code blocks are
+  byte-identical under a mask and no Chinese character is left in the tree.
+- `skills/src-hunting/references/打穿短表.md` was renamed to
+  `skills/src-hunting/references/technique-index.md` (the reference is updated
+  accordingly).
+
+### The sandbox ships the toolchain the skills call by name
+
+The worker sandbox image now installs the tools the skills name in their
+examples, so an agent can run the documented command instead of discovering
+that the binary is missing.
+
+- `scripts/sandbox-toolchain.sh` installs and pins the release binaries (the
+  projectdiscovery scanners, nuclei, ffuf, gobuster, feroxbuster, dirsearch
+  equivalents, the secret scanners, jaeles, bettercap, websocat, k6, vegeta,
+  rizin), the Go tools that publish no release binary (amass, hakrawler,
+  kerbrute) and the tools that come from a source tree (radare2 / rabin2,
+  Responder, PetitPotam.py).
+- Every version is pinned and the resolved versions are written to
+  `/opt/artex-tools/VERSIONS.txt`; the tool set is verified inside the image
+  by `scripts/verify-sandbox-tools.sh`.
+- A download that fails does not break the build: the tool is recorded in
+  `/opt/artex-tools/MISSING.txt` instead. `SANDBOX_TOOLCHAIN_STRICT=1` turns a
+  missing tool into a build failure, and `SANDBOX_TOOLCHAIN_GHIDRA=1` opts into
+  the Ghidra headless analyzer (about 400 MB, off by default).
+- The tools that cannot be obtained from a build host are listed in
+  `/opt/artex-tools/UNAVAILABLE.txt` with the reason: `bloodhound-python` (the
+  name on PyPI is an unclaimed placeholder), `dalfox`, `tplmap`, `netexec`,
+  `nikto`, `msfconsole`, `printerbug.py`, `noPac.py`, `pywhisker.py`,
+  `frida-server` and `gpp-decrypt`.
+- `impacket` is pinned to `0.12.0`, the last release that ships the example
+  scripts the skills call (`secretsdump.py`, `wmiexec.py`, `ntlmrelayx.py`).
+  The scripts are also put on the PATH under the `impacket-` prefix the
+  instructions use.
+- The image also gained the clients the skills call: `smbclient`, `ldapsearch`,
+  `rpcinfo`, `hashcat`, `john`, `hydra`, `sqlmap`, the Android build tools,
+  `tshark`, `tcpdump`, `gdb`, `strace`, `ipmitool`, `aircrack-ng`, `siege`,
+  `nbtscan`, `netdiscover` and the Ruby runtime of `wpscan` / `evil-winrm`.
+- The `nuclei_scan` tool is now seeded as a real command tool: it runs the
+  pinned binary against the baked template set (8936 templates, no download) and
+  returns the matches as JSON lines. The seed is idempotent, so a tool that
+  was edited, disabled or deleted in the UI is never touched again.
+
+### The skills declare the host they need
+
+- The `compatibility` field of the skill frontmatter now states whether the
+  workflow needs a Windows host. The sandbox container is Linux, so the skills
+  that call `Rubeus.exe`, `SharpHound.exe`, `Certify.exe`, `pe-sieve64.exe`,
+  `winPEASx64.exe`, `PowerUp.ps1`, `Seatbelt.exe`, `PrintSpoofer.exe`,
+  `accesschk.exe` or the WeChat client are marked as *Windows-only host* or
+  *Mixed* (the part that runs in the sandbox is named).
+- Three skills had a malformed frontmatter (`mini-program`,
+  `pentest-verification`, `scopesentry`): the YAML was invalid, so the parser
+  silently dropped the name and the description of the skill. They are fixed.
+
+### Upgrade Notes
+
+- The sandbox image grew from about 2.5 GB to about 4.7 GB. A deployment that
+  builds the image locally needs the free disk space; a deployment that pulls
+  the image from Docker Hub gets it with the next pull.
+- For Docker deployments, run `./update.sh --upgrade --tag v0.3.44` in the host
+  deployment directory, after overwriting the local `docker-compose.yml`,
+  `update.sh` and `scripts/deploy-lib.sh` with the v0.3.44 ones.
+- The skills are English now. A deployment that keeps an own `skills/`
+  directory should replace it with the v0.3.44 one, otherwise the old Chinese
+  instructions stay in place.
+
+## [0.3.43] - 2026-12-19
+
+### Bug Fixes
+
+- **The transparent gateway could not create its TUN interface on Linux**: the
+  interface name `artex-insbhrs-tun0` was 18 characters long, but the kernel
+  allows only 15 (`IFNAMSIZ` - 1), so the interface creation failed. The name
+  is now `artx-tun0` in the gateway, in the routing rules and in the sandbox
+  firewall script.
 
 ## [0.3.42] - 2026-12-18
 

@@ -593,6 +593,113 @@ go test ./...           # the full test suite
 `no database configuration found` — that is an environment limitation, not a
 code failure.
 
+### 4.5 The sandbox image and its toolchain
+
+The worker sandbox image (`Dockerfile.sandbox`) carries the toolchain the
+skills call by name, so an agent can run the documented command instead of
+finding that the binary is missing.
+
+```bash
+docker build -f Dockerfile.sandbox -t ibsoft/artex-insbhrs-sandbox:latest .
+```
+
+| File | What it does |
+| --- | --- |
+| `Dockerfile.sandbox` | The image: the base packages, the pip and the gem dependencies, the browser and the toolchain |
+| `scripts/sandbox-toolchain.sh` | Installs and pins the release binaries, the Go tools and the source-tree tools; writes the resolved versions to `/opt/artex-tools/VERSIONS.txt` |
+| `scripts/verify-sandbox-tools.sh` | Runs every tool inside the image and reports the ones that are missing |
+
+Inside the image:
+
+| Path | Contents |
+| --- | --- |
+| `/opt/artex-tools/VERSIONS.txt` | The resolved version of every installed tool |
+| `/opt/artex-tools/MISSING.txt` | The tools that could not be installed (empty when everything worked) |
+| `/opt/artex-tools/UNAVAILABLE.txt` | The tools that cannot be obtained from a build host, with the reason |
+| `/opt/artex-tools/SKILLS.txt` | The version of the skill set the toolchain was verified against |
+| `/opt/nuclei-templates` | The pinned offline nuclei template set (`NUCLEI_TEMPLATES_DIR`) |
+
+A download that fails does not break the build: the tool is recorded in
+`MISSING.txt` and the build continues.
+
+| Build argument / variable | Default | Description |
+| --- | --- | --- |
+| `SANDBOX_TOOLCHAIN_STRICT` | `0` | `1` turns a missing tool into a build failure |
+| `SANDBOX_TOOLCHAIN_GHIDRA` | `0` | `1` bakes the Ghidra headless analyzer into the image (about 400 MB) |
+
+#### Adding a tool
+
+1. Add the pinned release asset to `RELEASE_TOOLS` in
+   `scripts/sandbox-toolchain.sh`. The format is `repo|tag|asset|binary`:
+
+   ```bash
+   owner/repo|v1.2.3|asset_linux_amd64.zip|binary-name
+   ```
+
+   A Go tool that publishes no release binary goes into `GO_TOOLS` as
+   `module@version|binary-name`; a tool that comes from a source tree is
+   installed in the block below `# --- the tools that are installed from a
+   source tree ---`. In every case the binary has to end up in
+   `/usr/local/bin`, because that is the `PATH` of the non-root sandbox user.
+2. Add the tool and its check to `scripts/verify-sandbox-tools.sh`. The check
+   is the argument the tool prints its version with:
+
+   ```bash
+   binary-name|--version
+   ```
+
+3. Rebuild the image and run the verification:
+
+   ```bash
+   docker build -f Dockerfile.sandbox -t artex-sandbox:check .
+   docker run --rm -v "$PWD/scripts/verify-sandbox-tools.sh:/verify.sh:ro" \
+     artex-sandbox:check bash /verify.sh
+   ```
+
+4. Call the tool by the same name in the skill that uses it, so the agent does
+   not have to guess the binary name.
+
+### 4.6 Release and tag scheme
+
+| Name | Scheme | Example | Purpose |
+| --- | --- | --- | --- |
+| Release tag | `v0.3.x` | `v0.3.44` | A published release. The archives and the three images carry this tag. |
+| Development branch | `v_3.0.x` | `v_3.0.52` | The line the next release is cut from. |
+
+The release archives are named `artex-insbhrs-<version>-<os>-<arch>.zip` —
+**without** the `v` of the tag (`artex-insbhrs-0.3.44-linux-amd64.zip`). The
+three images are `ibsoft/artex-insbhrs`, `ibsoft/artex-insbhrs-gateway` and
+`ibsoft/artex-insbhrs-sandbox`, tagged with the release tag (`v0.3.44`).
+
+```bash
+# 1. The changelog entry: a new "## [0.3.44] - <date>" section in CHANGELOG.md
+
+# 2. The commit and the tag
+git commit -am "release: v0.3.44"
+git tag -a v0.3.44 -m "v0.3.44"
+git push origin v_3.0.52 v0.3.44
+
+# 3. The archives and the checksum file (the version comes from the tag)
+ARTEX_INSBHRS_BUILD_VERSION=0.3.44 ./build.sh --release
+#    → dist/artex-insbhrs-0.3.44-<os>-<arch>.zip and dist/SHA256SUMS
+
+# 4. The three images
+docker build -t ibsoft/artex-insbhrs:v0.3.44 .
+docker build -f Dockerfile.gateway -t ibsoft/artex-insbhrs-gateway:v0.3.44 .
+docker build -f Dockerfile.sandbox -t ibsoft/artex-insbhrs-sandbox:v0.3.44 .
+docker push ibsoft/artex-insbhrs:v0.3.44
+docker push ibsoft/artex-insbhrs-gateway:v0.3.44
+docker push ibsoft/artex-insbhrs-sandbox:v0.3.44
+
+# 5. The release assets
+gh release create v0.3.44 dist/artex-insbhrs-0.3.44-*.zip dist/SHA256SUMS
+```
+
+> The in-app update looks the asset up under exactly the name
+> `artex-insbhrs-<version>-<os>-<arch>.zip`, and the archive of the release
+> must carry the `skills/` directory — the sandbox image is not enough on its
+> own.
+
 ---
 
 ## 5. Configuration
@@ -1064,7 +1171,28 @@ The `server` package tests need a reachable PostgreSQL instance
 | `internal/` | The sandbox, the docker proxy, the tool guard and the web fetch helpers |
 | `web/` | The Next.js console |
 | `skills/` | The bundled skills, one directory per skill with a `SKILL.md` |
-| `scripts/` | The deployment helpers used by `install.sh` and `update.sh` |
+| `scripts/` | The deployment helpers used by `install.sh` and `update.sh`, plus the sandbox toolchain (`sandbox-toolchain.sh`, `verify-sandbox-tools.sh`) |
+
+### 12.4 The skills
+
+The `skills/` directory holds the bundled skills, one directory per skill, with
+a `SKILL.md` and the optional reference files.
+
+- The **frontmatter** of a `SKILL.md` carries the `name` (required), the
+  `description` (required) and the optional `license`, `when_to_use`, `mcps`
+  and **`compatibility`**.
+- The **`compatibility`** field states the environment the workflow needs. The
+  sandbox container is Linux, so a skill that calls `Rubeus.exe`,
+  `SharpHound.exe`, `Certify.exe`, `pe-sieve64.exe`, `winPEASx64.exe`,
+  `PowerUp.ps1`, `Seatbelt.exe`, `PrintSpoofer.exe`, `accesschk.exe` or the
+  WeChat client is marked `Windows-only host` or `Mixed` — in the *Mixed* case
+  the part that runs in the sandbox is named. The console shows the field on
+  the skill page.
+- The **version** of the set is in `skills/VERSION`; the sandbox image records
+  it in `/opt/artex-tools/VERSIONS.txt`, so a mismatch between the mounted
+  skills and the toolchain of the image is visible.
+- The **instructions** are English. The AI output, the prompts and the raw
+  tool output stay verbatim; only the fixed interface text is translated.
 
 ---
 
@@ -1080,6 +1208,8 @@ The `server` package tests need a reachable PostgreSQL instance
 | The browser connects but the activity stream never updates | The reverse proxy is buffering. Set `proxy_buffering off;` — see [Reverse proxy](#9-reverse-proxy-https). |
 | The upgrade does not start the new binary | The supervisor script is required. Run `start.sh` / `start.bat`, not the binary directly. |
 | The one-click update cannot find a release | The release source is the `Repo` constant in `selfupdate/github.go`, and the asset name must match what the publisher uploaded (`artex-insbhrs-<version>-<os>-<arch>.zip`). A build that is not a published formal release disables the one-click update. |
+| A tool is missing inside the sandbox | Check `/opt/artex-tools/MISSING.txt` and `/opt/artex-tools/UNAVAILABLE.txt` in the image. A tool that is not listed there was never requested — add it with [Adding a tool](#45-the-sandbox-image-and-its-toolchain). |
+| The skills do not load in the console | The frontmatter of the `SKILL.md` is invalid YAML. The parser then drops the name and the description of the skill silently. |
 | `no database configuration found` in the tests | `ARTEX_INSBHRS_PG_DSN` is not set. Point it at a PostgreSQL instance or skip the `server` package. |
 | The port is already in use | Change `-addr` (and `-proxy` accordingly) or the published ports in `docker-compose.yml`. |
 
