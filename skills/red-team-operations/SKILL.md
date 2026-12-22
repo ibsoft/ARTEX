@@ -1,6 +1,7 @@
 ---
 name: red-team-operations
 description: "Invoke this skill for authorized adversary-simulation and red team engagements: operational planning, OPSEC, execution depth, exploitation chains, detection awareness, cleanup ledgers and reporting. References include red-team doctrine, attack-path chaining and a library of chain playbooks."
+compatibility: "Mixed - the Linux tooling runs in the sandbox; mimikatz, SharpDPAPI and the other Windows-only binaries need a Windows host."
 ---
 
 # Red team operations

@@ -1,6 +1,7 @@
 ---
 name: redteam-ops
 description: Call this skill when doing post-exploitation after obtaining initial access or a usable credential — privilege escalation, credential collection, lateral movement, domain-specific operations, tunnels and data acquisition, plus the evidence and boundary discipline for every step. Use when the worker intent involves post-exploitation / privilege escalation / lateral movement / domain / internal network.
+compatibility: "Mixed - the Linux post-exploitation runs in the sandbox; accesschk.exe and the other Windows-only utilities need a Windows host."
 tags:
   cwe: [CWE-269, CWE-522, CWE-250, CWE-732]
   attack: [TA0004, TA0008, TA0006, TA0005, TA0010]

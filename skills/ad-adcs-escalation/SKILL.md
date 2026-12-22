@@ -1,6 +1,7 @@
 ---
 name: ad-adcs-escalation
 description: Find and abuse Active Directory Certificate Services — ESC1 through ESC16 (enrollee-supplied SAN, Any Purpose/subCA EKU, enrollment-agent, vulnerable template or CA ACLs, EDITF_ATTRIBUTESUBJECTALTNAME2, web enrollment relay ESC8, NTLM relay to ICPR ESC11, shell-on-CA ESC12, issuance-policy ESC13, weak key mapping ESC14/16, schannel ESC15), plus certificate theft and persistence. Use whenever a CA exists in the domain or certipy reports a vulnerable template.
+compatibility: "Mixed - Certify.exe needs a Windows host; certipy (Linux) covers the template enumeration and the certificate checks."
 ---
 
 # ADCS escalation (ESC1-ESC16)

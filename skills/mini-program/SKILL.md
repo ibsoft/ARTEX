@@ -1,6 +1,7 @@
 ---
 name: mini-program
-description: WeChat mini-program penetration testing: wxapkg decryption and unpacking, extraction of interfaces / secrets / cloud environments, session state and unauthorized access, cloud development, payment and open capabilities, evidence and reporting
+description: 'WeChat mini-program penetration testing: wxapkg decryption and unpacking, extraction of interfaces / secrets / cloud environments, session state and unauthorized access, cloud development, payment and open capabilities, evidence and reporting'
+compatibility: "Mixed - the .wxapkg unpacking runs in the sandbox; the PC WeChat capture (Proxifier, WeChatAppEx.exe) needs a Windows desktop."
 license: MIT
 when_to_use: The user uploads a .wxapkg/.zip or mentions a WeChat mini program / AppID / mini-program code and asks for security testing, code audit, interface hunting or unauthorized-access verification
 tags:

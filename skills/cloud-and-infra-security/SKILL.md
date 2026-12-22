@@ -1,6 +1,7 @@
 ---
 name: cloud-and-infra-security
 description: "Invoke this skill for authorized cloud, Linux, Windows and enterprise infrastructure testing: AWS, Azure, GCP identity and storage exposure, IAM privilege escalation, EOL services/frameworks, Linux/Windows privilege escalation, host and service enumeration. Reference playbooks live in references/."
+compatibility: "Mixed - the cloud and the Linux part runs in the sandbox; whoami /priv and the Potato-class escalation need a Windows host."
 ---
 
 # Cloud and infrastructure security
