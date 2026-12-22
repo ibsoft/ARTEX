@@ -3337,16 +3337,22 @@ export const tools: Tool[] = [
   {
     key: "nuclei_scan",
     system: false,
-    description: "Custom: run a given template with nuclei",
+    description:
+      "Run a nuclei template scan against an authorized target and return the matches as JSON lines. The template set is baked into the sandbox image, so the scan never downloads anything. A match is a lead, not a finding: reproduce it and bind the traffic before reporting it.",
     schema: {
       type: "object",
-      properties: { target: { type: "string" }, template: { type: "string" } },
+      properties: {
+        target: { type: "string", description: "The in-scope host to scan, for example https://target.example" },
+        flags: { type: "string", description: "Extra nuclei flags, for example -severity critical,high -tags tech" },
+      },
       required: ["target"],
     },
     agents: ["worker"],
     enabled: true,
     kind: "command",
-    exec: { command: "nuclei", args: ["-u", "{{target}}"] },
+    // The same execution spec the server seeds: the command is a template and
+    // the parameters are substituted and shell quoted.
+    exec: { command: "nuclei -u {{target}} -duc -jsonl -o /dev/stdout -silent {{flags}}", timeout_ms: 900000 },
     calls: 31,
   },
 ];
