@@ -46,6 +46,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       socat traceroute mtr-tiny iputils-arping arp-scan onesixtyone \
       masscan hashcat john hydra medusa ncrack binwalk sqlmap \
       adb android-sdk-build-tools default-jre-headless \
+      gdb strace ltrace lldb tcpdump tshark ipmitool \
+      nghttp2-client aircrack-ng siege nbtscan netdiscover xz-utils \
       ruby ruby-dev libreadline-dev \
       build-essential pkg-config libssl-dev libffi-dev python3-dev \
       libpcap-dev zlib1g-dev libyaml-dev \
@@ -105,6 +107,7 @@ RUN pip install --no-cache-dir requests httpx beautifulsoup4 pyyaml
 RUN pip install --no-cache-dir \
       "impacket==0.12.0" certipy-ad ldapdomaindump smbmap semgrep dirsearch arjun \
       frida-tools objection wsrepl pwntools "chardet<6" \
+      netifaces aioquic scapy \
       "git+https://github.com/cddmp/enum4linux-ng"
 
 # The Ruby gems of the skills: wpscan and evil-winrm. The build dependencies
@@ -117,10 +120,11 @@ RUN gem install --no-document wpscan evil-winrm \
 # is pinned per tool, writes the resolved versions to /opt/artex-tools and
 # records a tool it could not install instead of failing the build.
 COPY scripts/sandbox-toolchain.sh /tmp/artex-toolchain.sh
+COPY skills/VERSION /tmp/artex-skills-version
 ARG SANDBOX_TOOLCHAIN_STRICT=0
 RUN NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates SANDBOX_TOOLCHAIN_STRICT=${SANDBOX_TOOLCHAIN_STRICT} \
     bash /tmp/artex-toolchain.sh \
-    && rm -f /tmp/artex-toolchain.sh
+    && rm -f /tmp/artex-toolchain.sh /tmp/artex-skills-version
 ENV NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates
 
 # Optional system CA refresh helper script (in the default run mode the main

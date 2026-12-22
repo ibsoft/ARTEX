@@ -29,6 +29,10 @@ GO_ROOT=/usr/local/go
 NUCLEI_TEMPLATES_VERSION=v9.9.4
 NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates
 
+# The version of the skill set the toolchain is verified against. The file is
+# copied into the image by the Dockerfile.
+SKILLS_VERSION_FILE=/tmp/artex-skills-version
+
 mkdir -p "$WORK" "$TOOLS_DIR" "$NUCLEI_TEMPLATES_DIR"
 : >"$MANIFEST"
 : >"$MISSING"
@@ -68,6 +72,9 @@ anchore/syft|v1.58.0|syft_1.58.0_linux_amd64.tar.gz|syft
 jaeles-project/jaeles|beta-v0.17.1|jaeles-beta-v0.17.1-linux.zip|jaeles
 bettercap/bettercap|v2.41.7|bettercap_linux_amd64.zip|bettercap
 vi/websocat|v1.14.2|websocat.x86_64-unknown-linux-musl|websocat
+grafana/k6|v0.57.0|k6-v0.57.0-linux-amd64.tar.gz|k6
+tsenart/vegeta|v12.13.0|vegeta_12.13.0_linux_amd64.tar.gz|vegeta
+rizinorg/rizin|v0.9.1|rizin-v0.9.1-static-x86_64.tar.xz|rizin
 "
 
 install_release() {
@@ -137,6 +144,7 @@ build_massdns() {
 GO_TOOLS="
 github.com/hakluke/hakrawler@v0.0.0-20260805040537-52a16fe61bd1|hakrawler
 github.com/ropnop/kerbrute@v1.0.3|kerbrute
+github.com/owasp-amass/amass/v4/cmd/amass@v4.2.0|amass
 "
 
 install_go() {
@@ -156,8 +164,17 @@ install_go() {
     return
   fi
   install -m 0755 "$WORK/gobin/$binary" "$PREFIX/$binary" || { missing "$binary ($module)"; return; }
-  local version
-  version=$("$PREFIX/$binary" -version 2>&1 | head -1 | tr -d '\r' || true)
+  # The version flag differs per tool and some of them have none at all, so
+  # the flags are tried one by one and the module reference is the fallback.
+  local version="" flag out
+  for flag in -version --version -v; do
+    out=$("$PREFIX/$binary" "$flag" 2>&1 | head -1 | tr -d '\r' || true)
+    case "$out" in
+    "" | *"flag provided but not defined"* | *"not defined"* | *"unknown flag"* | *"flag provided"*) continue ;;
+    esac
+    version="$out"
+    break
+  done
   printf '%-20s %s\n' "$binary" "${version:-$module}" >>"$MANIFEST"
 }
 
@@ -254,6 +271,84 @@ else
   missing "nuclei-templates ($NUCLEI_TEMPLATES_VERSION)"
 fi
 
+# --- the tools that are installed from a source tree -------------------
+# radare2 and rabin2 come from the .deb of the release.
+log "installing radare2"
+if curl -fsSL --retry 3 --max-time 300 \
+  "https://github.com/radareorg/radare2/releases/download/5.9.8/radare2_5.9.8_amd64.deb" -o "$WORK/radare2.deb"; then
+  rm -rf "$WORK/radare2"
+  mkdir -p "$WORK/radare2"
+  if (cd "$WORK/radare2" && ar x "$WORK/radare2.deb" && tar xf data.tar.* 2>/dev/null); then
+    for binary in radare2 rabin2 r2pm ragg2 rasm2 rahash2; do
+      [ -f "$WORK/radare2/usr/bin/$binary" ] &&
+        install -m 0755 "$WORK/radare2/usr/bin/$binary" "$PREFIX/$binary"
+    done
+    rm -rf /usr/local/lib/radare2 /usr/local/share/radare2
+    [ -d "$WORK/radare2/usr/lib/radare2" ] && cp -r "$WORK/radare2/usr/lib/radare2" /usr/local/lib/
+    [ -d "$WORK/radare2/usr/share/radare2" ] && cp -r "$WORK/radare2/usr/share/radare2" /usr/local/share/
+    printf '%-20s %s\n' "radare2" "5.9.8" >>"$MANIFEST"
+  else
+    missing "radare2 (5.9.8, the archive could not be unpacked)"
+  fi
+else
+  missing "radare2 (5.9.8)"
+fi
+
+# Responder is a python program; the name on PyPI belongs to another project,
+# so the release of the original author is used.
+log "installing Responder"
+if curl -fsSL --retry 3 --max-time 300 \
+  "https://github.com/lgandx/Responder/archive/refs/tags/v3.1.6.0.tar.gz" -o "$WORK/responder.tgz"; then
+  rm -rf /usr/local/share/responder
+  mkdir -p /usr/local/share/responder
+  if tar xzf "$WORK/responder.tgz" -C /usr/local/share/responder --strip-components=1; then
+    cat >"$PREFIX/responder" <<'WRAPPER'
+#!/bin/sh
+exec python3 /usr/local/share/responder/Responder.py "$@"
+WRAPPER
+    chmod 0755 "$PREFIX/responder"
+    printf '%-20s %s\n' "responder" "3.1.6.0" >>"$MANIFEST"
+  else
+    missing "responder (3.1.6.0, the archive could not be unpacked)"
+  fi
+else
+  missing "responder (3.1.6.0)"
+fi
+
+# The PetitPotam coercion PoC that the AD skills call by name.
+log "installing PetitPotam.py"
+if curl -fsSL --retry 3 --max-time 120 \
+  "https://raw.githubusercontent.com/topotam/PetitPotam/master/PetitPotam.py" -o "$PREFIX/PetitPotam.py"; then
+  chmod 0755 "$PREFIX/PetitPotam.py"
+  printf '%-20s %s\n' "PetitPotam.py" "master" >>"$MANIFEST"
+else
+  missing "PetitPotam.py"
+fi
+
+# ghidra is a JDK application of about 400 MB, so it is opt-in.
+if [ "${SANDBOX_TOOLCHAIN_GHIDRA:-0}" = "1" ]; then
+  log "installing ghidra"
+  if curl -fsSL --retry 3 --max-time 900 \
+    "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_11.3.2_build/ghidra_11.3.2_PUBLIC_20250415.zip" \
+    -o "$WORK/ghidra.zip"; then
+    rm -rf /usr/local/share/ghidra
+    mkdir -p /usr/local/share/ghidra
+    if unzip -qq -o "$WORK/ghidra.zip" -d /usr/local/share/ghidra; then
+      cat >"$PREFIX/ghidra" <<'WRAPPER'
+#!/bin/sh
+exec java -jar /usr/local/share/ghidra/ghidra_11.3.2_PUBLIC/support/analyzeHeadless "$@"
+WRAPPER
+      chmod 0755 "$PREFIX/ghidra"
+      printf '%-20s %s\n' "ghidra" "11.3.2" >>"$MANIFEST"
+    else
+      missing "ghidra (11.3.2, the archive could not be unpacked)"
+    fi
+    rm -f "$WORK/ghidra.zip"
+  else
+    missing "ghidra (11.3.2)"
+  fi
+fi
+
 # The skills call the impacket example scripts with the impacket- prefix
 # (impacket-secretsdump, impacket-wmiexec.py, ...). The package installs them
 # without the prefix, so both spellings are put on the PATH.
@@ -274,6 +369,13 @@ WRAPPER
   done
 done
 
+# certipy-ad installs the console script certipy; the alias keeps the name the
+# skills use in their examples.
+if command -v certipy >/dev/null 2>&1; then
+  ln -sf "$(command -v certipy)" "$PREFIX/certipy-ad"
+  printf '%-20s %s\n' "certipy-ad" "alias of certipy" >>"$MANIFEST"
+fi
+
 log "installing whatweb"
 if curl -fsSL --retry 3 --max-time 300 \
   https://codeload.github.com/urbanadventurer/WhatWeb/tar.gz/refs/heads/master -o "$WORK/ww.tgz"; then
@@ -293,6 +395,49 @@ WRAPPER
   rm -f "$WORK/ww.tgz"
 else
   missing "whatweb"
+fi
+
+# The tools the skills reference that cannot be installed from a build host:
+# their upstream is not reachable (a squatted package name, a removed release
+# or a repository that does not resolve) or they belong on the device/Windows
+# side of an engagement and not in the Linux container. They are listed in the
+# image so the state is explicit instead of silent.
+cat >"$TOOLS_DIR/UNAVAILABLE.txt" <<'UNAVAILABLE'
+bloodhound-python  the PyPI name is an unclaimed placeholder; the real BloodHound.py repository does not resolve
+dalfox             no release asset for this architecture and the repository does not resolve
+tplmap             the same
+netexec            it publishes no package on PyPI and the repository does not resolve
+nikto              every mirror returns 404
+msfconsole         metasploit-framework is not in Debian bookworm
+printerbug.py      the upstream project does not resolve
+noPac.py           the upstream project does not resolve
+pywhisker.py       it ships with BloodHound.py, which does not resolve
+frida-server       it is the device-side binary and belongs on the phone, not in the container
+gpp-decrypt        a Windows program, it needs a Windows host
+ghidra             it is opt-in: set SANDBOX_TOOLCHAIN_GHIDRA=1 to bake it into the image
+UNAVAILABLE
+
+# The skills are not baked into the image: the service mounts the host's
+# ./skills directory at /app/skills. The version of the set the toolchain was
+# verified against is recorded, so a mismatch between the image and the
+# mounted skills is visible.
+if [ -f "$SKILLS_VERSION_FILE" ]; then
+  skills_version=$(sed -n 's/^version=//p' "$SKILLS_VERSION_FILE" | head -1 | tr -d ' \t\r')
+  if [ -n "$skills_version" ]; then
+    printf '%-20s %s\n' "skills-set" "$skills_version" >>"$MANIFEST"
+    cat >"$TOOLS_DIR/SKILLS.txt" <<SKILLS
+The skills are not baked into this image. The service mounts the host's
+./skills directory at /app/skills, so the loaded set can differ from the one
+the toolchain below was verified against.
+
+skills-set:  $skills_version
+skills-dir:  /app/skills
+SKILLS
+  else
+    missing "the skills set version (the file $SKILLS_VERSION_FILE has no version line)"
+  fi
+else
+  missing "the skills set version (the file $SKILLS_VERSION_FILE is not in the build context)"
 fi
 
 chmod -R a+rX "$PREFIX" "$TOOLS_DIR" "$NUCLEI_TEMPLATES_DIR" 2>/dev/null || true

@@ -1,0 +1,7 @@
+# The version of the skill set.
+#
+# It is the release the set ships with. The sandbox image records it in
+# /opt/artex-tools/VERSIONS.txt (the toolchain is verified against this set),
+# so an operator can tell whether the skills mounted from the host match the
+# toolchain of the image.
+version=0.3.44

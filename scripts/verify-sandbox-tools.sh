@@ -120,6 +120,7 @@ impacket-GetUserSPNs
 impacket-getST
 impacket-lookupsid
 certipy
+certipy-ad
 ldapdomaindump
 smbmap
 enum4linux-ng
@@ -149,6 +150,8 @@ objection
 wsrepl
 wpscan
 evil-winrm
+PetitPotam.py
+responder
 "
 
 printf '[verify] the binary tools\n'
