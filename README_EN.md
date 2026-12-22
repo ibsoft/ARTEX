@@ -11,7 +11,7 @@ The web console is English by default and also ships with Greek as a second inte
 | What ARTEX does | [README.md — What it does](README.md#artex-insbhrs--what-it-does) |
 | Requirements and quick start | [README.md § 1–2](README.md#1-requirements) |
 | Installation options (script, Docker, binaries, source, local) | [README.md § 3](README.md#3-installation) |
-| Local installation on Linux/Kali without Docker | [LOCAL_INSTALL.md](LOCAL_INSTALL.md) |
+| Local installation on Linux/Kali without Docker | [docs/LOCAL_INSTALL.md](docs/LOCAL_INSTALL.md) |
 | Build and release process | [README.md § 4](README.md#4-building) |
 | Configuration (`config.json`, env vars, flags, UI) | [README.md § 5](README.md#5-configuration) |
 | Day-to-day usage workflow | [README.md § 5.5](README.md#55-quick-workflow-using-the-console) |
@@ -26,7 +26,7 @@ The web console is English by default and also ships with Greek as a second inte
 Project-specific docs:
 
 - [ARTEX_Instructions.pdf](ARTEX_Instructions.pdf) — detailed instruction manual (PDF)
-- [LOCAL_INSTALL.md](LOCAL_INSTALL.md) — local (non-Docker) installation guide for Linux/Kali
+- [docs/LOCAL_INSTALL.md](docs/LOCAL_INSTALL.md) — local (non-Docker) installation guide for Linux/Kali
 - [HTTP_USER_AGENT.md](HTTP_USER_AGENT.md) — HTTP request identity audit
 - [web/src/i18n/README.md](web/src/i18n/README.md) — localisation wiring
 - [sidequestion/README.md](sidequestion/README.md) — side-question feature

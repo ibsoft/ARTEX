@@ -2,9 +2,41 @@
 
 This guide installs and runs ARTEX-InsBhrs directly on a Linux host — for example **Kali Linux** — with no Docker, no sandbox container and no transparent gateway. The control plane runs as a normal process and the bundled skills execute real tools directly on the host.
 
-For the containerized deployment (recommended for isolation), see [README.md](README.md) §2–3. A Greek-language overview is available in [README_EL.md](README_EL.md).
+For the containerized deployment (recommended for isolation), see [README.md](../README.md) §2–3. A Greek-language overview is available in [README_EL.md](../README_EL.md).
 
-> **Isolation warning:** local mode removes the sandbox boundary, the gateway, the transparent proxy and per-task container resource limits. Tool commands run with the privileges of the user that started `artex-insbhrs`. **Do not run it as `root`**, and prefer a dedicated or disposable VM/session for engagement work.
+> **Isolation warning:** local mode removes the sandbox boundary, the gateway, the transparent proxy and per-task container resource limits. Tool commands run with the privileges of the service user that started `artex-insbhrs` (the automated installer creates a dedicated non-root `artex-insbhrs` system user). Prefer a dedicated or disposable VM/session for engagement work.
+
+---
+
+## 0. Automated unattended installation (`setup.sh --local`)
+
+For a fully unattended install (no prompts), run from the repository on Kali/Debian/Ubuntu with systemd:
+
+```bash
+sudo bash setup.sh --local
+```
+
+It performs all of the following and is safe to re-run:
+
+- installs apt dependencies and available Kali security tools (`nmap`, `sqlmap`, `nuclei`, `netexec`, `ffuf`, ...);
+- installs Go 1.26.10 and Node.js 22 if the system versions are older;
+- starts PostgreSQL and idempotently creates the database role/database;
+- builds the web frontend and the embedded single binary;
+- creates two isolated Python venvs under `/opt/artex-insbhrs` (`venv` for the main toolchain, `venv-bbot` for bbot, which pins older dependencies);
+- writes `/opt/artex-insbhrs/config.json`, `/etc/artex-insbhrs/artex.env`, and the systemd unit `artex-insbhrs.service`;
+- starts the service, waits for `/api/health`, and initializes the admin password;
+- writes root-only credentials to `/etc/artex-insbhrs/credentials` (mode 600).
+
+Useful options (all optional; defaults are used otherwise):
+
+```bash
+sudo bash setup.sh --local \
+  --install-dir /opt/artex-insbhrs \
+  --admin-pass 'your-admin-password' \
+  --db-pass 'your-db-password'
+```
+
+Other options: `--source-dir`, `--service-user`, `--db-host`, `--db-port`, `--db-name`, `--db-user`, `--port`. Run `bash setup.sh --help` for the full list. If `--admin-pass`/`--db-pass` are omitted, strong random passwords are generated and saved in `/etc/artex-insbhrs/credentials`. Re-running preserves an already initialized admin password and existing data; use the manual steps below if you prefer to control each step yourself.
 
 ---
 
@@ -193,7 +225,7 @@ Tools that are Windows-host-only (`Rubeus.exe`, `SharpHound.exe`, `Certify.exe`,
 3. Configure your LLM provider/credentials in the UI (or via the `ARTEX_INSBHRS_LLM_*` environment variables).
 4. Check **System → Sandbox** and **System → Settings**: confirm `local` mode and that tool limits fit your host.
 5. Verify health: `curl -i http://localhost:8787/api/health`.
-6. Before exposing the console beyond localhost, put it behind HTTPS and enable HTTP Basic Auth — see [README.md](README.md) §8 and §14.
+6. Before exposing the console beyond localhost, put it behind HTTPS and enable HTTP Basic Auth — see [README.md](../README.md) §8 and §14.
 
 ---
 

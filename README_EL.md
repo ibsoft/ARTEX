@@ -327,7 +327,7 @@ CGO_ENABLED=0 go build -tags embedui -o artex-insbhrs ./cmd/artex-insbhrs
 ./start.sh
 ```
 
-Με `ARTEX_INSBHRS_SANDBOX_MODE=local` τα εργαλεία τρέχουν απευθείας στον host (χωρίς sandbox isolation). Χρησιμοποιήστε το μόνο σε disposable μηχάνημα. Αναλυτικός οδηγός εγκατάστασης χωρίς Docker σε Kali/Linux (PostgreSQL, Go, Node, εργαλεία host, έλεγχος, troubleshooting): [LOCAL_INSTALL.md](LOCAL_INSTALL.md).
+Με `ARTEX_INSBHRS_SANDBOX_MODE=local` τα εργαλεία τρέχουν απευθείας στον host (χωρίς sandbox isolation). Χρησιμοποιήστε το μόνο σε disposable μηχάνημα. Αναλυτικός οδηγός εγκατάστασης χωρίς Docker σε Kali/Linux (PostgreSQL, Go, Node, εργαλεία host, έλεγχος, troubleshooting): [docs/LOCAL_INSTALL.md](docs/LOCAL_INSTALL.md).
 
 ### 3.6 Windows
 
