@@ -169,6 +169,17 @@ VALUES ($1, false, $2, $3, $4, $5, $6, $7, $8)`,
 	return err
 }
 
+// CreateCustomToolIfMissing inserts a user-defined tool (system=false) with an
+// execution spec when the key is free. It is the idempotent variant of
+// CreateCustomTool, used by the startup seeding: a tool the user edited or
+// deleted is never touched again.
+func (d *DB) CreateCustomToolIfMissing(t *Tool) error {
+	if exist, _ := d.GetTool(t.Key); exist != nil {
+		return nil
+	}
+	return d.CreateCustomTool(t)
+}
+
 // UpdateCustomTool updates a custom tool's editable fields (kind/exec/deferred +
 // desc/schema/agents/enabled). Only touches system=false rows.
 func (d *DB) UpdateCustomTool(t *Tool) error {

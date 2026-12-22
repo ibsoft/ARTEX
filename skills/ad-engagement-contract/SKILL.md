@@ -18,7 +18,7 @@ Before the first packet, confirm in writing:
 
 In ARTEX the boundary is enforced by the target gate, the task's scope constraints, intercept approvals and the worker egress proxy. A platform authorization denial is not a target defense or an HTTP error to bypass: never route around it through another spelling, alias, proxy, tool or entry point, and never widen scope from inside an agent.
 
-Tool note: the ARTEX worker image bundles `impacket-*` (python3-impacket), `nmap`, `netcat`, `hashcat`, `hydra`, `john`, `ncrack`, `ssh-audit`, `sshpass`, `scapy` and `paramiko`. Tools such as `netexec`/`nxc`, `certipy`, `kerbrute`, `bloodhound-python` or `ldapsearch` may not be present: check with `command -v` first and use the bundled `impacket-*` / Python / LDAP equivalents when absent instead of failing or trying to download tools outside the allowed egress.
+Tool note: the ARTEX worker image bundles `impacket-*` (impacket 0.12.0), `nmap`, `netcat`, `hashcat`, `hydra`, `john`, `ncrack`, `ssh-audit`, `sshpass`, `scapy`, `paramiko`, `netexec`/`nxc`/`crackmapexec`, `certipy`, `kerbrute`, `bloodhound-python`, `bloodyAD`, `mitm6`, `coercer`, `pywhisker.py`, `ldapsearch`, `rpcclient` and the AD coercion helpers (`printerbug.py`, `noPac.py`, `PetitPotam.py`, `dfscoerce.py`, `shadowcoerce.py`, `zerologon_tester.py`). Check with `command -v` first for any other tool and use the bundled `impacket-*` / Python / LDAP equivalents when absent instead of failing or trying to download tools outside the allowed egress. See `/opt/artex-tools/UNAVAILABLE.txt` for the tools that are Windows/macOS-side or otherwise unavailable in this Linux container.
 
 ## 2. Risk tiers — classify every action before running it
 

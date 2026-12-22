@@ -268,6 +268,44 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 			log.Printf("[tools] seed %s failed: %v", t.Name(), err)
 		}
 	}
+	// Seed the nuclei scanner as a command tool. The sandbox image ships the
+	// pinned nuclei binary together with the offline template set, so a worker
+	// can run a template scan without knowing the binary path. The command is a
+	// template: the parameters are substituted and shell quoted. The tool is
+	// seeded only when the key is free, so a user can edit, disable or delete
+	// it in the UI.
+	nucleiSchema, _ := json.Marshal(map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"target": map[string]any{
+				"type":        "string",
+				"description": "The in-scope host to scan, for example https://target.example",
+			},
+			"flags": map[string]any{
+				"type":        "string",
+				"description": "Extra nuclei flags, for example -severity critical,high -tags tech",
+			},
+		},
+		"required": []string{"target"},
+	})
+	nucleiExec, _ := json.Marshal(map[string]any{
+		// -duc keeps nuclei from updating the baked template set, -jsonl writes
+		// one JSON object per match on stdout and -o /dev/stdout keeps the
+		// output where the tool can read it.
+		"command":    "nuclei -u {{target}} -duc -jsonl -o /dev/stdout -silent {{flags}}",
+		"timeout_ms": 900000,
+	})
+	if err := pg.CreateCustomToolIfMissing(&db.Tool{
+		Key:         "nuclei_scan",
+		Description: "Run a nuclei template scan against an authorized target and return the matches as JSON lines. The template set is baked into the sandbox image, so the scan never downloads anything. A match is a lead, not a finding: reproduce it and bind the traffic before reporting it.",
+		Schema:      nucleiSchema,
+		Agents:      []string{"worker"},
+		Enabled:     true,
+		Kind:        "command",
+		Exec:        nucleiExec,
+	}); err != nil {
+		log.Printf("[tools] seed nuclei_scan failed: %v", err)
+	}
 	// bashInteractiveShellNote is appended to Bash's description ONLY for agents whose
 	// interactive_shell is on, so Bash points at shell_open for interactive programs
 	// without ever referencing a tool that isn't injected (§14.1/§14.2).

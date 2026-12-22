@@ -46,9 +46,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       socat traceroute mtr-tiny iputils-arping arp-scan onesixtyone \
       masscan hashcat john hydra medusa ncrack binwalk sqlmap \
       adb android-sdk-build-tools default-jre-headless \
+      gdb strace ltrace lldb tcpdump tshark ipmitool \
+      nghttp2-client aircrack-ng siege nbtscan netdiscover xz-utils \
+      ntpsec-ntpdate perl libxml-writer-perl libnet-ssleay-perl libwww-perl \
+      openssh-client sshpass sslscan testssl.sh ftp tftp-hpa sqlite3 \
+      ike-scan mosquitto-clients proxychains4 freerdp2-x11 \
+      hcxdumptool hcxtools libplist-utils crunch macchanger \
       ruby ruby-dev libreadline-dev \
       build-essential pkg-config libssl-dev libffi-dev python3-dev \
-      libpcap-dev zlib1g-dev libyaml-dev \
+      libpcap-dev zlib1g-dev libyaml-dev libkrb5-dev \
+    && ([ -e /usr/sbin/ntpdate ] || ln -sf /usr/sbin/ntpsec-ntpdate /usr/sbin/ntpdate || true) \
+    && ln -sf /usr/sbin/ntpdate /usr/local/bin/ntpdate \
+    && for t in airbase-ng aireplay-ng airmon-ng airodump-ng airserv-ng airtun-ng \
+                besside-ng easside-ng wesside-ng tkiptun-ng airventriloquist-ng \
+                arp-fingerprint arp-scan capsh getcap getpcaps netdiscover \
+                unshadow showmount rpcinfo nfsstat nfsiostat tcptraceroute \
+                iw iwconfig rfkill john plistutil proxychains4 testssl; do \
+         if [ -x "/usr/sbin/$t" ]; then ln -sf "/usr/sbin/$t" "/usr/local/bin/$t"; \
+         elif [ -x "/usr/bin/$t" ]; then ln -sf "/usr/bin/$t" "/usr/local/bin/$t"; fi; \
+       done \
+    && ln -sf /usr/local/bin/proxychains4 /usr/local/bin/proxychains \
+    && ln -sf /usr/local/bin/testssl /usr/local/bin/testssl.sh \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* \
               /usr/share/doc/* /usr/share/man/* /usr/share/info/*
 
@@ -89,6 +107,8 @@ RUN mkdir -p /ms-playwright /workspace /etc/artex-insbhrs /usr/local/share/ca-ce
     && chmod -R a+rX /ms-playwright \
     && npm cache clean --force \
     && rm -rf /root/.npm /tmp/*
+RUN npm install -g --no-audit --no-fund retire wscat \
+    && npm cache clean --force
 # Common penetration-testing / scripting Python dependencies
 RUN pip install --no-cache-dir requests httpx beautifulsoup4 pyyaml
 
@@ -99,17 +119,29 @@ RUN pip install --no-cache-dir requests httpx beautifulsoup4 pyyaml
 # impacket is pinned to 0.12.0: it is the last release that ships the example
 # scripts (secretsdump.py, wmiexec.py, ntlmrelayx.py, ...) the skills call by
 # name.
-# netexec and bloodhound-python are not installed on purpose: the first one
-# publishes no package on PyPI and the second name on PyPI is an unclaimed
-# placeholder that must not be installed.
+# netexec is installed separately in an isolated venv (its impacket dep
+# conflicts with the pinned 0.12.0). bloodhound-python is provided by the
+# 'bloodhound' PyPI package (the 'bloodhound-python' PyPI name is a placeholder).
+# certipy-ad is pinned to 5.0.3 (latest compatible with impacket 0.12.0), and
+# pywhisker is installed from upstream as a script in sandbox-toolchain.sh
+# (its PyPI package pins pyasn1==0.6.0, which conflicts with certipy-ad).
+# setuptools is pinned below 81 because impacket 0.12.0 imports pkg_resources,
+# which setuptools 81+ no longer ships. bloodyAD is pinned to 2.1.8 because
+# pip's backtracking with bbot/pip-audit otherwise selects an older release
+# that requires a source build of python-gssapi.
 RUN pip install --no-cache-dir \
-      "impacket==0.12.0" certipy-ad ldapdomaindump smbmap semgrep dirsearch arjun \
+      "setuptools<81" "impacket==0.12.0" "certipy-ad==5.0.3" ldapdomaindump smbmap semgrep dirsearch arjun \
       frida-tools objection wsrepl pwntools "chardet<6" \
+      netifaces aioquic scapy \
+      bloodhound "bloodyAD==2.1.8" mitm6 coercer \
+      bbot dnsrecon droopescan git-dumper kube-hunter androguard \
+      awscli ssh-audit wafw00f pip-audit \
       "git+https://github.com/cddmp/enum4linux-ng"
 
-# The Ruby gems of the skills: wpscan and evil-winrm. The build dependencies
-# of the native extensions are removed again so they do not stay in the image.
-RUN gem install --no-document wpscan evil-winrm \
+# The Ruby gems of the skills: wpscan, evil-winrm and modbus-cli. The build
+# dependencies of the native extensions are removed again so they do not stay
+# in the image.
+RUN gem install --no-document wpscan evil-winrm modbus-cli \
     && rm -rf /var/lib/gems/3.1.0/doc /var/lib/gems/3.1.0/extensions/*/*/*/gem_make.out
 
 # The binary toolchain of the skills: nuclei and its pinned template set, the
@@ -117,10 +149,11 @@ RUN gem install --no-document wpscan evil-winrm \
 # is pinned per tool, writes the resolved versions to /opt/artex-tools and
 # records a tool it could not install instead of failing the build.
 COPY scripts/sandbox-toolchain.sh /tmp/artex-toolchain.sh
+COPY skills/VERSION /tmp/artex-skills-version
 ARG SANDBOX_TOOLCHAIN_STRICT=0
 RUN NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates SANDBOX_TOOLCHAIN_STRICT=${SANDBOX_TOOLCHAIN_STRICT} \
     bash /tmp/artex-toolchain.sh \
-    && rm -f /tmp/artex-toolchain.sh
+    && rm -f /tmp/artex-toolchain.sh /tmp/artex-skills-version
 ENV NUCLEI_TEMPLATES_DIR=/opt/nuclei-templates
 
 # Optional system CA refresh helper script (in the default run mode the main
